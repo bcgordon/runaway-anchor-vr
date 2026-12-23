@@ -51,7 +51,7 @@ export function pit(mood = 'club') {
   arc(f + .05, f + s - .05, 1.592, -.455, .012, 0xff9a40, { emit: .15 + .75 * power.lamps + .3 * power.spot }); for (let i = 0; i < 12; i++) { const q = on(f + .2 + i * (s - .4) / 11, 1.42, -.27); b.lamp(q.x, q.y, q.z, 0xffa552, .12 * power.lamps + .035 * power.spot, { spread: .08 }); }
   for (const [a, c] of [[1.1, K.gold], [2.6, K.cream], [3.7, K.teal], [5.0, K.gold]]) t.cushion(Math.sin(a) * 1.95, 0, Math.cos(a) * 1.95, a + Math.PI, c);
   for (let i = 0; i < 2; i++) b.span(-.93, -.5, 2.15 + i * .2, .93, -.33 + i * .17, 2.55, K.walnut, G);
-  for (let i = 0; i < 9; i++) { const a = .85 + i * (TAU - 1.7) / 8; seats.push({ x: Math.sin(a) * 1.78, z: Math.cos(a) * 1.78, y: .02, face: a, eye: 1.18, foot: -.5 }); }
+  for (let i = 0; i < 9; i++) { const a = .85 + i * (TAU - 1.7) / 8; seats.push({ x: Math.sin(a) * 1.78, z: Math.cos(a) * 1.78, y: .02, face: a, foot: -.5, wide: true }); }
   // little drink tables, each between two seats
   const drinks = [.5, 2.5, 5.5, 7.5].map((i) => { const q = on(.85 + i * (TAU - 1.7) / 8, 1.4, 0); b.lathe([[0, .03], [.125, .03], [.135, .022], [.125, .01], [.02, .006], [.014, -.02], [.014, -.46], [.1, -.482], [.105, -.495]].reverse(), 28, K.walnut, { ...G, at: [q.x, 0, q.z] }); add(new THREE.TorusGeometry(.133, .006, 6, 36).rotateX(Math.PI / 2), K.brass, { ...BR, at: [q.x, .02, q.z] }); b.block(q.x - .12, -.5, q.z - .12, q.x + .12, .03, q.z + .12); return [q.x, .031, q.z]; });
 
@@ -94,7 +94,7 @@ export function pit(mood = 'club') {
   const ground = (x, z) => { const r = Math.hypot(x, z); if (r < 1.5) return -.5; if (z > 0 && Math.abs(x) < .48 && r < 2.78) return -.5 + .5 * THREE.MathUtils.smoothstep(z, 1.75, 2.5); return r > 2.72 && r < R - .3 ? 0 : null; };
   return { ...t, seats, ground, size: R, fill: [.03, .045, .05].map((f) => f * (mood === 'needle' ? .3 : 1)), shine: { min: [-4, 0, -4], max: [4, 3.9, 4], eye: [0, 1.7, 0] }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) },
     parts: { arm: { p: [.185 * S, T, -.12 * S], rest: .5, end: -.27 }, desk: { p: [0, 0, 0] }, reelA: { p: [.58, 1.03, -3.61] }, reelB: { p: [.82, 1.03, -3.61] } },
-    record: { p: [-.06 * S, T + .142 * S, 0], s: S }, stand: [0, T + .024 + .158, -.475], slots, crates, screen, drinks, meters: [[-.2075, .678, -3.538], [-.0525, .678, -3.538]], skylight: { y: 4.1, r: 1.5 },
+    record: { p: [-.06 * S, T + .142 * S, 0], s: S }, stand: [0, T + .024 + .158, -.475], drum: [-.61, -.5, -.61, .61, T + .03, .61], slots, crates, screen, drinks, meters: [[-.2075, .678, -3.538], [-.0525, .678, -3.538]], skylight: { y: 4.1, r: 1.5 },
     aquarium: { p: [0, .7, 0], r: 8.4, span: 1.97, near: 5.1, dir: V(.1, 1, -.05).normalize().toArray(), shafts: [[-.1, .1, .9], [-.75, -.4, .5], [.55, .5, .55], [.35, -.75, .4]] },
     moods: MOODS, dial: { p: [dx, dy, dz], ry: dry, tip, r: .18 }, doors: [{ to: 'landing', at: 'club', name: 'Back to the lobby', box: [-.6, 0, R - .3, .6, 2.2, R] }], spots: { start: [0, 3.35, 0] } };
 }

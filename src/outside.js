@@ -8,7 +8,7 @@ const BED = -2.6, WATER = [.014, .17, .225], C = (h) => new THREE.Color(h).toArr
 
 export function outside(b, sea) {
   // Everything takes on the colour of the water the further off it is, and is brighter on top, where the light comes from.
-  const far = (geo, color, o = {}, glow = 0) => { const c = Array.isArray(color) ? color : C(color); b.add(geo, (x, y, z, ny) => { const d = Math.hypot(Math.max(0, Math.abs(x) - 4), Math.max(0, z - 5)), k = glow ? .12 : 1 - Math.exp(-d / 13), up = glow || .34 + .5 * (ny * .5 + .5) ** 1.6; return c.map((v, i) => v * up * (1 - k) + WATER[i] * k); }, { sea: true, emit: glow ? 1 : Math.max(.3, Math.min(1.5, sea)), ...o }); };
+  const far = (geo, color, o = {}, glow = 0) => { const c = Array.isArray(color) ? color : C(color); b.add(geo, (x, y, z, ny) => { const d = Math.hypot(Math.max(0, Math.abs(x) - 4), Math.max(0, z - 5)), k = glow ? .12 : 1 - Math.exp(-d / 13), up = glow || .34 + .5 * (ny * .5 + .5) ** 1.6; return c.map((v, i) => v * up * (1 - k) + WATER[i] * k); }, { sea: true, emit: glow ? 1 : sea < .1 ? .07 : Math.max(.3, Math.min(1.5, sea)), ...o }); };
   const cyl = (r, l, seg = 40, long = 10, open = true) => new THREE.CylinderGeometry(r, r, l, seg, long, open), lie = (g) => g.rotateZ(Math.PI / 2), { z: Z, y: Y, r: R, x: X } = SUB;
 
   // ---- the submarine

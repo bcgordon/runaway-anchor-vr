@@ -7,7 +7,7 @@ export const DEPTH = 26;
 export function ride() {
   const t = tools(), { b, L, rnd, pick, lump, limb } = t, S = { mat: 'sea:plain' };
   t.cage(0, 0, 0, 0, { inside: null, seal: false, r: .85, h: 2.5 }); b.add(new THREE.CylinderGeometry(.9, .9, .1, 44).translate(0, 2.56, 0), 0x1e3f5c); b.add(new THREE.CylinderGeometry(.9, .8, .1, 44).translate(0, -.06, 0), K.brass, BR); b.lathe([[.02, 2.6], [.02, 9]], 8, K.iron);
-  { const p = t.kit(.62, 1.12, -.42, -.98); p(t.RB(.16, .3, .05, .015), [0, 0, 0], K.brass, BR); for (const [y, c] of [[.06, 0xffd98a], [-.06, 0x8a3324]]) p(new THREE.CylinderGeometry(.03, .03, .03, 18), [0, y, .025], c, { emit: y > 0 ? .8 : 0 }, [Math.PI / 2, 0, 0]); }
+  const lift = t.liftPanel(0, 0, 0, 0, .74);
 
   // the shaft: rock, roots and a few shells
   const top = 5, foot = -7, shaft = new THREE.CylinderGeometry(1.7, 1.7, top - foot, 40, 34, true).translate(0, (top + foot) / 2, 0), P = shaft.attributes.position; for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getX(i), P.getZ(i)), y = P.getY(i), k = 1 + .07 * Math.sin(a * 5 + y * 2.1) + .05 * Math.sin(a * 9 - y * 3.7); P.setX(i, P.getX(i) * k); P.setZ(i, P.getZ(i) * k); }
@@ -29,6 +29,6 @@ export function ride() {
   { const x = 8.4, z = -4.0; b.lathe([[4.2, -1.2], [4.2, 2.3], [4.3, 2.4], [3.9, 3.2], [3, 3.9], [2.1, 4.3], [1.5, 4.4]], 40, 0x2f6a72, { ...S, at: [x, bed, z] }); b.add(new THREE.SphereGeometry(1.5, 26, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .5, 1), 0xffc880, { ...S, emit: 1.2, at: [x, bed + 4.4, z] }); for (let i = 0; i < 6; i++) b.add(new THREE.TorusGeometry(1.52, .06, 6, 20, Math.PI).scale(1, .5, 1), K.brass, { ...S, at: [x, bed + 4.42, z, 0, i * Math.PI / 6, 0] }); b.add(new THREE.TorusGeometry(1.55, .12, 8, 36).rotateX(Math.PI / 2), K.brass, { ...S, at: [x, bed + 4.42, z] }); b.add(new THREE.TorusGeometry(4.25, .12, 8, 50).rotateX(Math.PI / 2), K.brass, { ...S, at: [x, bed + 2.35, z] }); for (let i = 0; i < 9; i++) { const a = i * .698; win(x + Math.sin(a) * 4.24, bed + 1.3, z + Math.cos(a) * 4.24, .42, [Math.sin(a), 0, Math.cos(a)]); } }
   for (const [s, x1] of [[-1, -4.6], [1, 4.3]]) { b.add(new THREE.CylinderGeometry(1.1, 1.1, Math.abs(x1) - 2.2, 20, 3, true).rotateZ(Math.PI / 2), hull, { ...S, at: [s * (Math.abs(x1) + 2.2) / 2, bed + .7, -3.6] }); }
 
-  return { ...t, seats: [], ground: (x, z) => Math.hypot(x, z) < .5 ? 0 : null, size: 1, kind: 'ride', parts: { sea: { p: [0, 0, 0] } }, doors: [], spots: { start: [0, .12, 0] },
+  return { ...t, lift, seats: [], ground: (x, z) => Math.hypot(x, z) < .5 ? 0 : null, size: 1, kind: 'ride', parts: { sea: { p: [0, 0, 0] } }, doors: [], spots: { start: [0, .12, 0] },
     sun: { dir: V(.25, 1, .2).normalize().toArray(), color: [.62, 1.0, .95], soft: .25 }, sky: { low: [.24, .48, .5], high: [.30, .62, .62], sea: [.05, .13, .17] }, exposure: 1.25, fill: [.012, .03, .036], shine: { eye: [0, 1.6, 0], amount: .6 } };
 }

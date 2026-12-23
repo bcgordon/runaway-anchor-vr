@@ -32,7 +32,8 @@ export const CABINETS = BENCH.slice(1).map((z) => ({ p: [4.888, 1.61, z - .775],
 export const MOODS = {
   evening: { name: 'Evening', lamps: 1, sea: 1, rays: .6, dim: [.92, .92, .92] },
   sunrays: { name: 'Sun rays', lamps: .72, sea: 2.1, rays: 1.25, dim: [.95, .97, .97] },
-  late: { name: 'Late night', lamps: .5, sea: .3, rays: .15, dim: [.42, .5, .62] },
+  late: { name: 'Late night', face: ['#2b4f86', '#f6f1e4'], lamps: .36, sea: .62, rays: .3, dim: [.42, .56, .78], water: [.5, .85, 1.5] },
+  last: { name: 'Last call', lamps: .07, pool: .55, house: .02, sea: .03, rays: 0, print: .24, deep: 1.3, dim: [.13, .15, .2], face: ['#2a1712', '#ffbe72'], fill: [.008, .007, .008] }, // only the small lamps are still on. print: how bright the signs and menus are. deep: over 1 makes shadows darker, and leaves the lamps alone
 };
 export const LANTERNS = [[-2.45, 3.0, 2.95], [2.5, 3.0, 1.35]];
 
@@ -49,8 +50,8 @@ function pierced(w, h, hx, hy, r, rings = 7) {
 }
 
 export function layout(mood = 'evening') {
-  const b = new Baker(), power = MOODS[mood], lamp = b.lamp; b.lamp = (x, y, z, c, p, o) => lamp.call(b, x, y, z, c, p * power.lamps, o);
-  { const add = b.add; b.add = (g, c, o = {}) => add.call(b, g, c, o.emit && !o.sea ? { ...o, emit: o.emit * (o.mat === 'ghost' && !o.lit ? power.sea : .35 + .65 * power.lamps) } : o); } // sea: already set for the mood. lit: a stand-in for a lamp, not for the sea
+  const b = new Baker(), power = MOODS[mood], lamp = b.lamp, house = power.house ?? 1; b.lamp = (x, y, z, c, p, o) => lamp.call(b, x, y, z, c, p * (o?.pool && power.pool || power.lamps) * (o?.house ? house : 1), o); // house: the big lights, which go off at last call. pool: the low lamps over the bar and tables, which stay on
+  { const add = b.add, tint = (c, o) => (power.water && o.mat === 'ghost' && !o.lit ? new THREE.Color(c).multiply(new THREE.Color(...power.water)) : c); b.add = (g, c, o = {}) => add.call(b, g, tint(c, o), o.emit && !o.sea ? { ...o, emit: o.emit * (o.mat === 'ghost' && !o.lit ? power.sea : (.35 + .65 * power.lamps) * (o.house ? house : 1)) } : o); } // sea: already set for the mood. lit: a stand-in for a lamp, not for the sea
   const seats = []; let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (a) => a[Math.floor(rnd() * a.length)];
   const W = { mat: 'wood' }, GW = { mat: 'gloss' }, BR = { mat: 'brass' };
   const soft = (x, y, z, w, h, d, r, c, o = {}) => b.add(new RoundedBoxGeometry(w, h, d, Math.min(w, h, d) < .06 ? 1 : 2, r), c, { ...o, at: [x, y, z, ...(o.rot || [])] });
@@ -60,9 +61,9 @@ export function layout(mood = 'evening') {
   const lathe = (p, seg, from, sweep) => new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), seg, from, sweep);
 
   // ---------- lamps
-  for (const x of [-3, -1.8, -.6, .6, 1.8, 3]) b.lamp(x, 3.3, -1.95, 0xffc98f, 5.2, { down: 1 });
+  for (const x of [-3, -1.8, -.6, .6, 1.8, 3]) b.lamp(x, 3.3, -1.95, 0xffc98f, 5.2, { down: 1, house: true });
   for (const s of [-1, 1]) b.lamp(s * 1.98, 2.34, -3.45, 0xffc27a, .8);
-  for (const [x, y, z] of LANTERNS) { b.lamp(x, y - .3, z, 0xffc25e, 3.4, { spread: .3 }); b.lamp(x, y + .45, z, 0xffb850, .9, { spread: .3 }); }
+  for (const [x, y, z] of LANTERNS) { b.lamp(x, y - .3, z, 0xffc25e, 3.4, { spread: .3, house: true }); b.lamp(x, y + .45, z, 0xffb850, .9, { spread: .3, house: true }); }
   for (const z of [-1.28, 2.17]) b.lamp(-4.42, 2.5, z, 0xffc27a, 1.0);
   for (const x of [-3.3, -2.1, 2.1, 3.3]) b.lamp(x, 2.72, 4.55, 0xffc27a, .55);
 
@@ -79,7 +80,7 @@ export function layout(mood = 'evening') {
   // ---------- the ribbed wood ceiling over the bar
   b.span(-5, 3.38, -4, 5, 3.46, -.5, C.walnut, W); b.span(-5, 3.1, -.5, 5, 4, -.3, C.mid, W); b.span(-5, 3.06, -.54, 5, 3.14, -.26, C.light, W); b.span(-5, 3.62, -.33, 5, 3.67, -.27, C.light, W);
   for (const z of [-3.3, -2.35, -1.4]) b.span(-5, 3.345, z - .025, 5, 3.385, z + .025, C.light, W); for (let x = -4.4; x < 4.6; x += 1.1) b.span(x - .025, 3.35, -4, x + .025, 3.385, -.5, C.light, { ...W, grain: 'z' });
-  for (const x of [-3, -1.8, -.6, .6, 1.8, 3]) b.lathe([[0, .005], [.05, .005], [.055, 0], [.075, 0], [.075, .02]], 18, 0xfff0d4, { emit: 2, at: [x, 3.365, -1.95] });
+  for (const x of [-3, -1.8, -.6, .6, 1.8, 3]) b.lathe([[0, .005], [.05, .005], [.055, 0], [.075, 0], [.075, .02]], 18, 0xfff0d4, { emit: 2, house: true, at: [x, 3.365, -1.95] });
 
   // ---------- back bar
   b.span(-3.4, 0, -4, 3.4, .92, -3.45, C.walnut, { ...W, grain: 'y' }); b.span(-3.45, .92, -4, 3.45, .98, -3.4, C.mid, GW);
@@ -102,7 +103,7 @@ export function layout(mood = 'evening') {
     // arched shelves
     const x0 = 2.18, x1 = 3.4, mid = (x0 + x1) / 2, a = shape([[x0, 1.2], [x1, 1.2], [x1, 3.0], [x0, 3.0]]);
     a.holes.push(shape([[x0 + .09, 1.24], [x0 + .09, 2.62], [x0 + .1, 2.9, mid, 2.9], [x1 - .1, 2.9, x1 - .09, 2.62], [x1 - .09, 1.24]]));
-    b.add(slab(a, .3), C.walnut, { ...W, at: [s > 0 ? 0 : -(x0 + x1), 0, -4], grain: 'y' }); b.span(s > 0 ? x0 + .04 : -x1 + .04, 1.22, -3.995, s > 0 ? x1 - .04 : -x0 - .04, 2.93, -3.97, 0xffc27c, { emit: .72, step: .2 });
+    b.add(slab(a, .3), C.walnut, { ...W, at: [s > 0 ? 0 : -(x0 + x1), 0, -4], grain: 'y' }); b.span(s > 0 ? x0 + .04 : -x1 + .04, 1.22, -3.995, s > 0 ? x1 - .04 : -x0 - .04, 2.93, -3.97, 0xffc27c, { emit: .72, house: true, step: .2 });
     for (const y of [1.62, 2.04, 2.46]) b.box(s * mid, y, -3.84, x1 - x0 - .18, .025, .24, C.light, W);
   }
   soft(0, 3.01, -3.78, 7.0, .07, .44, .02, C.light, W); b.span(-3.44, 3.04, -4, 3.44, 3.36, -3.62, C.walnut, W); soft(0, 3.35, -3.78, 7.1, .06, .5, .02, C.light, W); soft(0, 3.2, -3.6, 2.34, .3, .06, .015, C.brass, BR);
@@ -112,7 +113,7 @@ export function layout(mood = 'evening') {
   // ---------- bottles
   const bottle = (x, y, z, s = 1, glow = .1) => {
     const c = pick(LIQUOR), k = Math.floor(rnd() * 4), r = [.041, .047, .035, .043][k] * s, h = [.18, .14, .22, .16][k] * s, sq = k === 3, neck = h + [.05, .055, .045, .03][k] * s, top = neck + [.07, .05, .09, .06][k] * s, at = [x, y, z, 0, sq ? Math.PI / 4 : 0, 0];
-    b.lathe([[0, .002], [r * .9, 0], [r, .012], [r, h * .55], [r, h], [r * .82, h + .022 * s], [.0145 * s, neck], [.0135 * s, top]], sq ? 4 : 12, c, { mat: 'glass', emit: glow, at });
+    b.lathe([[0, .002], [r * .9, 0], [r, .012], [r, h * .55], [r, h], [r * .82, h + .022 * s], [.0145 * s, neck], [.0135 * s, top]], sq ? 4 : 12, c, { mat: 'glass', emit: glow, house: true, at });
     b.lathe([[r * 1.025, h * .22], [r * 1.025, h * .74]], sq ? 4 : 12, pick([C.cream, C.cream, 0x1e3f5c, 0xe8d2a4, 0x3a2620]), { at }); b.lathe([[.0165 * s, top - .016], [.0165 * s, top + .02], [0, top + .021]], 9, pick([C.brass, C.iron, 0x7a2a18]), { at });
   };
   for (const s of [-1, 1]) for (const y of [1.21, 1.635, 2.055, 2.475]) for (let i = 0; i < 7; i++) bottle(s * (2.37 + i * .138) + (rnd() - .5) * .02, y, -3.84 + (rnd() - .5) * .05, y > 2.4 ? .92 : 1.08, .16);
@@ -128,12 +129,12 @@ export function layout(mood = 'evening') {
   for (const x of [-1.25, 1.95]) b.lathe([[0, 0], [.048, 0], [.058, .17], [.056, .185], [.045, .2], [.03, .245], [.03, .265], [.022, .275], [0, .277]], 20, C.steel, { mat: 'metal', at: [x, B.top, -2.38] });
   for (let i = 0; i < 4; i++) b.lathe([[0, .004], [.03, 0], [.037, .11], [.034, .11], [.028, .012], [0, .012]], 16, 0xcfdfe0, { mat: 'glass', emit: .12, at: [2.45 + i * .1, B.top, -2.36] });
   b.lathe([[.072, 0], [.075, .004], [.072, .008], [0, .008]], 28, 0x1e3f5c, { at: [SPOT.x, B.top, SPOT.z] });
-  const candle = (x, y, z) => { b.lathe([[0, .004], [.03, 0], [.036, .07], [.032, .07], [.027, .01]], 14, 0xffc069, { emit: 1.1, at: [x, y, z] }); b.lamp(x, y + .14, z, 0xffa850, .1, { spread: .03 }); };
+  const candle = (x, y, z) => { b.lathe([[0, .004], [.03, 0], [.036, .07], [.032, .07], [.027, .01]], 14, 0xffc069, { emit: 1.1, at: [x, y, z] }); b.lamp(x, y + .14, z, 0xffa850, .1, { spread: .03, pool: true }); };
   candle(-2.3, B.top, -2.2); candle(1.2, B.top, -2.25);
 
   // ---------- lamps over the counter, clear of the anchor, and a glow under the counter's edge
-  for (const x of [-3.0, -2.05, 2.15, 3.05]) { globe(b, x, 2.28, -2.1, 3.38); b.lamp(x, 2.1, -2.02, 0xffb866, .8, { spread: .1 }); }
-  b.span(-B.x, 1.012, B.z1 + .1, B.x, 1.026, B.z1 + .125, 0xffb45e, { emit: 1.5, step: .3 }); for (let i = 0; i < 6; i++) b.lamp(-2.85 + i * 1.14, .95, B.z1 + .14, 0xffa850, .17, { spread: .1 });
+  for (const x of [-3.0, -2.05, 2.15, 3.05]) { globe(b, x, 2.28, -2.1, 3.38); b.lamp(x, 2.1, -2.02, 0xffb866, .8, { spread: .1, pool: true }); }
+  b.span(-B.x, 1.012, B.z1 + .1, B.x, 1.026, B.z1 + .125, 0xffb45e, { emit: 1.5, step: .3 }); for (let i = 0; i < 6; i++) b.lamp(-2.85 + i * 1.14, .95, B.z1 + .14, 0xffa850, .17, { spread: .1, pool: true });
 
   // ---------- velvet bar chairs with a fringe
   const stool = (x, z, ry, c) => {
@@ -147,7 +148,7 @@ export function layout(mood = 'evening') {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); p(g, [0, 0, 0], c, v);
     // fringe: strands, in and out
     const f = lathe([[.262, .43], [.264, .5], [.262, .57]], 84), P = f.attributes.position; for (let i = 0; i < P.count; i++) { const k = Math.floor(i / 3) % 2 ? 1 : .962; P.setX(i, P.getX(i) * k); P.setZ(i, P.getZ(i) * k); } const flat = f.toNonIndexed(); flat.computeVertexNormals(); p(flat, [0, 0, 0], C.cream); p(new THREE.TorusGeometry(.262, .009, 6, 40), [0, .575, 0], C.cream, {}, [Math.PI / 2, 0, 0]);
-    b.solids.push([x - .1, z - .1, x + .1, z + .1]); seats.push({ x, z, face: ry, y: .77, eye: 1.32 });
+    b.solids.push([x - .1, z - .1, x + .1, z + .1]); seats.push({ x, z, face: ry, y: .77 });
   };
   for (let i = 0; i < 7; i++) stool(-2.7 + i * .9, -1.2, 0, i % 3 === 1 ? 0xb94a1d : C.velvet);
 
@@ -156,21 +157,21 @@ export function layout(mood = 'evening') {
     const p = kit(x, z, ry), L = { mat: 'leather' }; p(new RoundedBoxGeometry(.48, .1, .46, 2, .035), [0, .45, 0], C.hide, L); p(new RoundedBoxGeometry(.45, .06, .43, 1, .01), [0, .385, 0], C.dark, W);
     for (const a of [-.19, .19]) for (const c of [-.18, .18]) p(new THREE.CylinderGeometry(.021, .014, .37, 8, 2), [a * 1.04, .185, c * 1.04], C.dark, W);
     const sw = 1.15; p(lathe([[.255, .63], [.262, .615], [.295, .615], [.302, .64], [.318, .86], [.31, .885], [.285, .885], [.275, .865], [.255, .63]].reverse(), 20, -sw, sw * 2), [0, 0, -.05], C.hide, L); for (const s of [-1, 1]) { p(new THREE.CapsuleGeometry(.022, .22, 4, 8), [Math.sin(s * sw) * .287, .75, Math.cos(sw) * .287 - .05], C.hide, L); p(new THREE.CylinderGeometry(.016, .018, .22, 8), [s * .19, .53, .16], C.dark, W); }
-    b.solids.push([x - .18, z - .18, x + .18, z + .18]); seats.push({ x, z, face: ry, y: .51, eye: 1.18 });
+    b.solids.push([x - .18, z - .18, x + .18, z + .18]); seats.push({ x, z, face: ry, y: .51 });
   };
   const round = (x, z, r = .55) => { b.lathe([[.0, .03], [.06, .03], [.27, .015], [.28, 0]].reverse(), 24, C.iron, { at: [x, 0, z] }); b.lathe([[.045, 0], [.045, .66], [.2, .705]], 16, C.iron, { at: [x, .02, z] }); b.lathe([[0, .705], [r * .5, .705], [r - .01, .705], [r + .008, .715], [r + .008, .738], [r - .004, .75], [r * .8, .75], [r * .55, .75], [r * .3, .75], [0, .75]], 44, 0x8a4a26, { ...GW, at: [x, 0, z] }); const q = r * .72; b.block(x - q, .7, z - q, x + q, .74, z + q); candle(x + .06, .75, z - .04); };
   for (const [cx, cz] of ROUND) round(cx, cz); for (const [cx, cz, as] of ROUND) for (const a of as) chair(cx + Math.sin(a) * .74, cz + Math.cos(a) * .74, a);
   b.add(new THREE.PlaneGeometry(4.0, 3.5, 44, 38).rotateX(-Math.PI / 2), 0xffffff, { mat: 'rug', ownUV: true, at: [-2.45, .012, 2.95] });
 
   // ---------- a low lamp over each round table, and a ship's wheel of lanterns over the open floor
-  for (const [x, z] of ROUND) { dome(b, x, 1.98, z, 3.76); b.lamp(x, 2.0, z, 0xffc27a, 1.7, { spread: .1 }); }
+  for (const [x, z] of ROUND) { dome(b, x, 1.98, z, 3.76); b.lamp(x, 2.0, z, 0xffc27a, 1.7, { spread: .1, pool: true }); }
   wheel(b, .78, 3.02, 2.35, 3.76); for (let i = 0; i < 5; i++) { const a = (i * 2 + 1) / 10 * Math.PI * 2; b.lamp(.78 + Math.cos(a) * .5, 2.62, 2.35 + Math.sin(a) * .5, 0xffbe74, .62, { spread: .1 }); }
 
   // ---------- left wall: lit cabinets over old trunks
   const cell = .58, rows = 4, y0 = 1.0, zEnd = 4.92; let z = -3.98; b.block(-5, 0, -4, -4.62, .97, 5); b.block(-5, .97, -4, -4.68, 3.4, 5, false);
   for (const n of [4, 0, 5, 0, 4]) {
     if (n === 5) { // the menu takes the middle bay
-      const { p: [, my, mz], w, h } = WALL_MENU, z1 = z + n * cell; b.span(-5, .97, z, -4.72, 3.36, z1, C.dark, W); b.add(new THREE.PlaneGeometry(w, h).rotateY(Math.PI / 2), 0xfbe9c8, { mat: 'ghost', lit: true, emit: .55, at: [-4.67, my, mz] });
+      const { p: [, my, mz], w, h } = WALL_MENU, z1 = z + n * cell; b.span(-5, .97, z, -4.72, 3.36, z1, C.dark, W); b.add(new THREE.PlaneGeometry(w, h).rotateY(Math.PI / 2), 0xfbe9c8, { mat: 'ghost', lit: true, house: true, emit: .55, at: [-4.67, my, mz] });
       for (const s of [-1, 1]) { soft(-4.68, my + s * (h / 2 + .045), mz, .12, .09, w + .18, .016, C.mid, { ...W, grain: 'z' }); soft(-4.68, my, mz + s * (w / 2 + .045), .12, h, .09, .016, C.mid, { ...W, grain: 'y' }); soft(-4.645, my + s * (h / 2 + .006), mz, .02, .014, w + .02, .004, C.brass, BR); soft(-4.645, my, mz + s * (w / 2 + .006), .02, h, .014, .004, C.brass, BR); }
       z = z1; continue;
     }
@@ -178,7 +179,7 @@ export function layout(mood = 'evening') {
       b.lathe([[.03, 0], [.055, .03], [.07, .1], [.1, .15]], 18, 0xffdfa6, { emit: 1.5, at: [-4.58, 2.22, z + .3] }); b.lathe([[0, -.04], [.024, -.03], [.034, .005]], 14, C.brass, { ...BR, at: [-4.58, 2.22, z + .3] }); tube([V(-4.72, 2.1, z + .3), V(-4.63, 2.1, z + .3), V(-4.58, 2.18, z + .3)], .01, C.brass, BR, 10); z += .6; continue; }
     const z1 = z + n * cell; for (let i = 0; i <= n; i++) b.box(-4.84, y0 + rows * cell / 2, z + i * cell, .28, rows * cell + .06, .05, C.dark, { ...W, grain: 'y' }); for (let r = 0; r <= rows; r++) b.span(-4.98, y0 + r * cell - .025, z, -4.695, y0 + r * cell + .025, z1, C.dark, { ...W, grain: 'z' });
     for (let i = 0; i < n; i++) for (let r = 0; r < rows; r++) {
-      const lit = rnd() < .74, zc = z + (i + .5) * cell, yc = y0 + r * cell; b.box(-4.985, yc + cell / 2, zc, .02, cell, cell, lit ? pick([0xf0a060, 0xe89558, 0xffb878]) : 0x5a4a44, { emit: lit ? .5 : .02, step: .1 });
+      const lit = rnd() < .74, zc = z + (i + .5) * cell, yc = y0 + r * cell; b.box(-4.985, yc + cell / 2, zc, .02, cell, cell, lit ? pick([0xf0a060, 0xe89558, 0xffb878]) : 0x5a4a44, { emit: lit ? .5 : .02, house: true, step: .1 });
       const m = r === rows - 1 ? 0 : rnd() < .85 ? 1 + Math.floor(rnd() * 4) : 0; for (let k = 0; k < m; k++) bottle(-4.86 + (rnd() - .5) * .06, yc + .026, zc + (k - (m - 1) / 2) * .115, 1 + rnd() * .2, lit ? .14 : .03);
     }
     z = z1;
@@ -191,7 +192,7 @@ export function layout(mood = 'evening') {
     face(pierced(1.55, y1 - y0, 0, dy, R + .03), 5, C.wall); face(pierced(1.49, y1 - y0 - .1, 0, dy, R + .02), 4.955, C.walnut, { ...W, grain: 'y' }); b.box(4.978, y1 - .05, t, .05, .006, 1.49, C.dark, W);
     b.add(new THREE.CylinderGeometry(R, R, .3, 44, 2, true).rotateZ(Math.PI / 2).scale(1, 1, -1), 0x7a5a2c, { at: [5.1, PORT.y, t] }); b.add(new THREE.TorusGeometry(R + .025, .05, 10, 48).rotateY(Math.PI / 2), C.brass, { ...BR, at: [4.945, PORT.y, t] }); for (let k = 0; k < 8; k++) { const a = (k + .5) * .785; b.add(new THREE.SphereGeometry(.015, 8, 6), 0xf0c46a, { ...BR, at: [4.893, PORT.y + Math.sin(a) * (R + .025), t + Math.cos(a) * (R + .025)] }); }
     b.add(new THREE.CircleGeometry(R - .02, 24).rotateY(-Math.PI / 2), 0x7fcfd0, { mat: 'ghost', emit: 1, at: [5.3, PORT.y, t] }); } // stands in for the light of the sea, never drawn
-  for (const { p: [x, y, z], w, h } of CABINETS) { const X = x + .012, o = { ...W, grain: 'y' }; b.span(4.975, y - h / 2, z - w / 2, 4.99, y + h / 2, z + w / 2, 0xffc27c, { emit: .5, step: .12 }); for (const s of [-1, 1]) { soft(X + .04, y, z + s * (w / 2 + .012), .2, h + .05, .03, .008, C.mid, o); soft(X + .03, y + s * (h / 2 + .01), z, .22, .035, w + .08, .008, C.mid, { ...W, grain: 'z' }); }
+  for (const { p: [x, y, z], w, h } of CABINETS) { const X = x + .012, o = { ...W, grain: 'y' }; b.span(4.975, y - h / 2, z - w / 2, 4.99, y + h / 2, z + w / 2, 0xffc27c, { emit: .5, house: true, step: .12 }); for (const s of [-1, 1]) { soft(X + .04, y, z + s * (w / 2 + .012), .2, h + .05, .03, .008, C.mid, o); soft(X + .03, y + s * (h / 2 + .01), z, .22, .035, w + .08, .008, C.mid, { ...W, grain: 'z' }); }
     soft(X + .05, y - .01, z, .16, .018, w, .004, C.light, { ...W, grain: 'z' }); for (const q of [-w / 2 + .015, -.014, .014, w / 2 - .015]) soft(4.876, y, z + q, .022, h - .03, .026, .005, C.walnut, o); for (const q of [-1, 1]) for (const e of [-1, 1]) soft(4.876, y + e * (h / 2 - .022), z + q * w / 4, .022, .028, w / 2 - .03, .005, C.walnut, W); for (const q of [-1, 1]) b.add(new THREE.SphereGeometry(.011, 10, 8), C.brass, { ...BR, at: [4.857, y - .05, z + q * .016] });
     for (const yy of [y - h / 2 + .01, y]) for (let i = 0; i < 4; i++) bottle(4.93, yy, z - .222 + i * .148 + (rnd() - .5) * .012, .98 + rnd() * .1, .16); }
   for (const z of [-1.62, ...CABINETS.map((c) => c.p[2]), 4.52]) { const p = kit(4.95, z, -Math.PI / 2), y = 2.36; p(lathe([[.03, 0], [.055, .03], [.07, .1], [.1, .15]], 18), [0, y, .14], 0xffdfa6, { emit: 1.5 }); p(lathe([[0, -.04], [.024, -.03], [.034, .005]], 14), [0, y, .14], C.brass, BR); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, -.1, 0), V(0, -.1, .08), V(0, -.03, .14)]), 10, .01, 7), [0, y, 0], C.brass, BR); p(new THREE.CylinderGeometry(.045, .045, .015, 20), [0, y - .1, .01], C.brass, BR, [Math.PI / 2, 0, 0]); b.lamp(4.68, y + .22, z, 0xffbe74, .75); b.lamp(4.62, y - .14, z, 0xffbe74, .3); }
@@ -203,10 +204,10 @@ export function layout(mood = 'evening') {
   { const at = [4.86, 1.345, 4.52]; b.add(new THREE.TorusGeometry(.095, .013, 8, 26), C.light, { ...W, at: [...at, 0, Math.PI / 2] }); for (let k = 0; k < 4; k++) b.add(new THREE.CylinderGeometry(.008, .008, .28, 6), C.light, { ...W, at: [...at, k * Math.PI / 4] }); b.add(new THREE.SphereGeometry(.025, 10, 8), C.brass, { ...BR, at }); }
   b.block(4.3, 0, -1.75, 5, .5, 4.6); b.span(4.36, 0, -1.72, 5, .3, 4.58, C.dark, { ...W, grain: 'z' }); for (let i = 0; i < 6; i++) soft(4.62, .4, -1.72 + 1.05 * (i + .5), .66, .2, 1.045, .06, C.bench, { mat: 'leather' });
   for (let i = 0; i < 29; i++) b.add(new THREE.CapsuleGeometry(.112, .46, 5, 10, 4), C.bench, { mat: 'leather', at: [4.86, .74, -1.61 + i * .2175, 0, 0, -.1] }); b.add(new THREE.CapsuleGeometry(.055, 6.2, 5, 10, 40), C.bench, { mat: 'leather', at: [4.86, 1.08, 1.43, Math.PI / 2] });
-  for (const t of BENCH) { b.span(3.62, .71, t - .36, 4.36, .75, t + .36, 0x8a4a26, { ...GW, step: .1 }); b.lathe([[.045, 0], [.045, .68]], 12, C.iron, { at: [3.99, .03, t] }); b.lathe([[0, .03], [.2, .02], [.21, 0]].reverse(), 20, C.iron, { at: [3.99, 0, t] }); b.block(3.62, .7, t - .36, 4.36, .74, t + .36); candle(4.0, .75, t); chair(3.28, t, Math.PI * 1.5); seats.push({ x: 4.56, z: t, face: Math.PI / 2, y: .51, eye: 1.18, tall: true }); }
+  for (const t of BENCH) { b.span(3.62, .71, t - .36, 4.36, .75, t + .36, 0x8a4a26, { ...GW, step: .1 }); b.lathe([[.045, 0], [.045, .68]], 12, C.iron, { at: [3.99, .03, t] }); b.lathe([[0, .03], [.2, .02], [.21, 0]].reverse(), 20, C.iron, { at: [3.99, 0, t] }); b.block(3.62, .7, t - .36, 4.36, .74, t + .36); candle(4.0, .75, t); chair(3.28, t, Math.PI * 1.5); seats.push({ x: 4.56, z: t, face: Math.PI / 2, y: .51, tall: true }); }
 
   // ---------- hanging light boxes
-  for (const [x, y, t] of LANTERNS) { b.box(x, y, t, 1.2, .3, .3, 0xffc53d, { emit: 1.35, step: .15 }); for (const h of [-.16, .16]) soft(x, y + h, t, 1.25, .03, .35, .01, C.iron); for (const i of [-1, 1]) for (const j of [-1, 1]) b.box(x + i * .61, y, t + j * .16, .025, .32, .025, C.iron); for (const s of [-.4, .4]) b.add(new THREE.CylinderGeometry(.006, .006, 3.8 - y - .17, 5), C.iron, { at: [x + s, (3.8 + y + .17) / 2, t] }); }
+  for (const [x, y, t] of LANTERNS) { b.box(x, y, t, 1.2, .3, .3, 0xffc53d, { emit: 1.35, house: true, step: .15 }); for (const h of [-.16, .16]) soft(x, y + h, t, 1.25, .03, .35, .01, C.iron); for (const i of [-1, 1]) for (const j of [-1, 1]) b.box(x + i * .61, y, t + j * .16, .025, .32, .025, C.iron); for (const s of [-.4, .4]) b.add(new THREE.CylinderGeometry(.006, .006, 3.8 - y - .17, 5), C.iron, { at: [x + s, (3.8 + y + .17) / 2, t] }); }
 
   // ---------- front wall: the door to the lobby, the same as the one on the lobby's side, and three portholes either side of it
   { const face = (g, x, y, z, c, o) => b.add(g, c, { ...o, at: [x, y, z, 0, Math.PI, 0] }), wide = 1.2, y0 = 1.06, y1 = 3.2, mid = (y0 + y1) / 2, p = kit(0, 5, Math.PI), RB = (w, h, d, r = .012) => new RoundedBoxGeometry(w, h, d, 1, r);

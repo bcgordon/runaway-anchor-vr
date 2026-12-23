@@ -13,7 +13,7 @@ if (isMainThread && !PLACES[SCENE]) { console.log(`Which place? npm run bake -- 
 const MOOD = process.argv[3], MOODS = Object.keys(PLACES[SCENE]().moods || {}); if (MOODS.length && !MOODS.includes(MOOD)) { console.log(`Which lighting? npm run bake -- ${SCENE} ${MOODS.join(' | ')}`); process.exit(1); }
 const PLACE = PLACES[SCENE](MOOD);
 
-const EXPOSURE = PLACE.exposure || 2, SHADOW = 6, FILL = PLACE.fill || [.035, .03, .032], RAYS = Number(process.env.RAYS || 72);
+const EXPOSURE = PLACE.exposure || 2, SHADOW = 6, FILL = PLACE.fill || [.035, .03, .032], DEEP = PLACE.deep || 1, RAYS = Number(process.env.RAYS || 72);
 const { b, sun, sky, selfLit: skip } = PLACE, parts = b.merge(), names = Object.keys(parts);
 let NV = 0; const start = {}; for (const n of names) { start[n] = NV; NV += parts[n].pos.length / 3; }
 const pos = new Float32Array(NV * 3), nor = new Float32Array(NV * 3), mix = new Float32Array(NV * 4), idxs = [];
@@ -26,7 +26,7 @@ if (isMainThread) {
   const n = availableParallelism(), ws = Array.from({ length: n }, () => new Worker(new URL(import.meta.url), { argv: process.argv.slice(2), workerData: { lit, a, c, next } }));
   const pass = (k) => { next[0] = 0; return Promise.all(ws.map((w) => new Promise((ok, no) => { w.once('message', ok); w.once('error', no); w.postMessage(k); }))); };
   await pass('direct'); console.log(`direct light ${((Date.now() - t0) / 1000).toFixed(0)}s`); await pass('bounce1'); await pass('bounce2'); ws.forEach((w) => w.terminate());
-  const out = []; for (const name of names) { if (name === 'ghost') continue; const s = start[name], m = parts[name].pos.length / 3, u = new Uint8Array(m * 3); for (let i = 0; i < m; i++) for (let k = 0; k < 3; k++) { const v = s + i, base = name === 'rug' ? 1 : mix[v * 4 + k], e = mix[v * 4 + 3], L = lit[v * 3 + k] + c[v * 3 + k] + FILL[k]; u[i * 3 + k] = Math.round(255 * Math.pow(1 - Math.exp(-EXPOSURE * base * (L + e)), 1 / 2.2)); } out.push(u); }
+  const out = []; for (const name of names) { if (name === 'ghost') continue; const s = start[name], m = parts[name].pos.length / 3, u = new Uint8Array(m * 3); for (let i = 0; i < m; i++) for (let k = 0; k < 3; k++) { const v = s + i, base = name === 'rug' ? 1 : mix[v * 4 + k], e = mix[v * 4 + 3], L = lit[v * 3 + k] + c[v * 3 + k] + FILL[k]; u[i * 3 + k] = Math.round(255 * Math.pow(1 - Math.exp(-EXPOSURE * base * (L + e)), DEEP / 2.2)); } out.push(u); }
   writeFileSync(new URL(`../src/light/${SCENE}${MOOD ? '@' + MOOD : ''}.bin`, import.meta.url), gzipSync(Buffer.concat(out), { level: 9 })); console.log(`${SCENE} ${MOOD || ''}: ${NV} points, ${idxs.length / 3} triangles, ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 } else {
   const { lit, a, c, next } = workerData, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idxs); const bvh = new MeshBVH(g, { indirect: true }), I = g.index.array, ray = new THREE.Ray();
