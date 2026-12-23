@@ -31,14 +31,28 @@ function hatch(t, y0, z, w = .52, h = 2.16) {
 const crate = (t, x, z, s, ry) => { const p = t.kit(x, t.ground(x, z) + s / 2 - .03, z, ry); p(t.RB(s, s, s, .015, 1), [0, 0, 0], K.light, W); for (const k of [-1, 1]) { p(t.RB(s + .03, .06, s + .03, .01, 1), [0, k * (s / 2 - .04), 0], K.mid, W); } };
 const sign = (t, x, z) => { const y = t.ground(x, z), p = t.kit(x, y, z, -.25); p(new THREE.CylinderGeometry(.03, .035, 1.0, 8), [0, .42, 0], K.mid, W); p(t.RB(1.06, .36, .04, .012, 1), [0, .82, .03], K.light, W, [0, 0, .06]); t.pics.push({ kind: 'plank', w: 1.0, h: .3, p: [x - Math.sin(.25) * .054, y + .82, z + Math.cos(.25) * .054], r: [0, -.25, .06] }); };
 
-// Where you arrive: a desert island at sundown, one big tree, and a door in its bark that is hard to spot until you point at it.
+// Builds something the easy way round, facing +z, then turns all of it to face the other way.
+function turned(t, build) {
+  const { b, pics } = t, had = Object.fromEntries(Object.entries(b.bins).map(([k, v]) => [k, v.length])), lamps = b.lamps.length, n = pics.length, out = build();
+  for (const [k, list] of Object.entries(b.bins)) for (const it of list.slice(had[k] || 0)) { it.geo.rotateY(Math.PI); if (typeof it.color === 'function') { const c = it.color; it.color = (x, y, z, ny) => c(-x, y, -z, ny); } }
+  for (const l of b.lamps.slice(lamps)) { l.p[0] *= -1; l.p[2] *= -1; } for (const q of pics.slice(n)) { q.p[0] *= -1; q.p[2] *= -1; q.r[1] += Math.PI; } return out;
+}
+// The one branch that hangs low, to the right of the door as you face it. Pull it and the door opens. A part of its own ("branch:"), so it can sway.
+function branch(t, y) {
+  const { b, limb, lump, rnd } = t, B = { mat: 'branch:bark' }, base = V(.74, y, .8), D = V(.62, 0, .78).normalize(), S = V(D.z, 0, -D.x), at = (l, u, s = 0) => base.clone().addScaledVector(D, l).addScaledVector(S, s).add(V(0, u, 0));
+  limb([at(-.1, -.06), at(.3, .02), at(.62, -.02, .03), at(.98, .1, -.02)], .062, .022, 0x85603f, B, 22, 9, .08); limb([at(.55, -.01, .02), at(.72, .1, .14), at(.86, .24, .2)], .026, .01, 0x85603f, B, 10, 7); limb([at(.7, .01), at(.84, .02, -.12), at(.95, .1, -.24)], .022, .009, 0x85603f, B, 10, 7);
+  for (const [l, u, s, r] of [[1.0, .14, -.02, .13], [.88, .3, .22, .11], [.97, .15, -.27, .1], [1.1, .08, .1, .09], [.78, .16, .12, .07]]) lump(...at(l, u, s).toArray(), r, r * .62, r, t.pick([0x5f9440, 0x74a548, 0x4f8438]), { rough: .16, mat: 'branch:leaf' });
+  return { p: [-base.x, base.y, -base.z], dir: [-D.x, 0, -D.z], tip: at(.72, .06).toArray().map((v, i) => (i === 1 ? v : -v)) };
+}
+
+// Where you arrive: a desert island at sundown and one big tree. The door in its bark is round the back, and only the branch beside it opens it.
 export function island() {
-  const t = sand({ green: 0x7d9a3e }), { b, rnd } = t, T = t.tree({ vines: 3, bark: 0x85603f }); const fy = T.y0 + .16, dz = T.front + .06; t.cage(0, fy, .1, 0); hatch(t, T.y0, dz); b.lamp(0, T.y0 + .35, T.front + .55, 0xffc27a, .35, { spread: .2 });
-  t.palm(-5.2, 1.4, 3.6, 1.3, -1.9); t.palm(5.4, -.6, 4.1, 1.5, 1.7); t.palm(4.6, 2.6, 2.7, .9, 1.2); for (const [x, z, s] of [[-2.7, 3.3, .42], [-3.2, 3.0, .28], [2.6, 3.0, .35], [5.2, 3.5, .5], [-6.0, 2.6, .6], [3.6, -3, .8]]) t.rock(x, z, s); for (let i = 0; i < 46; i++) { const a = rnd() * 6.28, r = 1.9 + rnd() * 2.2; if (Math.abs(Math.sin(a) * r) > .85 || Math.cos(a) < 0) t.tuft(Math.sin(a) * r, Math.cos(a) * r, .8 + rnd() * .7, t.pick([0x7d9a3e, 0x93ad4c, 0x5f8a38])); }
-  t.lantern(-1.35, T.y0 + 1.95, 1.75, .7); t.tube([V(-1.35, T.y0 + 2.2, 1.75), V(-1.35, T.y0 + 3.4, 1.7), V(-1.3, T.y0 + 5, 1.6)], .008, K.iron); crate(t, 1.9, 1.75, .5, .4); sign(t, 1.75, 4.3);
-  const ground = (x, z) => { const r = Math.hypot(x, z); if (r > 7.4) return null; if (Math.abs(x) < .3 && z > -.25 && z < 2.1) return THREE.MathUtils.lerp(fy + .02, Math.max(fy + .02, t.ground(x, z)), THREE.MathUtils.smoothstep(z, .7, 1.6)); return r > 2.0 + (z > 0 ? 0 : .5) ? t.ground(x, z) : null; };
-  b.block(-1.2, 0, -1.4, 1.2, 4, .2, false); for (const s of [-1, 1]) b.block(s > 0 ? .6 : -1.5, 0, 0, s > 0 ? 1.5 : -.6, 4, 1.35, false); b.solids.push([1.6, 1.45, 2.2, 2.05]);
+  const t = sand({ green: 0x7d9a3e }), { b, rnd } = t, { T, fy, dz, limb, lift } = turned(t, () => { const T = t.tree({ vines: 3, bark: 0x85603f }), fy = T.y0 + .16, dz = T.front + .06; t.cage(0, fy, .1, 0); hatch(t, T.y0, dz); b.lamp(0, T.y0 + .35, T.front + .55, 0xffc27a, .35, { spread: .2 }); t.lantern(-1.35, T.y0 + 1.95, 1.75, 1.1); t.tube([V(-1.35, T.y0 + 2.2, 1.75), V(-1.35, T.y0 + 3.4, 1.7), V(-1.3, T.y0 + 5, 1.6)], .008, K.iron); return { T, fy, dz, limb: branch(t, T.y0 + 1.5), lift: t.liftPanel(0, fy, .1, 0) }; });
+  t.palm(-5.2, 1.4, 3.6, 1.3, -1.9); t.palm(5.4, -.6, 4.1, 1.5, 1.7); t.palm(4.6, 2.6, 2.7, .9, 1.2); for (const [x, z, s] of [[-2.7, 3.3, .42], [-3.2, 3.0, .28], [2.6, 3.0, .35], [5.2, 3.5, .5], [-6.0, 2.6, .6], [3.6, -3, .8]]) t.rock(x, z, s); for (let i = 0; i < 46; i++) { const a = rnd() * 6.28, r = 1.9 + rnd() * 2.2; if (Math.abs(Math.sin(a) * r) > .85 || (Math.cos(a) < 0 && r > 3)) t.tuft(Math.sin(a) * r, Math.cos(a) * r, .8 + rnd() * .7, t.pick([0x7d9a3e, 0x93ad4c, 0x5f8a38])); }
+  crate(t, 1.9, 1.75, .5, .4); sign(t, 1.75, 4.3);
+  const ground = (x, z) => { const r = Math.hypot(x, z); if (r > 7.4) return null; if (Math.abs(x) < .3 && z < .25 && z > -2.1) return THREE.MathUtils.lerp(fy + .02, Math.max(fy + .02, t.ground(x, z)), THREE.MathUtils.smoothstep(-z, .7, 1.6)); return r > 2.0 + (z < 0 ? 0 : .5) ? t.ground(x, z) : null; };
+  b.block(-1.2, 0, .55, 1.2, 4, 1.4, false); for (const s of [-1, 1]) b.block(s > 0 ? .8 : -1.4, 0, -1.0, s > 0 ? 1.4 : -.8, 4, .6, false); b.solids.push([1.6, 1.45, 2.2, 2.05]);
   return { ...t, ground, size: 7.5, seats: [], kind: 'sunset', sun: { dir: V(-.62, .3, .55).normalize().toArray(), color: [3.0, 1.75, .95], soft: .05 }, sky: { low: [.75, .45, .38], high: [.3, .34, .6], sea: [.3, .25, .25] }, exposure: 1.15, fill: [.02, .02, .03], shine: { eye: [0, 2.2, 4.5], amount: .45 },
-    parts: { hatch: { p: [-.52, T.y0 + .15, dz], open: -1.95 } },
-    doors: [{ hatch: 'hatch', name: 'Something in the tree', box: [-.52, T.y0 + .1, dz - .1, .52, T.y0 + 2.3, dz + .16] }, { lift: true, behind: 'hatch', to: 'landing', at: 'lift', name: 'Step into the elevator', box: [-.5, fy, -.6, .5, fy + 2.3, dz - .15] }], spots: { start: [-.3, 7.1, -.04], lift: [0, 3.2, Math.PI] } };
+    parts: { hatch: { p: [.52, T.y0 + .15, -dz], open: -1.95 }, branch: { p: limb.p } }, branch: limb, hatch: [-.52, T.y0 + .1, -dz - .16, .52, T.y0 + 2.3, -dz + .1],
+    lift: { p: lift.p.map((v, i) => (i === 1 ? v : -v)), ry: lift.ry + Math.PI, down: { to: 'landing', at: 'lift' } }, doors: [], spots: { start: [-.3, 7.1, -.04], lift: [0, -3.2, 0] } };
 }

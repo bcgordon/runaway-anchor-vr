@@ -94,8 +94,8 @@ export function card() {
   const [c, g] = canvas(1024, 768), map = texture(c);
   const draw = (d) => {
     g.fillStyle = '#fbf6ec'; g.fillRect(0, 0, 1024, 768); g.fillStyle = '#1e3f5c'; g.fillRect(0, 0, 1024, 26); g.fillRect(0, 742, 1024, 26);
-    g.textAlign = 'left'; g.fillStyle = '#1e3f5c'; g.font = '900 82px Lato'; let y = wrap(g, d.name.replace(/ \(.*\)/, ''), 56, 125, 920, 88);
-    g.fillStyle = '#7a3b22'; g.font = 'italic 700 54px Lato'; y = wrap(g, d.with, 56, y + 2, 920, 64); g.fillStyle = '#17131f'; g.font = '400 52px Lato'; wrap(g, d.notes, 56, y + 26, 920, 62); map.needsUpdate = true;
+    g.textAlign = 'left'; g.fillStyle = '#1e3f5c'; g.font = '900 82px Lato'; let y = wrap(g, d.name.replace(/ \(.*\)/, ''), 56, 125, 830, 88);
+    g.fillStyle = '#7a3b22'; g.font = 'italic 700 54px Lato'; y = wrap(g, d.with, 56, y + 2, 920, 64); g.fillStyle = '#17131f'; g.font = '400 52px Lato'; wrap(g, d.notes, 56, y + 26, 920, 62); g.fillStyle = '#1e3f5c'; g.beginPath(); g.arc(958, 92, 44, 0, 7); g.fill(); g.strokeStyle = '#fbf6ec'; g.lineWidth = 11; g.lineCap = 'round'; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(940, 92 - 18 * s); g.lineTo(976, 92 + 18 * s); g.stroke(); } map.needsUpdate = true; // the cross says it can be put away; pressing anywhere on it does
   };
   return { map, draw };
 }

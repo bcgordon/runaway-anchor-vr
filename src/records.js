@@ -3,13 +3,11 @@ import { canvas, texture } from './paint.js';
 import { picture } from './panel.js';
 import { plex, onPlex, get, page, art } from './plex.js';
 import { TUNES } from './house.js';
-import { makeDrink } from './drink.js';
-import { MENU } from './menu.js';
 
 // The records in the listening room: take a sleeve off the wall or out of a crate, and it goes on the turntable and plays.
 // Signed in to Plex, the sleeves are the visitor's own albums. Until then they are made up, and play the house tunes.
 const S = .315, ease = (t) => t * t * (3 - 2 * t), V = (a) => new THREE.Vector3(...a);
-export function records(place, { music, say, calm, env }) {
+export function records(place, { music, say, calm }) {
   const { def, group, hung } = place, { arm, desk, reelA, reelB } = place.pieces, made = place.sleeves.material.map, jobs = new Set(), covers = new Map();
   const basic = (o) => new THREE.MeshBasicMaterial(o), put = (geo, o, at, to = group) => { const m = new THREE.Mesh(geo, basic(o)); if (at) m.position.set(...at); to.add(m); return m; };
   const over = (ms, f, done) => { const j = { t: 0, ms: calm.matches ? 60 : ms, f, done }; jobs.add(j); return j; };
@@ -86,24 +84,27 @@ export function records(place, { music, say, calm, env }) {
   }
 
   // ---- the controls on the rail: the same player as the bar's, since the whole house shares one sound system
-  const { screen } = def, glass = new THREE.Mesh(new THREE.PlaneGeometry(screen.w, screen.h), basic({ color: 0xffffff })); glass.position.set(...screen.p); glass.rotation.x = screen.rx; desk.add(glass); music.attach(glass, [screen.w, screen.h]); place.hits.push(glass); place.controls = glass;
-  let deskTo = 0; const turnBy = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+  const { screen } = def, glass = new THREE.Mesh(new THREE.PlaneGeometry(screen.w, screen.h), basic({ color: 0xffffff })); glass.position.set(...screen.p); glass.rotation.x = screen.rx; desk.add(glass); music.attach(glass, [screen.w, screen.h]); place.controls = glass;
+  // They stay out of the way until you ask for them: A or X, the Music button on a screen, or a press on the player itself.
+  let deskTo = 0, open = false, out = 0; desk.visible = false; { const [a, b, c, d, e, f] = def.drum, m = hit(new THREE.BoxGeometry(d - a, e - b, f - c), 'desk', {}); m.position.set((a + d) / 2, (b + e) / 2, (c + f) / 2); }
+  function show(yes = !open) { if (yes === open) return; open = yes; const i = place.hits.indexOf(glass); if (open) { if (i < 0) place.hits.push(glass); desk.rotation.y = deskTo; } else if (i >= 0) place.hits.splice(i, 1); say(open ? 'The music controls are open.' : 'The music controls are put away.'); }
+  const turnBy = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
 
-  // ---- meters on the amplifier, and a drink left on two of the tables
+  // ---- meters on the amplifier
   const needles = def.meters.map(([x, y, z]) => { const m = put(new THREE.PlaneGeometry(.0022, .062).translate(0, .031, 0), { color: 0x2a1a12 }, [x, y + .008, z]); m.rotation.z = .9; return m; });
-  const menu = MENU.sections.flatMap((s) => s.drinks); [[0, 'coupe'], [2, 'rocks']].forEach(([i, glass]) => { const d = menu.find((q) => q.glass === glass) || menu[0], g = makeDrink(d, env); g.position.set(...def.drinks[i]); group.add(g); g.traverse((m) => { if (m.material && m.name !== 'grab' && m.material.color.getHex() === 0xffffff) { m.lamplit = true; place.tint(m); } }); });
   wear(null); crates.forEach((c) => c.draw()); if (plex.status === 'in') { was = 'in'; mine(); }
 
   function tick(t, dt, head) {
     for (const j of [...jobs]) { j.t = Math.min(1, j.t + dt * 1000 / j.ms); j.f(j.t); if (j.t === 1) { jobs.delete(j); j.done?.(); } }
-    const from = music.from; if (!busy && music.song && from !== current?.item && !carrying) { // something picked on a screen instead: stand its own cover up
+    const from = music.from, ours = music.home === 'house'; if (!busy && ours && music.song && from !== current?.item && !carrying) { // something picked on a screen instead: stand its own cover up
       settle(); const s = music.song, item = from?.album || from?.n !== undefined ? from : s.house ? { n: TUNES.indexOf(s) + 3 } : { album: { ...s, ratingKey: s.parentRatingKey || s.ratingKey, title: s.parentTitle || s.title, parentTitle: s.originalTitle || s.grandparentTitle, thumb: s.parentThumb || s.thumb || s.grandparentThumb } }; music.from = item; const g = sleeve(item); g.position.copy(stand.p); current = { item, spot: null, sleeve: g }; wear(item); }
-    const on = music.playing && !busy, soft = (v, to, k) => v + (to - v) * Math.min(1, dt * k); spin = soft(spin, on ? 1 : 0, 1.6); angle -= spin * 3.49 * dt; disc.rotation.y = angle; // 33 and a third
+    const on = music.playing && ours && !busy, soft = (v, to, k) => v + (to - v) * Math.min(1, dt * k); spin = soft(spin, on ? 1 : 0, 1.6); angle -= spin * 3.49 * dt; disc.rotation.y = angle; // 33 and a third
     const { rest, end } = def.parts.arm; arm.rotation.y = soft(arm.rotation.y, on ? end * music.progress : rest, 4); reelA.rotation.z -= spin * 1.7 * dt; reelB.rotation.z -= spin * 2.2 * dt;
     needles.forEach((m, i) => { const beat = Math.abs(Math.sin(t / 1000 * (4.1 + i * .7))) * .5 + Math.abs(Math.sin(t / 1000 * 1.9 + i)) * .5; m.rotation.z = soft(m.rotation.z, on ? .75 - beat * 1.15 : .9, 9); });
     const a = Math.atan2(head.x, head.z); if (Math.abs(turnBy(deskTo, a)) > .3) deskTo = a; desk.rotation.y += turnBy(desk.rotation.y, deskTo) * Math.min(1, dt * 3);
+    if (out !== +open) { out = calm.matches ? +open : Math.max(0, Math.min(1, out + (open ? 1 : -1) * dt * 5)); desk.visible = out > 0; desk.scale.setScalar(.6 + .4 * ease(out)); desk.position.y = -.2 * (1 - ease(out)); }
     if (hover) { hover.t = Math.min(1, hover.t + dt * 6); const { spot, g } = hover, e = ease(hover.t); g.position.copy(spot.p).addScaledVector(spot.out, .02 + .06 * e); g.position.y += spot.crate ? .07 * e : 0; g.scale.setScalar(spot.k * (1 + .08 * e)); name.position.copy(g.position).addScaledVector(spot.out, spot.crate ? -.04 : .03); name.position.y += spot.crate ? .25 : -.25; name.rotation.y = Math.atan2(head.x - name.position.x, head.z - name.position.z); }
   }
   arm.rotation.y = def.parts.arm.rest;
-  return { take, letGo, point, tick, get carrying() { return !!carrying; }, get busy() { return busy; }, get current() { return current; }, get library() { return library; }, crates, spots };
+  return { take, letGo, point, tick, get carrying() { return !!carrying; }, get busy() { return busy; }, get current() { return current; }, get library() { return library; }, get open() { return open; }, show, crates, spots };
 }
