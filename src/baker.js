@@ -1,0 +1,60 @@
+import * as THREE from 'three';
+
+// Collects every shape that never moves. Shapes with the same surface are merged into one mesh, and
+// their light and shadow come from light/, which `npm run bake` works out ahead of time.
+// So the headset does no lighting at all, and the room can have as many lamps as we like.
+
+export class Baker {
+  constructor() { this.bins = {}; this.lamps = []; this.blocks = []; this.solids = []; }
+
+  // spread: how soft its shadows are. down: 0 shines all round, 1 is a downlight.
+  lamp(x, y, z, color, power, { spread = .12, down = 0 } = {}) { this.lamps.push({ p: [x, y, z], c: new THREE.Color(color).multiplyScalar(power).toArray(), spread, down }); }
+
+  // Something you can't point through. solid: you can't walk through it either.
+  block(x0, y0, z0, x1, y1, z1, solid = true) { this.blocks.push([x0, y0, z0, x1, y1, z1]); if (solid) this.solids.push([x0, z0, x1, z1]); }
+
+  // mat: which surface (see SURFACES in place.js). emit: how brightly it glows. grain: the way wood runs.
+  // ownUV keeps the shape's own texture layout.
+  add(geo, color, { at, mat = 'plain', emit = 0, grain = 'x', ownUV = false } = {}) {
+    let m = at instanceof THREE.Matrix4 ? at : new THREE.Matrix4();
+    if (Array.isArray(at)) m = m.compose(new THREE.Vector3(at[0], at[1], at[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(at[3] || 0, at[4] || 0, at[5] || 0)), new THREE.Vector3(1, 1, 1));
+    const g = geo.clone().applyMatrix4(m), P = g.attributes.position, N = g.attributes.normal;
+    if (!ownUV) { // wrap the texture on by position, so grain runs true across every piece
+      const uv = new Float32Array(P.count * 2);
+      for (let i = 0; i < P.count; i++) {
+        const c = { x: P.getX(i), y: P.getY(i), z: P.getZ(i) }, ax = Math.abs(N.getX(i)), ay = Math.abs(N.getY(i)), az = Math.abs(N.getZ(i));
+        const flat = ax > ay && ax > az ? ['y', 'z'] : ay > az ? ['x', 'z'] : ['x', 'y'], u = flat.includes(grain) ? grain : flat[0], w = flat.find((k) => k !== u);
+        uv[i * 2] = c[u] / 2; uv[i * 2 + 1] = c[w];
+      }
+      g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    }
+    (this.bins[mat] ||= []).push({ geo: g, color: typeof color === 'function' ? color : new THREE.Color(color).toArray(), emit });
+  }
+
+  box(x, y, z, w, h, d, color, o = {}) {
+    const s = o.step || .22, n = (l) => Math.min(120, Math.max(1, Math.ceil(l / s)));
+    this.add(new THREE.BoxGeometry(w, h, d, n(w), n(h), n(d)), color, { ...o, at: [x, y, z, ...(o.rot || [])] });
+  }
+  // The same, given by its edges instead of its middle.
+  span(x0, y0, z0, x1, y1, z1, color, o) { this.box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, color, o); }
+  // Turned on a lathe: a profile of [radius, height] points. from/sweep make a part turn.
+  lathe(points, seg, color, { from = 0, sweep = Math.PI * 2, ...o } = {}) { this.add(new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), seg, from, sweep), color, o); }
+
+  // One geometry per surface. `mix` holds per-corner base colour and glow, used only by the bake.
+  merge() {
+    const out = {};
+    for (const mat of Object.keys(this.bins).sort()) {
+      const items = this.bins[mat]; let nv = 0, ni = 0;
+      for (const { geo } of items) { nv += geo.attributes.position.count; ni += geo.index ? geo.index.count : geo.attributes.position.count; }
+      const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), mix = new Float32Array(nv * 4), idx = new Uint32Array(ni); let v = 0, k = 0;
+      for (const { geo, color, emit } of items) {
+        const n = geo.attributes.position.count; pos.set(geo.attributes.position.array, v * 3); nor.set(geo.attributes.normal.array, v * 3); uv.set(geo.attributes.uv.array, v * 2);
+        for (let i = 0; i < n; i++) mix.set([...(typeof color === 'function' ? color(geo.attributes.position.getX(i), geo.attributes.position.getY(i), geo.attributes.position.getZ(i), geo.attributes.normal.getY(i)) : color), emit], (v + i) * 4);
+        if (geo.index) for (let i = 0; i < geo.index.count; i++) idx[k++] = v + geo.index.getX(i); else for (let i = 0; i < n; i++) idx[k++] = v + i;
+        v += n; geo.dispose();
+      }
+      out[mat] = { pos, nor, uv, mix, idx };
+    }
+    return out;
+  }
+}

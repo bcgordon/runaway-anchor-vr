@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Runaway Anchor VR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="claude:search" content="A walk-in 3D world that starts on a desert island at sunset. A hidden door in the big tree opens on an elevator that goes down through the sea to a submarine lounge, with doors to The Runaway Anchor, a cocktail and mocktail bar where you can order from the holiday menu, and to the Own Your Media Club, a round listening room with walls of vinyl and a sunken couch. Runs in a browser, and in virtual reality on a WebXR headset.">
+<link rel="icon" href="./ra-seal.png">
+</head>
+<body>
+<div id="view"></div>
+<div id="bar">
+  <p>Drag to look. Click the ground to walk there, or a door, a seat or a drink on the menu.</p>
+  <nav id="places" aria-label="Jump to a place">
+    <button data-to="island" disabled>Island</button>
+    <button data-to="landing" disabled>Lobby</button>
+    <button data-to="bar" disabled>Bar</button>
+    <button data-to="pit" disabled>Listening room</button>
+    <button data-to="office" disabled>Office</button>
+  </nav>
+  <button id="lights" hidden>Lights</button>
+  <button id="enter" hidden>Enter VR</button>
+  <span id="novr" hidden>VR needs a headset browser.</span>
+</div>
+<div id="status" role="status"></div>
+<div id="loading"><img src="./ra-seal.png" alt="">Finding the island…</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

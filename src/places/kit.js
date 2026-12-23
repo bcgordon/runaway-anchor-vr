@@ -1,0 +1,47 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { Baker } from '../baker.js';
+
+// The furniture and parts every place is built from. Metres; y is up; -z is ahead.
+export const V = (...a) => new THREE.Vector3(...a), C = (h) => new THREE.Color(h).toArray();
+export const K = { walnut: 0x6b4128, dark: 0x3e281c, mid: 0x87552f, light: 0xb27a47, red: 0xc8442b, gold: 0xd9a441, cream: 0xf2ebd9, ink: 0x26231f, brass: 0xd9a441, rust: 0xc4501f, teal: 0x2f6a72, deep: 0x1f4550, iron: 0x2b2624, steel: 0xaab0b4 };
+export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
+export const W = { mat: 'wood' }, G = { mat: 'gloss' }, BR = { mat: 'brass' };
+export function tools() {
+  const b = new Baker(); let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (a) => a[Math.floor(rnd() * a.length)];
+  const pics = [], soft = (x, y, z, w, h, d, r, c, o = {}) => b.add(new RoundedBoxGeometry(w, h, d, Math.min(w, h, d) < .06 ? 1 : 2, r), c, { ...o, at: [x, y, z, ...(o.rot || [])] });
+  const tube = (p, r, c, o = {}, seg = 24, n = 7) => b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), seg, r, n), c, o);
+  const kit = (x, y, z, ry, s = 1) => { const M = new THREE.Matrix4().compose(V(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), V(s, s, s)); return (g, t, c, o = {}, r = [0, 0, 0]) => b.add(g, c, { ...o, at: M.clone().multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...r)).setPosition(...t)) }); };
+  const RB = (w, h, d, r, n = 2) => new RoundedBoxGeometry(w, h, d, n, r), L = (p, seg = 24, f = 0, s = Math.PI * 2) => new THREE.LatheGeometry(p.map(([r, y]) => new THREE.Vector2(r, y)), seg, f, s);
+  // tube that thins towards its end
+  const limb = (p, r0, r1, c, o = {}, seg = 20, n = 9, lump = 0) => { const cv = new THREE.CatmullRomCurve3(p), g = new THREE.TubeGeometry(cv, seg, 1, n), P = g.attributes.position; for (let i = 0; i <= seg; i++) { const q = cv.getPointAt(i / seg), r = r0 + (r1 - r0) * (i / seg) ** .8; for (let j = 0; j <= n; j++) { const k = i * (n + 1) + j, rr = r * (1 + lump * Math.sin(j / n * Math.PI * 6 + i * .3)); P.setXYZ(k, q.x + (P.getX(k) - q.x) * rr, q.y + (P.getY(k) - q.y) * rr, q.z + (P.getZ(k) - q.z) * rr); } } g.computeVertexNormals(); b.add(g, c, o); };
+  // faceted lump: rocks and leaves
+  const lump = (x, y, z, sx, sy, sz, c, { rough = .18, detail = 1, ...o } = {}) => { const g = mergeVertices(new THREE.IcosahedronGeometry(1, detail).deleteAttribute('uv').deleteAttribute('normal')), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const k = 1 + (rnd() - .5) * 2 * rough; P.setXYZ(i, P.getX(i) * k * sx, P.getY(i) * k * sy, P.getZ(i) * k * sz); } const f = g.toNonIndexed(); f.computeVertexNormals(); b.add(f, c, { ...o, at: [x, y, z, 0, rnd() * 6, 0] }); };
+
+  // ---- records
+  const cellUV = (g, n) => { const u = g.attributes.uv, cx = n % 8, cy = Math.floor(n / 8) % 8; for (let i = 0; i < u.count; i++) u.setXY(i, (cx + .015 + u.getX(i) * .97) / 8, 1 - (cy + 1 - .015 - u.getY(i) * .97) / 8); return g; };
+  const sleeve = (p, t, r = [0, 0, 0], s = .315, n = Math.floor(rnd() * 64)) => { p(cellUV(new THREE.PlaneGeometry(s, s, 2, 2), n), t, 0xffffff, { mat: 'sleeves', ownUV: true }, r); const back = V(0, 0, -.006).applyEuler(new THREE.Euler(...r)); p(new THREE.BoxGeometry(s, s, .008), [t[0] + back.x, t[1] + back.y, t[2] + back.z], 0xd8ccb4, {}, r); };
+  const disc = (p, t, r, s = .15, c = pick([K.red, K.gold, K.cream, K.teal])) => { p(L([[0, .003], [s * .36, .004], [s * .38, .002], [s, .003], [s, 0]].reverse(), 40), t, 0x1a1817, { mat: 'vinyl' }, r); p(new THREE.CylinderGeometry(s * .35, s * .35, .016, 24), t, c, {}, r); };
+  const spines = (x, y, z, w, h, d, ry = 0) => { const p = kit(x, y, z, ry), g = new THREE.PlaneGeometry(w, h, Math.ceil(w / .15), 2), u = g.attributes.uv, o = rnd() * .5; for (let i = 0; i < u.count; i++) u.setXY(i, o + u.getX(i) * w / 2.4, u.getY(i)); p(g, [0, h / 2, d / 2], 0xffffff, { mat: 'spines', ownUV: true }); p(new THREE.BoxGeometry(w, h, d - .01), [0, h / 2 - .003, -.004], 0xcfc2a8); };
+  const turntable = (x, y, z, ry, s = 1, arm = true) => { const p = kit(x, y, z, ry, s); p(RB(.5, .09, .38, .015), [0, .065, 0], K.walnut, G); for (const i of [-1, 1]) for (const j of [-1, 1]) p(new THREE.CylinderGeometry(.022, .026, .022, 12), [i * .2, .011, j * .15], K.ink); p(L([[0, .03], [.15, .03], [.158, .024], [.158, 0]].reverse(), 40), [-.06, .11, 0], K.steel, { mat: 'metal' });  p(new THREE.CylinderGeometry(.004, .004, .02, 8), [-.06, .155, 0], K.steel, { mat: 'metal' }); p(new THREE.CylinderGeometry(.03, .034, .04, 18), [.185, .13, -.12], K.brass, BR); if (arm) { p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(.185, .165, -.14), V(.185, .17, .02), V(.15, .165, .09), V(.06, .155, .085)]), 16, .005, 7), [0, 0, 0], K.brass, BR); p(RB(.03, .014, .045, .004, 1), [.045, .152, .08], K.ink, {}, [0, 1.3, 0]); } for (const k of [0, 1]) p(new THREE.CylinderGeometry(.014, .014, .02, 14), [.2, .118, .06 + k * .055], K.brass, BR); };
+  const speaker = (x, y, z, ry, h = 1.05, c = K.walnut) => { const p = kit(x, y, z, ry), w = h * .42; p(RB(w, h, w * .9, .02), [0, h / 2, 0], c, W); p(RB(w * .88, h * .93, .02, .01, 1), [0, h / 2, w * .45], K.ink); for (const [yy, r] of [[.33, .38], [.68, .25], [.87, .1]]) { const R = w * r; p(L([[0, .3], [.28, .26], [.3, .1], [.8, .45], [.9, .52], [1, .5], [1.05, .3]].map(([a, q]) => [a * R, q * R * .5]).reverse(), 28), [0, h * yy, w * .455], 0x3a3632, {}, [Math.PI / 2, 0, 0]); p(new THREE.TorusGeometry(R * 1.05, .007, 6, 30), [0, h * yy, w * .47], K.brass, BR); } };
+  const couch = (x, y, z, ry, w, c, c2 = c, mat = 'velvet') => { const p = kit(x, y, z, ry), n = Math.max(1, Math.round(w / .75)), v = { mat }, iw = w - .36; p(RB(w - .06, .2, .84, .03), [0, .2, 0], c, v); p(RB(w, .5, .2, .08), [0, .52, -.36], c, v); for (const s of [-1, 1]) { p(RB(.2, .42, .86, .08), [s * (w / 2 - .09), .4, 0], c, v); for (const q of [-1, 1]) p(new THREE.CylinderGeometry(.022, .014, .11, 10), [s * (w / 2 - .12), .055, q * .32], K.brass, BR); } for (let i = 0; i < n; i++) { const cx = (i + .5) * iw / n - iw / 2; p(RB(iw / n - .012, .17, .64, .06), [cx, .385, .08], c2, v); p(RB(iw / n - .02, .4, .17, .07), [cx, .62, -.2], c2, v, [-.17, 0, 0]); } };
+  const cushion = (x, y, z, ry, c) => kit(x, y, z, ry)(RB(.38, .36, .13, .06), [0, .19, 0], c, { mat: 'velvet' }, [-.25, 0, .15]);
+  const shade = (x, y, z, r, c, top = 3) => { b.lathe([[r, 0], [r * .96, .07], [r * .6, .19], [.05, .25], [0, .255]], 32, c, { at: [x, y, z] }); b.lathe([[r * .97, .004], [r * .9, .07], [r * .55, .17], [0, .19]].reverse(), 32, 0xffe0a8, { at: [x, y, z], emit: 1.2 }); b.add(new THREE.CylinderGeometry(.006, .006, top - y - .25, 6), K.iron, { at: [x, (top + y + .25) / 2, z] }); b.lamp(x, y - .04, z, 0xffca88, 3, { spread: .2 }); };
+  const rug = (x, z, w, d, y = .012) => b.add(new THREE.PlaneGeometry(w, d, 24, 24).rotateX(-Math.PI / 2), 0xffffff, { mat: 'rug', ownUV: true, at: [x, y, z] });
+  // a brass birdcage with a painted back, open towards turn (0 is +z)
+  const cage = (x, y, z, turn, { r = .78, h = 2.35, inside = 0x1e3f5c, seal = true, roof = true, gap = .75 } = {}) => {
+    const at = (g) => g.rotateY(turn), P = [x, y, z]; b.lathe([[0, .02], [r, .02]].reverse(), 40, K.walnut, { ...G, at: P });
+    if (inside) b.add(L([[r, 0], [r, .5], [r, 1], [r, 1.6], [r, h]].reverse(), 48, turn + gap, Math.PI * 2 - gap * 2), inside, { at: P });
+    if (roof) b.lathe([[0, h], [r, h]], 40, 0xffe2ae, { emit: 1.5, at: P });
+    const n = inside ? 14 : 20; for (let i = 0; i < n; i++) { const a = (i + .5) / n * Math.PI * 2; if (Math.cos(a) > Math.cos(gap)) continue; b.add(at(new THREE.CylinderGeometry(.015, .015, h, 8).translate(Math.sin(a) * (r - .03), h / 2, Math.cos(a) * (r - .03))), K.brass, { ...BR, at: P }); }
+    for (const yy of [.95, 1.03]) b.add(at(new THREE.TorusGeometry(r - .03, .018, 8, 50, Math.PI * 2 - gap * 2).rotateX(Math.PI / 2).rotateY(-Math.PI / 2 + Math.PI * 2 - gap).translate(0, yy, 0)), K.brass, { ...BR, at: P });
+    for (const yy of [.05, h - .06]) b.add(new THREE.TorusGeometry(r - .02, .024, 8, 50).rotateX(Math.PI / 2), K.brass, { ...BR, at: [x, y + yy, z] });
+    b.lamp(x, y + h - .3, z, 0xffcf8a, 3.2, { spread: .3 }); if (seal) pics.push({ kind: 'seal', w: .62, h: .62, p: [x - Math.sin(turn) * (r - .1), y + 1.5, z - Math.cos(turn) * (r - .1)], r: [0, turn, 0] });
+  };
+  const player = (x, y, z, ry, s = 1) => { const p = kit(x, y, z, ry, s); p(RB(.2, .3, .016, .007, 1), [0, .16, 0], K.cream, {}, [-.2, 0, 0]); p(RB(.12, .015, .1, .005, 1), [0, .008, .01], K.brass, BR); pics.push({ kind: 'player', w: .175 * s, h: .27 * s, p: [x + Math.sin(ry) * .012 * s, y + .162 * s, z + Math.cos(ry) * .012 * s], r: [-.2, ry, 0] }); };
+  const wallLamp = (x, y, z, ry) => { const p = kit(x, y, z, ry); p(L([[.03, 0], [.055, .03], [.07, .1], [.1, .15]], 18), [0, 0, .12], 0xffdfa6, { emit: 1.5 }); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, -.1, 0), V(0, -.1, .08), V(0, -.02, .12)]), 10, .01, 7), [0, 0, 0], K.brass, BR); b.lamp(x + Math.sin(ry) * .2, y + .22, z + Math.cos(ry) * .2, 0xffc27a, .8); };
+  return { b, cage, rnd, pick, pics, soft, tube, kit, RB, L, limb, lump, sleeve, disc, spines, turntable, speaker, couch, cushion, shade, rug, player, wallLamp };
+}
+

@@ -1,0 +1,109 @@
+import * as THREE from 'three';
+import { canvas, texture } from './paint.js';
+import { picture } from './panel.js';
+import { plex, onPlex, get, page, art } from './plex.js';
+import { TUNES } from './house.js';
+import { makeDrink } from './drink.js';
+import { MENU } from './menu.js';
+
+// The records in the listening room: take a sleeve off the wall or out of a crate, and it goes on the turntable and plays.
+// Signed in to Plex, the sleeves are the visitor's own albums. Until then they are made up, and play the house tunes.
+const S = .315, ease = (t) => t * t * (3 - 2 * t), V = (a) => new THREE.Vector3(...a);
+export function records(place, { music, say, calm, env }) {
+  const { def, group, hung } = place, { arm, desk, reelA, reelB } = place.pieces, made = place.sleeves.material.map, jobs = new Set(), covers = new Map();
+  const basic = (o) => new THREE.MeshBasicMaterial(o), put = (geo, o, at, to = group) => { const m = new THREE.Mesh(geo, basic(o)); if (at) m.position.set(...at); to.add(m); return m; };
+  const over = (ms, f, done) => { const j = { t: 0, ms: calm.matches ? 60 : ms, f, done }; jobs.add(j); return j; };
+  let library = null, total = 0, asked = 0, current = null, carrying = null, picked = 0, hover = null, busy = false, spin = 0, angle = 0;
+
+  // ---- what each sleeve is. n: which made-up sleeve. album: one of the visitor's own.
+  const tune = (n) => TUNES[n % TUNES.length], id = (it) => (it.album ? it.album.ratingKey : `made-${it.n}`), same = (a, b) => a && b && id(a) === id(b);
+  const words = (it) => (it.album ? [it.album.title, it.album.parentTitle || it.album.grandparentTitle || ''] : [tune(it.n).title, 'House tune']);
+  function fit(g, s, x, y, max) { let q = s; while (q && g.measureText(q).width > max) q = q.slice(0, -1); g.fillText(q === s ? s : `${q.trimEnd()}…`, x, y); }
+  function cover(it) { // a square picture of the front; its own Plex art is painted in when it arrives
+    const k = id(it); let c = covers.get(k); if (c) { covers.delete(k); covers.set(k, c); return c; }
+    const [cv, g] = canvas(512, 512); c = texture(cv); covers.set(k, c); if (covers.size > 40) { const [old, t] = covers.entries().next().value; covers.delete(old); t.dispose(); }
+    if (!it.album) { g.drawImage(made.image, it.n % 8 * 256, Math.floor(it.n / 8) % 8 * 256, 256, 256, 0, 0, 512, 512); return c; }
+    g.fillStyle = '#1f4550'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#f2ebd9'; g.font = '900 48px Lato'; const [a, b] = words(it); fit(g, a, 40, 230, 430); g.font = '400 38px Lato'; fit(g, b, 40, 290, 430);
+    const paint = () => { const i = url && picture(url, paint); if (i) { square(g, i, 0, 0, 512); c.needsUpdate = true; } }, thumb = it.album.thumb || it.album.parentThumb, url = thumb && plex.server ? art(thumb, 512, 512) : null; paint(); return c;
+  }
+  function square(g, i, x, y, s) { const m = Math.min(i.naturalWidth, i.naturalHeight); g.drawImage(i, (i.naturalWidth - m) / 2, (i.naturalHeight - m) / 2, m, m, x, y, s, s); }
+  const card = new THREE.BoxGeometry(S, S, .006), face = new THREE.PlaneGeometry(S, S);
+  function sleeve(it) { const g = new THREE.Group(), edge = put(card, { color: 0xd8ccb4 }, null, g), front = put(face, { map: cover(it) }, [0, 0, .0035], g), back = put(face, { map: cover(it) }, [0, 0, -.0035], g); back.rotation.y = Math.PI; g.userData = { front, back }; for (const m of [front, back]) { m.lamplit = true; place.tint(m); } edge.material.color.copy(front.material.color).multiply(new THREE.Color(0xd8ccb4)); group.add(g); return g; }
+  const dress = (g, it) => { for (const m of [g.userData.front, g.userData.back]) { m.material.map = cover(it); m.material.needsUpdate = true; } };
+  const scrap = (g) => { for (const m of [g.userData.front, g.userData.back]) hung.splice(hung.indexOf(m), 1); g.traverse((m) => m.material?.dispose()); g.removeFromParent(); };
+
+  // ---- the wall
+  const hit = (geo, kind, data) => { const m = put(geo, { visible: false }); m.userData = { kind, ...data }; place.hits.push(m); return m; };
+  const spots = def.slots.map((s) => { const m = hit(new THREE.PlaneGeometry(.42, .42), 'record', {}), spot = { p: V(s.p), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0, s.ry, 0)), k: s.s / S, out: new THREE.Vector3(Math.sin(s.ry), 0, Math.cos(s.ry)), item: () => (library ? library[s.n] && { album: library[s.n] } : { n: s.n }) };
+    m.position.copy(spot.p).addScaledVector(spot.out, .02); m.quaternion.copy(spot.q); m.userData.spot = spot; spot.gap = put(new THREE.PlaneGeometry(s.s + .012, s.s + .012), { color: 0x0f2a31 }); spot.gap.position.copy(spot.p).addScaledVector(spot.out, .006); spot.gap.quaternion.copy(spot.q); spot.gap.visible = false; return spot; });
+
+  // ---- the crates
+  const crates = def.crates.map((c, k) => { const q = new THREE.Group(); q.position.set(...c.p); q.rotation.y = c.ry; group.add(q); const lean = [0, 1].map(() => new THREE.Group()); for (const g of lean) { g.rotation.x = c.tip; q.add(g); }
+    const base = () => (library ? Math.min(def.slots.length, total) + Math.floor(Math.max(0, total - def.slots.length) / 2) * k : 60 + k * 2), item = (i) => { const n = base() + i; if (!library) return { n: ((n % 64) + 64) % 64 }; const j = ((n % total) + total) % total; if (!library[j]) more(j); return library[j] ? { album: library[j] } : null; };
+    const crate = { at: 0, lean, tip: c.tip, item: () => item(crate.at), draw() { [0, 1].forEach((j) => { const it = item(crate.at + j); lean[j].userData.s ||= sleeve(it || { n: 0 }); const s = lean[j].userData.s; if (s.parent !== lean[j]) { lean[j].add(s); s.position.set(0, S / 2, j * -.008); } s.visible = !!it; if (it) dress(s, it); lean[j].rotation.x = c.tip; }); },
+      flip(d) { if (crate.moving) return; crate.moving = true; const front = lean[0]; if (d < 0) { crate.at--; crate.draw(); } over(420, (t) => { front.rotation.x = c.tip + 1.75 * ease(d > 0 ? t : 1 - t); }, () => { if (d > 0) crate.at++; crate.moving = false; crate.draw(); }); } };
+    crate.spot = { p: V(c.p).add(new THREE.Vector3(0, .15, 0)), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(c.tip, c.ry, 0, 'YXZ')), k: 1, out: new THREE.Vector3(Math.sin(c.ry), .3, Math.cos(c.ry)).normalize(), item: crate.item, crate };
+    const f = hit(new THREE.PlaneGeometry(.36, .26), 'record', { spot: crate.spot }); f.position.copy(crate.spot.p).addScaledVector(crate.spot.out, .03).add(new THREE.Vector3(0, .05, 0)); f.quaternion.copy(crate.spot.q);
+    for (const s of [-1, 1]) { const m = hit(new THREE.PlaneGeometry(.2, .13), 'flip', { crate, d: s }); m.position.set(...c.plate); m.quaternion.setFromEuler(new THREE.Euler(0, c.ry, 0)); m.translateX(s * .1); m.translateZ(.006); } return crate; });
+
+  // ---- whose records these are
+  const load = async (from, n) => { const mine = asked, r = await load.page(from, n); if (mine !== asked) return; total = r.total; library ||= []; r.items.forEach((a, i) => { library[from + i] = a; }); };
+  const want = new Set(), more = (j) => { const from = Math.floor(j / 40) * 40; if (want.has(from)) return; want.add(from); load(from, 40).then(() => crates.forEach((c) => c.moving || c.draw())).catch(() => want.delete(from)); };
+  async function mine() {
+    asked++; want.clear(); const run = asked; try { const lib = ((await get('/library/sections')).Directory || []).find((d) => d.type === 'artist'); if (!lib) return; load.page = page(`/library/sections/${lib.key}/all`, { type: 9, sort: 'viewCount:desc' }); await load(0, 64); if (run !== asked) return; if (!total) { library = null; return; } } catch { return; } // the made-up ones stay up
+    const n = Math.min(def.slots.length, library.length), [cv, g] = canvas(2048, 2048), wall = texture(cv); g.fillStyle = '#17343c'; g.fillRect(0, 0, 2048, 2048); // the most played go on the wall
+    for (let i = 0; i < 64; i++) { const a = library[i % library.length], x = i % 8 * 256, y = Math.floor(i / 8) * 256; if (i >= n && i < def.slots.length) continue; g.fillStyle = '#1f4550'; g.fillRect(x + 6, y + 6, 244, 244); g.fillStyle = '#f2ebd9'; g.font = '900 26px Lato'; fit(g, a.title, x + 20, y + 120, 215); g.font = '400 22px Lato'; fit(g, a.parentTitle || '', x + 20, y + 156, 215); }
+    place.sleeves.material.map = wall; settle(); covers.clear(); crates.forEach((c) => { c.at = 0; c.draw(); }); if (place.group.visible) say('Your own records are on the wall. Pick one to play it.');
+    let next = 0, soon = 0; const one = () => { if (run !== asked || next >= 64) return; const i = next++, a = library[i % library.length]; if (!a.thumb || (i >= n && i < def.slots.length)) { one(); return; } const im = new Image(); im.crossOrigin = 'anonymous'; im.onerror = one; im.onload = () => { if (run !== asked) return; square(g, im, i % 8 * 256, Math.floor(i / 8) * 256, 256); clearTimeout(soon); soon = setTimeout(() => { wall.needsUpdate = true; }, 300); one(); }; im.src = art(a.thumb, 256, 256); }; for (let i = 0; i < 6; i++) one();
+  }
+  const settle = () => { if (current) { if (current.spot?.gap) current.spot.gap.visible = false; scrap(current.sleeve); current = null; } }; // whatever was playing goes back
+  let was = 'out'; onPlex(() => { if (plex.status === was) return; const before = was; was = plex.status; if (was === 'in') mine(); else if (before === 'in') { asked++; library = null; total = 0; const m = place.sleeves.material; if (m.map !== made) { m.map.dispose(); m.map = made; } settle(); covers.clear(); crates.forEach((c) => { c.at = 0; c.draw(); }); } });
+
+  // ---- on the turntable. The sleeve stands behind it while the record plays.
+  const { disc, label, sheen } = place.turning, plate = label.material.map, down = disc.position.y, stand = { p: V(def.stand), q: new THREE.Quaternion(), k: 1 }, blank = plate;
+  const fly = (g, to, ms, up, done) => { const p = g.position.clone(), q = g.quaternion.clone(), k = g.scale.x; return over(ms, (t) => { const e = ease(t); g.position.lerpVectors(p, to.p, e); g.position.y += Math.sin(e * Math.PI) * up; g.quaternion.slerpQuaternions(q, to.q, e); g.scale.setScalar(k + (to.k - k) * e); }, done); };
+  function home(c) { const { spot, sleeve: g } = c; if (!spot) { scrap(g); return; } if (spot.crate) { scrap(g); return; } fly(g, spot, 700, .2, () => { spot.gap.visible = false; scrap(g); }); }
+  const wear = (it) => { label.material.map = it ? cover(it) : blank; label.material.needsUpdate = true; };
+  function drop(c) { // off with the old record, on with the new, and the needle comes down
+    busy = true; if (current) home(current); current = c; music.quiet(); fly(c.sleeve, stand, 850, .35, () => { wear(c.item); over(420, (t) => { const h = (1 - ease(t)) * .16; disc.position.y = down + h; sheen.visible = t > .95; }, () => { say(`Needle down: ${words(c.item).filter(Boolean).join(', ')}.`); if (c.item.album) music.playAlbum(c.item.album, c.item); else music.playHouse(tune(c.item.n), c.item); busy = false; }); });
+  }
+  function take(spot, hand) {
+    if (busy || carrying) return false; const item = spot.item(); if (!item) return false; unhover(); if (current && same(current.item, item) && current.spot === spot) { music.toggle(); return false; }
+    const g = sleeve(item); g.position.copy(spot.p); g.quaternion.copy(spot.q); g.scale.setScalar(spot.k); if (spot.gap) spot.gap.visible = true; const c = { item, spot, sleeve: g }; if (spot.crate) spot.crate.flip(1);
+    if (!hand) { drop(c); return false; } carrying = c; picked = performance.now(); hand.add(g); g.position.set(0, .06, -.2); g.rotation.set(-.5, 0, 0); g.scale.setScalar(1); say(`${words(item).filter(Boolean).join(', ')}. Let go over the turntable to play it.`); return true;
+  }
+  function letGo(leaving) { // near the player, or after a quick press, it plays. Anywhere else it goes back where it was.
+    const c = carrying; carrying = null; if (!c) return; group.attach(c.sleeve); const p = c.sleeve.position; if (!leaving && (performance.now() - picked < 350 || Math.hypot(p.x, p.z) < .85)) drop(c); else home(c);
+  }
+
+  // ---- pointing at one brings it forward, with its name
+  const name = put(new THREE.PlaneGeometry(.5, .13), { transparent: true, depthWrite: false }); name.visible = false; name.renderOrder = 4; const [nc, ng] = canvas(1000, 260); name.material.map = texture(nc);
+  function unhover() { if (hover) { hover.g.visible = false; name.visible = false; hover = null; } }
+  const pop = sleeve({ n: 0 }); pop.visible = false;
+  function point(spot) {
+    if (!spot || busy || carrying || spot.gap?.visible || spot.crate?.moving) { unhover(); return; } const it = spot.item(); if (!it) { unhover(); return; } if (hover?.spot === spot && same(hover.it, it)) return;
+    hover = { spot, it, g: pop, t: 0 }; dress(pop, it); pop.visible = true; pop.quaternion.copy(spot.q); const [a, b] = words(it); ng.clearRect(0, 0, 1000, 260); ng.fillStyle = 'rgba(13,28,42,.92)'; ng.beginPath(); ng.roundRect(4, 4, 992, 252, 40); ng.fill(); ng.textAlign = 'center'; ng.fillStyle = '#f0d396'; ng.font = '900 92px Lato'; fit(ng, a, 500, 112, 920); ng.fillStyle = '#fbf6ec'; ng.font = '400 70px Lato'; fit(ng, b, 500, 206, 920); name.material.map.needsUpdate = true; name.visible = true;
+  }
+
+  // ---- the controls on the rail: the same player as the bar's, since the whole house shares one sound system
+  const { screen } = def, glass = new THREE.Mesh(new THREE.PlaneGeometry(screen.w, screen.h), basic({ color: 0xffffff })); glass.position.set(...screen.p); glass.rotation.x = screen.rx; desk.add(glass); music.attach(glass, [screen.w, screen.h]); place.hits.push(glass); place.controls = glass;
+  let deskTo = 0; const turnBy = (a, b) => Math.atan2(Math.sin(b - a), Math.cos(b - a));
+
+  // ---- meters on the amplifier, and a drink left on two of the tables
+  const needles = def.meters.map(([x, y, z]) => { const m = put(new THREE.PlaneGeometry(.0022, .062).translate(0, .031, 0), { color: 0x2a1a12 }, [x, y + .008, z]); m.rotation.z = .9; return m; });
+  const menu = MENU.sections.flatMap((s) => s.drinks); [[0, 'coupe'], [2, 'rocks']].forEach(([i, glass]) => { const d = menu.find((q) => q.glass === glass) || menu[0], g = makeDrink(d, env); g.position.set(...def.drinks[i]); group.add(g); g.traverse((m) => { if (m.material && m.name !== 'grab' && m.material.color.getHex() === 0xffffff) { m.lamplit = true; place.tint(m); } }); });
+  wear(null); crates.forEach((c) => c.draw()); if (plex.status === 'in') { was = 'in'; mine(); }
+
+  function tick(t, dt, head) {
+    for (const j of [...jobs]) { j.t = Math.min(1, j.t + dt * 1000 / j.ms); j.f(j.t); if (j.t === 1) { jobs.delete(j); j.done?.(); } }
+    const from = music.from; if (!busy && music.song && from !== current?.item && !carrying) { // something picked on a screen instead: stand its own cover up
+      settle(); const s = music.song, item = from?.album || from?.n !== undefined ? from : s.house ? { n: TUNES.indexOf(s) + 3 } : { album: { ...s, ratingKey: s.parentRatingKey || s.ratingKey, title: s.parentTitle || s.title, parentTitle: s.originalTitle || s.grandparentTitle, thumb: s.parentThumb || s.thumb || s.grandparentThumb } }; music.from = item; const g = sleeve(item); g.position.copy(stand.p); current = { item, spot: null, sleeve: g }; wear(item); }
+    const on = music.playing && !busy, soft = (v, to, k) => v + (to - v) * Math.min(1, dt * k); spin = soft(spin, on ? 1 : 0, 1.6); angle -= spin * 3.49 * dt; disc.rotation.y = angle; // 33 and a third
+    const { rest, end } = def.parts.arm; arm.rotation.y = soft(arm.rotation.y, on ? end * music.progress : rest, 4); reelA.rotation.z -= spin * 1.7 * dt; reelB.rotation.z -= spin * 2.2 * dt;
+    needles.forEach((m, i) => { const beat = Math.abs(Math.sin(t / 1000 * (4.1 + i * .7))) * .5 + Math.abs(Math.sin(t / 1000 * 1.9 + i)) * .5; m.rotation.z = soft(m.rotation.z, on ? .75 - beat * 1.15 : .9, 9); });
+    const a = Math.atan2(head.x, head.z); if (Math.abs(turnBy(deskTo, a)) > .3) deskTo = a; desk.rotation.y += turnBy(desk.rotation.y, deskTo) * Math.min(1, dt * 3);
+    if (hover) { hover.t = Math.min(1, hover.t + dt * 6); const { spot, g } = hover, e = ease(hover.t); g.position.copy(spot.p).addScaledVector(spot.out, .02 + .06 * e); g.position.y += spot.crate ? .07 * e : 0; g.scale.setScalar(spot.k * (1 + .08 * e)); name.position.copy(g.position).addScaledVector(spot.out, spot.crate ? -.04 : .03); name.position.y += spot.crate ? .25 : -.25; name.rotation.y = Math.atan2(head.x - name.position.x, head.z - name.position.z); }
+  }
+  arm.rotation.y = def.parts.arm.rest;
+  return { take, letGo, point, tick, get carrying() { return !!carrying; }, get busy() { return busy; }, get current() { return current; }, get library() { return library; }, crates, spots };
+}
