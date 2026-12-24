@@ -1,7 +1,7 @@
-// Small sounds made on the spot, so there is nothing to download: the chimes of the hidden doors, a button going in, and the bell at the door.
+// Small sounds made on the spot, so there is nothing to download: the hidden doors, a button going in, and the bell at the door.
 let ctx = null; const on = () => { try { ctx ||= new AudioContext(); if (ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch { /* no sound here */ } return ctx; };
 export const wakeSound = () => { on(); };
-// The hidden doors and the branch play music rather than creak: a little music box, always in the same key (G, with only the notes that go well together), so they sound right over one another.
+// A little music box, for the wall over the bar's screen and for anything playful. Not for doors: those sound like doors, below. Always in the same key (G, with only the notes that go well together).
 // Each piece is a list of notes: [when, in seconds; which note, counted in half steps from the G below middle C; how loud; `true` for a soft low note underneath].
 const PIECES = {
   hint: () => { const at = [19, 21, 24, 28, 31].sort(() => Math.random() - .5); return [[0, at[0], .7], [.17 + Math.random() * .06, at[1], .5], [.42 + Math.random() * .1, at[2], .4]]; }, // like a wind chime, so never twice the same
@@ -21,6 +21,25 @@ export function score(c, name, loud = .5, long = 1) {
       const o = c.createOscillator(), g = c.createGain(), top = loud * much * part * .3, rise = low ? .16 : .006; o.frequency.value = f * times; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(top, t + rise); g.gain.setTargetAtTime(0, t + rise, dies / 4); o.connect(g).connect(room.into); o.start(t); o.stop(t + dies * 2);
     }
   }
+}
+// The hidden doors: a heavy, well-oiled wooden door, and never a creak. `long` is how many seconds it takes to swing. The branch is only leaves.
+export function door(name, loud = .5, long = 1.6) { const c = on(); if (c?.state === 'running') swing(c, name, loud, long); }
+const hiss = new WeakMap(); let hall = null; // hall: a small room for the sound to be in, so it is not bone dry
+export function swing(c, name, loud = .5, long = 1.6) {
+  if (hall?.c !== c) { const into = c.createGain(); into.connect(c.destination); for (const [time, side] of [[.023, -.6], [.037, .6]]) { const d = c.createDelay(.1), back = c.createGain(), soft = c.createBiquadFilter(), pan = c.createStereoPanner(), wet = c.createGain(); d.delayTime.value = time; back.gain.value = .45; soft.type = 'lowpass'; soft.frequency.value = 1300; pan.pan.value = side; wet.gain.value = .4; into.connect(d).connect(soft).connect(back).connect(d); soft.connect(wet).connect(pan).connect(c.destination); } hall = { c, into }; }
+  if (!hiss.has(c)) { const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; hiss.set(c, b); }
+  const t0 = c.currentTime + .02;
+  const air = (at, dur, much, type, f, q, shape) => { const s = c.createBufferSource(), w = c.createBiquadFilter(), g = c.createGain(), t = t0 + at; s.buffer = hiss.get(c); s.loop = true; w.type = type; w.Q.value = q; w.frequency.setValueCurveAtTime(Float32Array.from(f), t, dur); g.gain.setValueCurveAtTime(Float32Array.from(shape, (v) => v * much * loud), t, dur); s.connect(w).connect(g).connect(hall.into); s.start(t, Math.random() * 1.5); s.stop(t + dur + .02); };
+  const knock = (at, much, notes) => { for (const [f, part, dies] of notes) { const o = c.createOscillator(), g = c.createGain(), t = t0 + at; o.frequency.setValueAtTime(f * 1.25, t); o.frequency.exponentialRampToValueAtTime(f, t + .03); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud * much * part, t + .003); g.gain.setTargetAtTime(0, t + .003, dies); o.connect(g).connect(hall.into); o.start(t); o.stop(t + dies * 9); } };
+  const HUMP = [0, .1, .38, .75, 1, .92, .62, .3, .1, 0], DROP = [1, .45, .2, .08, .03, 0], sweep = (at, dur, much) => { air(at, dur, much, 'lowpass', [170, 260, 420, 520, 430, 270, 170], .5, HUMP); air(at, dur, much * .16, 'bandpass', [500, 750, 1050, 1150, 950, 700, 500], .7, HUMP); }; // the air it moves
+  const latch = (at, much) => { air(at, .035, much * .7, 'bandpass', [1900, 1500], 1.4, DROP); knock(at, much * .4, [[300, 1, .014], [520, .5, .009]]); };
+  const wood = (at, much) => { knock(at, much, [[78, 1, .06], [128, .6, .045], [212, .35, .03], [335, .16, .018]]); air(at, .09, much * .9, 'lowpass', [900, 260], .6, DROP); };
+  const leaves = (at, dur, much) => { const n = Math.round(dur * 60), h = [...Array(n)].map((_, i) => Math.sin(Math.PI * i / (n - 1)) * (.12 + .88 * Math.random() ** 3)); h[0] = h[n - 1] = 0; air(at, dur, much, 'bandpass', [2300, 3100, 2700, 2100], .6, h); };
+  if (name === 'open') { latch(0, .5); latch(.11, .95); wood(.125, .45); sweep(.13, long, .42); wood(.06 + long, .3); } // the handle, the catch, the weight of it coming free, and a soft stop
+  if (name === 'shut') { sweep(0, long, .4); wood(long, .5); latch(long + .04, .7); }
+  if (name === 'turn') { air(0, long, .22, 'bandpass', [620, 760, 820, 760, 640], 1.1, HUMP); } // the porthole coming round
+  if (name === 'near') leaves(0, .9, .5);
+  if (name === 'branch') { leaves(0, .65, .8); knock(.4, .3, [[150, 1, .035], [240, .4, .02]]); }
 }
 export function press(loud = .4) { const c = on(); if (!c || c.state !== 'running') return; const n = Math.floor(c.sampleRate * .09), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) { const s = i / c.sampleRate; d[i] = Math.exp(-s * 90) * (Math.sin(s * 6.2832 * 210) + .5 * (Math.random() * 2 - 1) * Math.exp(-s * 300)) + (s > .035 ? .4 * Math.exp(-(s - .035) * 160) * Math.sin(s * 6.2832 * 520) : 0); } play(c, buf, loud, 3000); }
 export function bell(loud = .5) { const c = on(); if (!c || c.state !== 'running') return; const n = Math.floor(c.sampleRate * 2.2), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0); for (const at of [0, .34]) for (let i = Math.floor(at * c.sampleRate); i < n; i++) { const s = i / c.sampleRate - at; for (const [f, a, k] of [[1180, .5, 2.6], [1187, .3, 2.2], [2790, .3, 5], [4710, .16, 9]]) d[i] += a * Math.exp(-s * k) * Math.sin(s * 6.2832 * f) * Math.min(1, s * 900) * .6; } play(c, buf, loud, 7000); } // a ship's bell, struck twice: somebody is at the door
