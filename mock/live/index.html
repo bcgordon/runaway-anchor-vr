@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Fish in the round</title>
+<meta name="claude:search" content="A 3D view of an underwater office with glass walls and fish swimming outside. You drag to look around and switch the sea life between the flat version and three solid ones: carved, smooth and true to life. A second view turns each creature slowly up close. Also called an aquarium viewer or a fish style comparison.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #0e4152; color: #f6f1e4; font: 16px/1.4 Lato, system-ui, sans-serif; }
+body { display: flex; flex-direction: column; }
+canvas { flex: 1; min-height: 0; width: 100%; display: block; touch-action: none; cursor: grab; outline-offset: -3px; }
+#wait { position: absolute; inset: 0; display: grid; place-items: center; background: #0e4152; font-size: 20px; }
+.ready #wait { display: none; }
+#bar { flex: none; padding: 12px 0 14px; background: #0b2f3d; display: grid; gap: 10px; }
+.row { display: flex; gap: 8px; overflow-x: auto; padding: 3px 16px; scrollbar-width: none; }
+.row > :first-child { margin-left: auto; }
+.row > :last-child { margin-right: auto; }
+button { font: 700 16px Lato, system-ui, sans-serif; min-height: 44px; padding: 8px 16px; border-radius: 10px; border: 2px solid #5fb6c0; background: transparent; color: #f6f1e4; cursor: pointer; flex: none; }
+button[aria-pressed=true] { background: #f0d396; border-color: #f0d396; color: #12303a; }
+button:focus-visible, canvas:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.small button { font-weight: 400; min-height: 44px; padding: 6px 12px; border-color: #3b7f8c; }
+.small button[aria-pressed=true] { background: #f6f1e4; border-color: #f6f1e4; }
+@media (max-width: 480px) { button { padding: 8px 12px; } #bar { gap: 6px; } }
+#say { margin: 0; padding: 0 16px; text-align: center; }
+</style>
+</head>
+<body>
+<div id="wait">Filling the tank…</div>
+<div id="bar">
+<p id="say">Drag to look around.</p>
+<div class="row" id="looks" role="group" aria-label="How the fish look"></div>
+<div class="row small" id="views" role="group" aria-label="Where you are"></div>
+<div class="row small" id="lights" role="group" aria-label="Lighting"></div>
+</div>
+<script type="module" src="./live.js"></script>
+</body>
+</html>
