@@ -14,13 +14,14 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 | Ride the elevator | Step in and press up or down. Pull the trigger during the ride to skip it. | Click a button. Click again to skip the ride. |
 | Sit | Point at any stool, chair, couch or bench, or aim a jump at it. Your eyes end up where they would be on that seat, whether you are really sitting or standing. | Click it |
 | Order | Point at a drink on the menu. Its card goes when you press it, or when you put the drink down. | Click a drink on the menu. Click the card to put it away. |
-| Lights (bar, office, listening room) | Point at a setting on the brass dial. In the bar it is by the lobby door. | Click the dial, or the Lights button |
+| Lights (every room) | Point at a setting on the brass dial: Evening, Sun rays, Late night or Last call. In the bar it is by the lobby door. | Click the dial, or the Lights button |
 | Videos | Press Videos under the big menu on the wall | Same |
 | Music | Go behind the bar, or press the back of the little screen on it to be taken there | Same |
 | Records in the listening room | Hold the trigger on a sleeve and let go over the turntable, or just press it. Press a crate's arrows to flip through it. | Click a sleeve, or a crate's arrows |
 | Little menus on the tables | Point at one and hold the trigger. Point your other hand at a drink to order it to that table. | Click one to read it, then click a drink |
 | Pick things up | Reach for any drink, or the two otters in the office, and hold the grip or the trigger; from further off, point and hold the trigger. Let go to put it down. Drinks come with you from room to room. | Click an otter to look at it up close |
 | Music in the office | Press play on the little screen by the record player | Same |
+| Your Mac on the office computer | Press Connect my Mac on its screen, then follow the two lines it shows | Same |
 | Music controls in the listening room | A or X opens and closes them | The Music button, or click the turntable |
 
 ## Videos and music
@@ -28,13 +29,19 @@ The wall and the music player play from the visitor's own Plex, the same library
 - `src/plex.js`: signing in, finding the server, and asking it for things. `src/wall.js`: the wall screen. `src/music.js`: the player. `src/panel.js`: buttons and lists drawn on a screen.
 - Files a browser can't play are converted by the Plex server on the way.
 
+## A Mac on the office computer
+The office computer can show a Mac's screen, live. In the office, press *Connect my Mac*: it shows an address and a code. On the Mac, open that address (`/mac` on this site) in Chrome, type the code, press *Share my screen* and pick a screen. The first time, macOS asks to let Chrome record the screen. After that the office remembers the code, so only the button on the Mac is needed. Keep both on the same Wi-Fi.
+- It can only be watched. Nobody can click or type on the Mac through it, and the Mac's sound stays on the Mac.
+- The picture goes straight from the Mac to the headset, encrypted (WebRTC). The free public [PeerJS](https://peerjs.com) server passes the two introductions along; they are locked with a key made from the code, so it can't read or change them. A public Google STUN server tells each side its own address. Nothing is contacted until someone presses *Connect my Mac*. **There is no account or key here either.**
+- `src/computer.js`: the screen in the office. `mac.html` and `src/mac.js`: the page on the Mac. `src/link.js`: the code, the lock and the introduction. Set `VITE_LINK` when building to use a PeerJS server of your own.
+
 ## Where everything is
 The lobby submarine lies side on, seven metres out from the bar, with a walkway between the two doors. `src/outside.js` lays it out from the lobby's own measurements, so what you see through the bar's portholes is where it should be. The lobby's portholes look back at the bar and the listening room.
 
 ## Changing things
 - `src/menu.js`: the drinks. The wall menu, the little menus, the card and the glass all follow it.
-- `src/places/`: one file for each place (`island`, `ride`, `landing`, `bar`, `pit`, `office`), in metres, with its doors and seats. `kit.js` has the parts they share. The bar's own furniture is in `src/layout.js`. **After any change here, run `npm run bake -- landing`** (or whichever place you changed; up to two minutes) so the light matches.
-- The office and the listening room each have four kinds of lighting (`MOODS`, at the top of `src/places/office.js` and `src/places/pit.js`) and the bar four (in `src/layout.js`). Each has its own light file: run `npm run bake -- office sunrays`, then `lamps`, `sea` and `blue`, `npm run bake -- pit club`, then `sunrays`, `sea` and `needle`, or `npm run bake -- bar evening`, then `sunrays`, `late` and `last`.
+- `src/places/`: one file for each place (`island`, `ride`, `landing`, `bar`, `pit`, `office`), in metres, with its doors and seats. `kit.js` has the parts they share. The bar's own furniture is in `src/layout.js`. **After any change here, run `npm run bake -- landing evening`** (or whichever place you changed; up to two minutes) so the light matches.
+- Every room has the same four kinds of lighting: `evening`, `sunrays`, `late` and `last`. `src/moods.js` has their names and what they share; each room adds how bright its own lamps are (`MOODS`, at the top of `landing.js`, `pit.js` and `office.js` in `src/places/`, and in `src/layout.js` for the bar). The office also has `blue` and the listening room `needle`. Each has its own light file, so after a change run the bake once for each, such as `npm run bake -- office last`. The island is outdoors, so it has just the one.
 - `src/records.js`: the listening room's records, crates, needle and controls. Signed in to Plex, the wall holds the visitor's 60 most played albums and the crates hold the rest. Until then the sleeves are made up and play the house tunes. The bar, the listening room and the office share one music player (`src/music.js`), which plays from the room it was started in and is quieter through the walls. `src/deck.js` is the office's record player and its screen.
 - `src/carry.js`: picking things up, carrying them and putting them down on whatever is underneath.
 - `src/otters.js`: the two otters on the office piano. Their shapes are in `src/otters.bin`, made by `node scripts/otters.mjs`.
@@ -51,4 +58,4 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 `npm install`, then `npm run dev`. A headset only allows VR on an https address, so test there from the published page. Add `#bar`, `#pit`, `#landing` or `#office` to the address to start there.
 
 ## Checking it
-`npm run check` puts on a pretend Quest 3 (iwer, Meta's emulator) and goes through every room with the controllers: seat heights, thumbsticks, the branch and the elevator, drinks, lights and music. It needs [Playwright](https://playwright.dev) with Chromium, which is not installed with the rest. It does not replace a look in a real headset.
+`npm run check` puts on a pretend Quest 3 (iwer, Meta's emulator) and goes through every room with the controllers: seat heights, thumbsticks, the branch and the elevator, drinks, every room's lights, music, and a pretend Mac on the office computer. Add a word from a heading to run just that part: `npm run check -- lights`. It needs [Playwright](https://playwright.dev) with Chromium, which is not installed with the rest. It does not replace a look in a real headset.

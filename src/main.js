@@ -14,6 +14,7 @@ import { PLAYER } from './layout.js';
 import { MENU } from './menu.js';
 import { carry } from './carry.js';
 import { deck as makeDeck } from './deck.js';
+import { computer as makeComputer } from './computer.js';
 import { otter, openOtters } from './otters.js';
 import { creak, press, wakeSound } from './sounds.js';
 import { canvas, texture } from './paint.js';
@@ -29,7 +30,7 @@ const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .05, 18
 const EYE = 1.62, SEATED = .77; // eye height standing, and from the top of a seat to the eyes of whoever is sitting on it
 let eye = EYE, seat = null, sunk = 0, fresh = false, yaw = 0, pitch = -.03;
 
-let images, room = null, bar, card, served = null, held = null, sheet = null, close = null, wall = null, music = null, records = null, deck = null; // room: the place you are in. served: the drink last ordered. sheet: the little menu being read, if any. close: the otter being looked at, on a screen
+let images, room = null, bar, card, served = null, held = null, sheet = null, close = null, wall = null, music = null, records = null, deck = null, computer = null; // room: the place you are in. served: the drink last ordered. sheet: the little menu being read, if any. close: the otter being looked at, on a screen
 const places = {}, ray = new THREE.Raycaster();
 const solid = () => new THREE.MeshBasicMaterial({ visible: false });
 
@@ -163,7 +164,7 @@ function light(i) { // change the lighting, in places that have a dial for it
 function arrive(name, at) { // swap what is on show, while it is dark
   if (room) room.group.visible = false; room = places[name] || makePlace(name); room.group.visible = true; scene.background.set(name === 'ride' ? 0x124a5e : 0x07161d);
   const [x, z, face] = room.spots[at] || room.spots.start; eye = EYE; if (name === 'island' && at === 'lift') openHatch(); things.moved(room); if (name !== 'bar') putCard(false); pitch = -.03; camera.position.y = renderer.xr.isPresenting ? camera.position.y : EYE; goTo(x, z, face); mark.visible = frameLines.visible = glowRow.visible = false; mouse = null;
-  music?.move(name); if (name !== 'bar') wall?.away();
+  music?.move(name); computer?.moved(name); if (name !== 'bar') wall?.away();
   $('tunes').hidden = name !== 'pit'; $('lights').hidden = !room.setMood; if (room.setMood) $('lights').textContent = `Lights: ${room.moodNames[room.mood]}`;
   document.querySelectorAll('#places button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.to === name));
 }
@@ -285,6 +286,7 @@ function makePlace(name) {
   const shown = room?.group.visible; if (room) room.group.visible = false; p.group.visible = true; scene.updateMatrixWorld(true); p.shine(renderer, scene); p.group.visible = false; if (room) room.group.visible = shown;
   if (!records && music && places.pit) records = makeRecords(places.pit, { music, say, calm });
   if (name === 'pit') { const menu = MENU.sections.flatMap((s) => s.drinks); [[0, 'coupe'], [2, 'rocks']].forEach(([i, glass]) => things.add(makeDrink(menu.find((q) => q.glass === glass) || menu[0], p.env), { place: p, at: p.def.drinks[i], r: .042, tall: .15 })); } // a drink left on two of the tables
+  if (name === 'office') { computer = makeComputer(p, { say }); if (room === p) computer.moved(name); }
   if (!deck && music && places.office) deck = makeDeck(places.office, music);
   return p;
 }
@@ -297,6 +299,6 @@ async function start() {
   for (const name of ['ride', 'landing', 'bar', 'pit', 'office', 'island']) if (!places[name]) { await wait(60); makePlace(name); }
   document.querySelectorAll('#places button').forEach((b) => { b.disabled = false; b.onclick = () => travel(b.dataset.to); }); $('lights').onclick = () => light((room.mood + 1) % room.moodNames.length); $('tunes').onclick = () => records.show(); document.body.classList.add('whole'); await setupVR();
 }
-export const app = { renderer, scene, camera, rig, hands, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
+export const app = { renderer, scene, camera, rig, hands, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
 if (import.meta.env.DEV) window.bar = { app, frame, canStand, THREE };
 start().catch((e) => { console.error(e); $('loading').textContent = 'The island did not load. Refresh to try again.'; });
