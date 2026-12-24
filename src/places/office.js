@@ -97,10 +97,10 @@ export function office(mood = 'sunrays') {
     const [x, z] = P.chair; seats.push({ x, z, y: .52, face: P.chair[2] + Math.PI }); b.solids.push([x - .18, z - .18, x + .18, z + .18]); }
 
   // ---- the baby grand, in the Music Room with its lid open to the couch. The two otters sit on the shelf by the high notes.
-  { b.within = 'dome'; const o = spot(music.piano); grand(o.p, RB, shine); o.pic('harp', 1.46, 1.26, 0, .892, -.53, -Math.PI / 2); o.lamp(0, DECK + .27, .05, 0xffcf94, .42, { spread: .1 }); for (const x of [-.11, .11]) o.pic('sheet', .19, .247, x, DECK + .137, -.112, -.24);
+  { b.set = 'dome'; const o = spot(music.piano); grand(o.p, RB, shine); o.pic('harp', 1.46, 1.26, 0, .892, -.53, -Math.PI / 2); o.lamp(0, DECK + .27, .05, 0xffcf94, .42, { spread: .1 }); for (const x of [-.11, .11]) o.pic('sheet', .19, .247, x, DECK + .137, -.112, -.24);
     for (const [name, x, z, r] of [['big', .52, -.075, .1], ['small', .6, .075, .3]]) { const [a, d] = o.at(x, z); otters.push({ name, p: [a, DECK, d], ry: r }); } const q = o.kit(-.52, DECK + .015, -.03, .5); q(new THREE.TorusGeometry(.075, .011, 8, 26, Math.PI), [0, .01, 0], 0x8f959c, M, [-1.45, 0, 0]); for (const s of [-1, 1]) q(new THREE.TorusGeometry(.032, .015, 9, 22), [s * .075, .01, .03], 0x6d5a4c, {}, [1.4, 0, 0]);
     o.block(-.73, SHELF, .73, .35, DECK); o.block(-.73, -1.12, 0, SHELF, DECK); o.block(0, -.6, .73, SHELF, DECK);
-    old.bench(o.kit(0, 0, .74)); const [x, z] = o.at(0, .76); seats.push({ x, z, y: .52, face: music.piano[2] }); b.solids.push([x - .17, z - .3, x + .17, z + .3]); b.within = ''; }
+    old.bench(o.kit(0, 0, .74)); const [x, z] = o.at(0, .76); seats.push({ x, z, y: .52, face: music.piano[2] }); b.solids.push([x - .17, z - .3, x + .17, z + .3]); b.set = ''; }
 
   for (const s of [-1, 1]) b.span(s < 0 ? -2.4 : 2.28, 0, Z0 + .02, s < 0 ? -2.28 : 2.4, .07, s < 0 ? Z1 - .02 : .98, 0x4a2c1c, { ...W, grain: 'z', step: .4 }); // skirting, closing the crack where the hull meets the floor
   // ---- the corner tower: four typewriters, one above the other on a slim open stand

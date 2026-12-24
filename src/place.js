@@ -15,8 +15,8 @@ import { lightAt } from './lightat.js';
 import { thinned } from './thin.js';
 
 // Puts a place on screen: shapes from places/, light from light/, pictures from paint.js and pictures.js.
-const packed = import.meta.glob(['./light/*.bin', '!./light/{shell,patio,lodge,course}@*.bin'], { query: '?inline', import: 'default', eager: true }), lights = {};
-const apart = import.meta.glob('./light/{shell,patio,lodge,course}@*.bin', { query: '?url', import: 'default', eager: true }); // the hidden room's, fetched after the rest so the island isn't kept waiting
+const packed = import.meta.glob(['./light/*.bin', '!./light/{shell,patio,lodge,course,bar-den}@*.bin'], { query: '?inline', import: 'default', eager: true }), lights = {};
+const apart = import.meta.glob('./light/{shell,patio,lodge,course,bar-den}@*.bin', { query: '?url', import: 'default', eager: true }); // the hidden room's, and the bar's with the couches out, fetched after the rest so the island isn't kept waiting
 // The light files are gzipped, which more than halves the download. Open them all before building anything.
 const unzip = async (stream) => new Uint8Array(await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 export const openLights = () => Promise.all(Object.entries(packed).map(async ([k, data]) => { lights[k] = await unzip(new Blob([Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0))]).stream()); }));
@@ -70,17 +70,18 @@ const PICTURES = {
 const drawn = {};
 
 export function buildPlace(name, images) {
-  const def = PLACES[name](), parts = def.b.merge(), group = new THREE.Group(), shiny = [], pieces = {}, tick = [];
+  const def = PLACES[name](), parts = def.b.merge(), group = new THREE.Group(), shiny = [], pieces = {}, tick = [], gloss = [];
   group.name = name;
-  const read = (mood) => lights[`./light/${name}${mood ? '@' + mood : ''}.bin`], moods = def.moods && Object.keys(def.moods), first = def.first ? moods.indexOf(def.first) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
+  const read = (mood, plan) => lights[`./light/${name}${plan && plan !== def.plans[0] ? '-' + plan : ''}${mood ? '@' + mood : ''}.bin`], sets = {}, moods = def.moods && Object.keys(def.moods), first = def.first ? moods.indexOf(def.first) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
   for (const key of Object.keys(parts)) {
     if (key === 'ghost') continue; // only there to throw light
-    const p = parts[key], g = new THREE.BufferGeometry(), col = new Uint16Array(p.pos.length), piece = key.includes(':') ? key.split(':')[0] : null, surface = key.split(':').at(-1), s = SURFACES[surface];
+    const p = parts[key], g = new THREE.BufferGeometry(), col = new Uint16Array(p.pos.length), front = key.includes(':') ? key.split(':')[0] : null, set = def.plans?.includes(front) ? front : null, piece = set ? null : front, surface = key.split(':').at(-1), s = SURFACES[surface];
     for (let i = 0; i < col.length; i++) col[i] = linear[light[at + i]]; const tones = new THREE.BufferAttribute(col, 3, true); lit.push([col, at, tones]); at += col.length;
     g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('color', tones); if (s.map) g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); if (s.shine) g.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1));
     const map = surface === 'rug' ? { pit: 'clubRug', office: 'persian' }[name] || 'rug' : s.map, m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, map: map ? TEX[map]() : null, side: s.both ? THREE.DoubleSide : THREE.FrontSide })); m.name = key; if (key === 'plain' && def.pics?.some((q) => q.view)) pierce(m.material, def.pics.filter((q) => q.view)); if (s.shine) shiny.push([m.material, s.shine * (def.parts?.[piece]?.shine ?? def.shine.amount ?? 1), s.blur || 3.5, ['flap', 'wheel'].includes(piece) || def.parts?.[piece]?.shine ? { eye: def.shine.eye } : def.shine]); // a hidden door swings out of the room, and the Music Room lies beyond it, so their reflections don't look for the walls
     const less = (o) => (o?.cells[surface] ? thinned(m, { ...o, cell: o.cells[surface] }) : m);
     if (piece) { const P = def.parts[piece].p; pieces[piece] ||= new THREE.Group(); pieces[piece].position.set(...P); g.translate(-P[0], -P[1], -P[2]); pieces[piece].add(less(def.thin?.[piece])); group.add(pieces[piece]); } else group.add(less(def.thin?.room));
+    if (set) { (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } gloss.push([m.material, s.shine * (def.parts?.[piece]?.shine ?? def.shine.amount ?? 1) || 0]);
   }
   if (at !== light.length) console.warn(`${name} has changed since its light was worked out. Run: npm run bake -- ${name}`);
 
@@ -138,8 +139,8 @@ export function buildPlace(name, images) {
     };
   };
   if (moods) { // lighting you can change: the light for each mood was worked out ahead of time, so this only blends from one to the next
-    const files = { [moods[first]]: light }, n = moods.length, face = pic.dial(moods.map((k) => def.moods[k].name), moods.map((k) => def.moods[k].face)), turnTo = (i) => -((i + .5) / n) * Math.PI * 2;
-    const dials = [def.dial, ...(def.dials || [])].map((dial) => { const plate = new THREE.Group(); plate.position.set(...dial.p); plate.rotation.set(dial.tip, dial.ry, 0, 'YXZ'); group.add(plate); const board = flat(new THREE.CircleGeometry(dial.r, 48), face); board.position.z = .003; plate.add(board); const k = dial.r / .18, hand = new THREE.Mesh(new THREE.ConeGeometry(.018, .055, 4).scale(1, 1, .3).translate(0, .053, 0).scale(k, k, 1), new THREE.MeshBasicMaterial({ color: 0xc8442b })); hand.position.z = .008; plate.add(hand); hand.rotation.z = turnTo(first); return { board, hand }; }), { hand } = dials[0]; place.tone = (p = new THREE.Vector3(...def.shine.eye)) => glow(moods[place.mood], p, new THREE.Color()); place.tint = (m) => { hung.push(m); m.material.color.copy(m.lamplit ? lamplit(moods[place.mood]) : tint(moods[place.mood])); return m; }; place.dialBoards = dials.map((d) => d.board); place.dialBoard = place.dialBoards[0]; place.honey = honey; place.mood = first;
+    const n = moods.length, face = pic.dial(moods.map((k) => def.moods[k].name), moods.map((k) => def.moods[k].face)), turnTo = (i) => -((i + .5) / n) * Math.PI * 2;
+    const dials = [def.dial, ...(def.dials || [])].map((dial) => { const plate = new THREE.Group(); plate.position.set(...dial.p); plate.rotation.set(dial.tip, dial.ry, 0, 'YXZ'); group.add(plate); const board = flat(new THREE.CircleGeometry(dial.r, 48), face); board.position.z = .003; plate.add(board); const k = dial.r / .18, hand = new THREE.Mesh(new THREE.ConeGeometry(.018, .055, 4).scale(1, 1, .3).translate(0, .053, 0).scale(k, k, 1), new THREE.MeshBasicMaterial({ color: 0xc8442b })); hand.position.z = .008; plate.add(hand); hand.rotation.z = turnTo(first); return { board, hand }; }), { hand } = dials[0]; place.tone = (p = new THREE.Vector3(...def.shine.eye)) => glow(moods[place.mood], p, new THREE.Color(), place.plan); place.tint = (m) => { hung.push(m); m.material.color.copy(m.lamplit ? lamplit(moods[place.mood]) : tint(moods[place.mood])); return m; }; place.dialBoards = dials.map((d) => d.board); place.dialBoard = place.dialBoards[0]; place.honey = honey; place.mood = first;
     place.moodNames = moods.map((k) => def.moods[k].name); place.moodAt = (uv) => { const a = Math.atan2(uv.x - .5, uv.y - .5); return Math.floor(((a + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2) * n); };
     const tint = (k) => new THREE.Color().setRGB(...def.moods[k].dim, THREE.SRGBColorSpace), warm = new THREE.Color(0xfff4e2), lamplit = (k) => tint(k).lerp(warm, .3 + .5 * (def.moods[k].lamps ?? 0)), white = new THREE.Color(1, 1, 1), gold = new THREE.Color(1, .4, .05); // a poster under its own lamp stays brighter than the room
     const look = (k) => ({ mood: k, dry: tint(k), lamplit: lamplit(k), wet: def.moods[k].honey ? white : tint(k), honey: def.moods[k].honey || 0, rays: def.moods[k].rays, print: def.moods[k].print ?? 1 }), of = (m) => (m.wet ? 'wet' : m.lamplit ? 'lamplit' : 'dry'), on = (m, a) => (m.spot ? (m.lit ||= {})[a.mood] ||= glow(a.mood, m.spot, new THREE.Color()) : a[of(m)]);
@@ -149,7 +150,12 @@ export function buildPlace(name, images) {
       for (const [m, o] of rays) { m.material.opacity = o * shine; m.visible = shine > .001; m.material.color.lerpColors(white, gold, honey.value); }
       for (const [m, k] of place.prints || []) { m.userData.lit = k * mix('print'); if (m.parent === group) m.material.color.setScalar(m.userData.lit); } };
     { const now = look(moods[first]); dress(now, now, 1); }
-    place.setMood = (i) => { const a = look(moods[place.mood]), b = look(moods[i]), from = lit.map(([c]) => c.slice()), to = files[moods[i]] ||= read(moods[i]), h0 = hand.rotation.z, h1 = turnTo(i); place.mood = i; return (t) => { lit.forEach(([c, at, tones], k) => { const f = from[k]; tones.needsUpdate = true; for (let j = 0; j < c.length; j++) c[j] = f[j] + (linear[to[at + j]] - f[j]) * t; }); dress(a, b, t); for (const d of dials) d.hand.rotation.z = h0 + (h1 - h0) * t; if (t === 1) place.look?.(); }; };
+    place.setMood = (i) => { const a = look(moods[place.mood]), b = look(moods[i]), from = lit.map(([c]) => c.slice()), to = read(moods[i], place.plan), h0 = hand.rotation.z, h1 = turnTo(i); place.mood = i; return (t) => { lit.forEach(([c, at, tones], k) => { const f = from[k]; tones.needsUpdate = true; for (let j = 0; j < c.length; j++) c[j] = f[j] + (linear[to[at + j]] - f[j]) * t; }); dress(a, b, t); for (const d of dials) d.hand.rotation.z = h0 + (h1 - h0) * t; if (t === 1) place.look?.(); }; };
+  }
+  if (def.plans) { // a room that can be set out in more than one way: the shapes that come and go, and the light on everything else
+    place.plan = def.plans[0]; place.hasLight = (plan) => moods.every((m) => read(m, plan));
+    place.setPlan = (plan) => { const file = read(moods[place.mood], plan); place.plan = plan; for (const [k, list] of Object.entries(sets)) for (const m of list) m.visible = k === plan; for (const [c, at, tones] of lit) { for (let j = 0; j < c.length; j++) c[j] = linear[file[at + j]]; tones.needsUpdate = true; } };
+    place.dim = (k) => { for (const [m, shine] of gloss) { m.color.setScalar(k); if (m.envMap) m.reflectivity = shine * k; } for (const [m] of place.prints || []) if (m.parent === group) m.material.color.setScalar((m.userData.lit ?? 1) * k); }; // all the lamps at once, 1 being as they are. The sea and the screen stay
   }
   return place;
 }
