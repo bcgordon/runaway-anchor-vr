@@ -10,7 +10,7 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 | Move | Push either thumbstick to 12 o'clock to aim, let go to jump there. Or point at the ground and pull the trigger (or pinch). | Click the ground. Arrow keys or WASD walk. |
 | Turn | Turn your head, or push either thumbstick left or right | Drag |
 | Doors | Point and pull the trigger | Click |
-| Find the elevator | The door is round the back of the big tree. There is no handle: the low branch beside it, the one that sways and creaks when you come near, opens it. | Click the branch |
+| Find the elevator | The door is round the back of the big tree. There is no handle: the low branch beside it, the one that sways and chimes when you come near, opens it. | Click the branch |
 | Ride the elevator | Step in and press up or down. Pull the trigger during the ride to skip it. | Click a button. Click again to skip the ride. |
 | Sit | Point at any stool, chair, couch or bench, or aim a jump at it. Your eyes end up where they would be on that seat, whether you are really sitting or standing. | Click it |
 | Order | Point at a drink on the menu. Its card goes when you press it, or when you put the drink down. | Click a drink on the menu. Click the card to put it away. |
@@ -59,7 +59,7 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 - The hidden doors: `secret` at the end of `pit.js` and `bar.js` in `src/places/` says where each one is and how it opens, and `src/main.js` works them. Shapes marked `flap:` and `wheel:` move. While a door is open the nook itself is stood behind it, so what you see is what you walk into; shapes marked `shut:` in a nook are left out of that view.
 - `src/carry.js`: picking things up, carrying them and putting them down on whatever is underneath.
 - `src/otters.js`: the two otters on the office piano. Their shapes are in `src/otters.bin`, made by `node scripts/otters.mjs`.
-- `src/sounds.js`: the branch's creak and the button's click, made on the spot.
+- `src/sounds.js`: the chimes of the branch and the hidden doors, and the button's click, made on the spot. The tunes are the short lists of notes under `PIECES`.
 - `src/fixtures.js`: the lamps you can see, shared by the bar and the office (ship's lanterns, glass globes, table domes, the ship's wheel). Each needs a `b.lamp()` beside it for the light it throws.
 - `src/light/`: the light and shadow, made by `scripts/bake.mjs`. Working it out ahead of time is what keeps the headset fast.
 - `src/place.js`: surfaces, reflections and where pictures go. `src/room.js` does the same for the bar.
