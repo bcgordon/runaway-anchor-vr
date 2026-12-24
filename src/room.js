@@ -1,16 +1,15 @@
 import * as THREE from 'three';
 import * as paint from './paint.js';
-import { PLAYER, CABINETS, WALL_MENU, MENUS, ANCHOR, LANTERNS, PORTRAIT, SECRET } from './layout.js';
+import { PLAYER, CABINETS, WALL_MENU, MENUS, ANCHOR, LANTERNS, SECRET } from './layout.js';
 export { BAR, SPOT } from './layout.js';
 
 // The bar's signs, pictures, menu board and the view from its window.
-export function hangPictures(group, { seal, portrait }, views, hung) {
+export function hangPictures(group, { seal }, views, hung) {
   const anchor = group.getObjectByName('anchor'); anchor.geometry.translate(-ANCHOR[0], -ANCHOR[1], -ANCHOR[2]); anchor.position.set(...ANCHOR);
 
   const picture = (map, w, h, x, y, z, ry = 0, rx = 0, dim = .92) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, color: new THREE.Color().setScalar(dim) })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); group.add(m); prints.push([m, dim]); return m; }, prints = [], dims = (m) => { hung.push(m); return m; };
   const glow = { w: 2048, h: 480, bg: '#ffc94a', fg: '#4a2412', border: false, font: 'Lato', weight: 900, size: 150 }, boxes = [paint.sign('', { ...glow, lines: ['An Online Community', 'Building Offline Communities'] }), paint.sign('', { ...glow, lines: ['The Runaway Anchor', 'Cocktails & Mocktails'] })];
   LANTERNS.forEach(([x, y, z], i) => { picture(boxes[i], 1.18, .277, x, y, z + .152, 0, 0, 1); picture(boxes[1 - i], 1.18, .277, x, y, z - .152, Math.PI, 0, 1); });
-  { const [c, g] = paint.canvas(1024, 768); if (portrait) g.drawImage(portrait, 0, 0, 1024, 768); else { const s = views.sea.image; g.drawImage(s, 0, s.height * .12, s.width, s.height * .75, 0, 0, 1024, 768); } dims(picture(paint.texture(c), PORTRAIT.w, PORTRAIT.h, ...PORTRAIT.p, PORTRAIT.ry, 0, .95)).lamplit = !!portrait; } // the portrait has its own little light
 
   const sea = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 3.6, 40, 1, true, Math.PI / 2, Math.PI), new THREE.MeshBasicMaterial({ map: views.reef, side: THREE.BackSide })); sea.position.set(0, 2.1, -4.12); group.add(dims(sea)); sea.wet = true;
   const round = (map, r, x, y, z) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshBasicMaterial({ map })); m.position.set(x, y, z); m.rotation.y = Math.PI; group.add(m); prints.push([m, 1]); }, night = views.sea;
