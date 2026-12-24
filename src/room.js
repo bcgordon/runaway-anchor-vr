@@ -23,6 +23,6 @@ export function hangPictures(group, { seal }, views, hung) {
   const strip = picture(null, w, low, mx, my - h / 2 + low / 2, mz, ry, 0, .94), film = picture(null, w, w * 9 / 16, mx + .006, my + h / 2 - w * 9 / 32, mz, ry, 0, 1); strip.userData.size = [w, low]; film.userData.shape = 16 / 9;
   const player = picture(null, PLAYER.w, PLAYER.h, PLAYER.p[0], PLAYER.p[1], PLAYER.p[2] - .003, Math.PI, PLAYER.tip, 1); player.userData.size = [PLAYER.w, PLAYER.h];
   { const [c, g] = paint.canvas(300, 300); g.drawImage(seal, 4, 4, 292, 292); const m = picture(paint.texture(c), .2, .2, PLAYER.p[0], PLAYER.p[1] + .035, PLAYER.p[2] + .05, 0, -PLAYER.tip, .9); m.material.transparent = true; }
-  const sheets = MENUS.map(({ p, ry, drink }) => { const m = menuOn(picture(page.map, .16, .16 * page.shape, ...p, ry, -Math.PI / 2, .86), page, [.16, .16 * page.shape]); m.material.side = THREE.DoubleSide; Object.assign(m.userData, { kind: 'sheet', drink, ry, home: { p: m.position.clone(), q: m.quaternion.clone() } }); return m; });
+  const sheets = MENUS.map(({ p, ry, drink, set }) => { const m = menuOn(picture(page.map, .16, .16 * page.shape, ...p, ry, -Math.PI / 2, .86), page, [.16, .16 * page.shape]); m.material.side = THREE.DoubleSide; Object.assign(m.userData, { kind: 'sheet', drink, ry, set, home: { p: m.position.clone(), q: m.quaternion.clone() } }); return m; });
   return { menu, strip, film, player, sheets, anchor, prints: prints.filter(([m]) => m !== film && m !== player && !hung.includes(m)) }; // prints: signs and menus, which dim a little at last call
 }

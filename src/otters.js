@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import data from './otters.bin?inline';
 import { canvas, texture } from './paint.js';
+import { thinned } from './thin.js';
 
 // The two carved otters on the office piano. scripts/otters.mjs shapes them; this puts them on screen.
 let file = null; export const openOtters = async () => { file = await new Response(new Blob([Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); };
@@ -12,6 +13,6 @@ let lines = null; function carved() { // sixteen cuts of the knife side by side,
 export function otter(name) {
   const n = new DataView(file).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, n))), at = 4 + n + (4 - n % 4) % 4, group = new THREE.Group(); group.name = `otter ${name}`;
   for (const [k, p] of Object.entries(head[name])) { const get = (T, [o, l]) => new T(file, at + o, l), g = new THREE.BufferGeometry(), raw = get(Int16Array, p.pos), pos = Float32Array.from(raw, (v) => v / 5e4), c = get(Uint8Array, p.col), col = Float32Array.from(c, (v) => (v / 255) ** 2.2);
-    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (p.uv) g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(get(Int16Array, p.uv), (v) => v / 4096), 2)); g.setIndex(new THREE.BufferAttribute(get(Uint16Array, p.idx), 1)); group.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, map: k === 'fur' ? carved() : null }))); }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); if (p.uv) g.setAttribute('uv', new THREE.BufferAttribute(Float32Array.from(get(Int16Array, p.uv), (v) => v / 4096), 2)); g.setIndex(new THREE.BufferAttribute(get(Uint16Array, p.idx), 1)); group.add(thinned(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, map: k === 'fur' ? carved() : null })), { far: 3, cell: .006 })); }
   return group;
 }
