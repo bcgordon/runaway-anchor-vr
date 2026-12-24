@@ -227,7 +227,7 @@ function outdoors() { // the view in the hidden room goes on for miles, and is w
   const far = hidden?.has(room.name), golf = room === places.course; camera.far = far ? 9000 : 180; camera.updateProjectionMatrix(); if (renderer.xr.isPresenting) renderer.xr.setFoveation(far ? 1 : .5); $('golf').hidden = !golf; $('tip').textContent = golf ? `${round.words()} Pull back from the ball and let go to putt. Click it to go to it.` : TIP;
 }
 function light(i) { // change the lighting, in places that have a dial for it
-  if (busy && hidden?.has(room.name)) return; if (!room.setMood || i === room.mood || [...jobs].some((j) => j.dial)) return; const p = room, blend = p.setMood(i); let toned = false; const job = over(calm.matches ? 60 : 900, (t) => { blend(t); if (t > .5 && !toned) { toned = true; things.tone(p); } }); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
+  if (busy && hidden?.has(room.name)) return; if (!room.setMood || i === room.mood || [...jobs].some((j) => j.dial)) return; const p = room, blend = p.setMood(i), job = over(calm.matches ? 60 : 900, blend); things.relight(p); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
 }
 // The holiday decorations, in the lobby and the bar (src/cheer.js). One switch works them both, and they are gone once the holidays are over.
 const decked = () => Object.values(places).filter((p) => p.cheer);
@@ -268,7 +268,7 @@ function whereIAm() { // what a friend needs to draw you
 }
 function company(dt) { // every frame, for whoever is with you
   const shared = TOGETHER.includes(room.name); friends.tick(dt, shared); mine.wear(friends.friend ? friends.look : yours.look || 'captain'); if (!other) return; // your own hands are the ones your friend sees
-  const { last } = friends, here = shared && !!last && last.p === room.name, { body } = other; if (body) { body.group.visible = here; if (here) body.env(room.env), body.follow(last, dt, { tone: room.tone(), loud: last.m ? 0 : other.voice.loud, asleep: friends.quietFor > 2500 }); }
+  const { last } = friends, here = shared && !!last && last.p === room.name, { body } = other; if (body) { body.group.visible = here; if (here) body.env(room.env), body.follow(last, dt, { tone: lightOn('theirs', head.fromArray(last.h).setY(head.y - .35), dt), loud: last.m ? 0 : other.voice.loud, asleep: friends.quietFor > 2500 }); }
   camera.getWorldPosition(ears.p); camera.getWorldDirection(ears.ahead); ears.up.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(atQ)); if (body) body.head.getWorldPosition(lips); other.voice.place(lips, ears, renderer.xr.isPresenting, here);
 }
 
@@ -293,9 +293,11 @@ const shut = (h) => held === h.c || !!things.of(h.c) || h.pinch || !!h.src?.game
 const working = () => room === places.office && computer?.status === 'live'; // the Mac is on the office computer
 const LOW = .38; // bare hands this far under your eyes, sitting with the Mac on, are on a keyboard
 function typing(h) { h.c.getWorldPosition(head); if (realDesk.over(head)) return true; const y = head.y; return working() && !!seat && camera.getWorldPosition(head).y - y > LOW; }
+const lights = { mine: {}, theirs: {} }; // the light on somebody, looked up ten times a second and when the room or its lighting changes
+function lightOn(who, p, dt) { const l = lights[who]; if (!((l.left -= dt) > 0) || l.room !== room || l.mood !== room.mood) Object.assign(l, { left: .1, room, mood: room.mood, color: room.tone(p) }); return l.color; }
 function dress(h, dt) { // the hand you see. It makes way for your real ones in the window in the desk, and for the Mac when its controller has been put down
-  if (round?.swings(h)) { mine.pose(h, { shut: true, shown: true, tone: room.tone(), along: h.c.getWorldDirection(dir).negate() }, dt); return; }
-  const full = held === h.c || !!things.of(h.c), away = !full && ((asleep(h) && working()) || (realDesk.open && (h.typing || realDesk.over(h.fist.getWorldPosition(head))))); mine.pose(h, { shut: shut(h), shown: !away, full: !!things.of(h.c), tone: room.tone() }, dt);
+  if (round?.swings(h)) { mine.pose(h, { shut: true, shown: true, tone: lightOn('mine', camera.getWorldPosition(head).setY(head.y - .35), dt), along: h.c.getWorldDirection(dir).negate() }, dt); return; }
+  const full = held === h.c || !!things.of(h.c), away = !full && ((asleep(h) && working()) || (realDesk.open && (h.typing || realDesk.over(h.fist.getWorldPosition(head))))); mine.pose(h, { shut: shut(h), shown: !away, full: !!things.of(h.c), tone: lightOn('mine', camera.getWorldPosition(head).setY(head.y - .35), dt) }, dt);
 }
 function aim(h) {
   h.found = null; h.dot.visible = false; if (!h.src || !h.c.visible) { h.near = null; return; } if (round?.swings(h) && !h.arc) { h.line.visible = false; h.near = null; return; } h.c.updateWorldMatrix(true, false); ray.setFromXRController(h.c); const carrying = held === h.c || !!things.of(h.c) || !!h.arc; h.typing = !!h.src.hand && !carrying && realDesk.pulling !== h.c && typing(h); if (h.typing || (asleep(h) && !carrying && realDesk.pulling !== h.c)) { h.line.visible = false; h.near = null; return; } if (realDesk.pulling === h.c) realDesk.slide(ray); h.line.visible = !carrying; h.near = null; if (carrying) return;
@@ -414,7 +416,7 @@ function makePlace(name) {
   p.cheer = cheer(p); p.clocks = clocks(p); p.thanks = thanks(p);
   const shown = room?.group.visible; if (room) room.group.visible = false; p.group.visible = true; scene.updateMatrixWorld(true); p.shine(renderer, scene); p.clocks.polish(); p.group.visible = false; if (room) room.group.visible = shown; if (hidden.has(name)) hidden.finish(p);
   if (name === 'course') round = play({ place: p, game: p.world.game, scene, camera, mine, say, me: {
-    get room() { return room; }, get busy() { return busy; }, get inHeadset() { return renderer.xr.isPresenting; }, get heading() { return renderer.xr.isPresenting ? headYaw() : yaw; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get dragging() { return !!drag; }, get drifting() { return !!walking; }, get free() { return 1 - $('bar').offsetHeight / innerHeight; }, get tone() { return room.tone(); }, get origin() { return atS.set(rig.position.x, rig.rotation.y, rig.position.z); },
+    get room() { return room; }, get busy() { return busy; }, get inHeadset() { return renderer.xr.isPresenting; }, get heading() { return renderer.xr.isPresenting ? headYaw() : yaw; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get dragging() { return !!drag; }, get drifting() { return !!walking; }, get free() { return 1 - $('bar').offsetHeight / innerHeight; }, get tone() { return lightOn('mine', camera.getWorldPosition(head).setY(head.y - .35), 0); }, get origin() { return atS.set(rig.position.x, rig.rotation.y, rig.position.z); },
     stands: canStand, goTo, drift, full: (h) => held === h.c || !!things.of(h.c), changed: () => { if (room === p) outdoors(); }, home() { eye = EYE; goTo(...p.spots.start); }, follow(y, a, dt) { const k = 1 - Math.exp(-dt * 3.2); yaw += Math.atan2(Math.sin(y - yaw), Math.cos(y - yaw)) * k; pitch += (a - pitch) * k; },
     async blink(f) { if (busy) return; busy = true; await fade(1, 160); f(); await wait(20); await fade(0, 260); busy = false; } } });
   if (!records && music && places.pit) records = makeRecords(places.pit, { music, say, calm });
