@@ -7,12 +7,12 @@ import { moods } from '../moods.js';
 const R = 2.45, CY = 1.15, Z0 = -4.4, Z1 = 3.9, LIFT = 2.95, DOOR = .35, SUN = V(.16, .75, -.9).normalize().toArray(); // DOOR: how far along the two doors are
 // How strong each kind of light is. Each mood has its own file in src/light, so after a change here run `npm run bake -- landing <mood>`.
 export const MOODS = moods({
-  evening: { lamps: 1.1, sea: .3, rays: 0 },
+  whiskey: { lamps: .2, pool: .5, sea: .45, rays: .4 },
   sunrays: { lamps: .34, sea: 1.5, sun: 1, rays: 1, dim: [1, 1, 1] },
   late: { lamps: .17, sea: 1, rays: 0 },
   last: { lamps: .03, pool: .32, sea: .02 }, // pool: the lamps by the doors and the elevator, and the one in the helmet, which stay on
 });
-export function landing(mood = 'evening') {
+export function landing(mood = 'whiskey') {
   const t = tools(), { b, kit, soft, RB } = t, seats = [], power = MOODS[mood], sunny = !!power.sun, water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1)), tint = (h) => new THREE.Color(h).multiply(new THREE.Color(...(power.water || [1, 1, 1])));
   { const lamp = b.lamp, add = b.add; b.lamp = (x, y, z, c, p, o) => lamp.call(b, x, y, z, o?.sea ? tint(c) : c, p * (o?.sea ? power.sea : o?.pool && power.pool || power.lamps), o); b.add = (g, c, o = {}) => add.call(b, g, c, o.emit && !o.sea ? { ...o, emit: o.emit * (.35 + .65 * power.lamps) } : o); }
   for (const z of [-3.1, -1.2, 1.4]) { b.lamp(0, 3.3, z, 0xffcf98, 2.0, { spread: .15 }); b.lathe([[0, .0], [.07, .01], [.1, .05], [.1, .07]], 20, 0xffe6bc, { emit: 1.6, at: [0, 3.44, z] }); b.add(new THREE.TorusGeometry(.105, .014, 8, 26).rotateX(Math.PI / 2), K.brass, { ...BR, at: [0, 3.49, z] }); }

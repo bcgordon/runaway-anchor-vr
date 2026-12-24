@@ -8,12 +8,12 @@ import { moods } from '../moods.js';
 
 // How strong each kind of light is. Each mood has its own file in src/light, so after a change here run `npm run bake -- well <mood>`.
 export const MOODS = moods({
-  evening: { lamps: 1.05, sea: .3, rays: .2 },
+  whiskey: { lamps: .16, pool: .4, sea: .5, rays: .4 },
   sunrays: { lamps: .32, sea: 2.6, rays: 1.8, dim: [1, 1, 1] },
   late: { lamps: .08, pool: .3, sea: .9, rays: .5 },
   last: { lamps: .03, pool: .45, sea: .02 }, // pool: the lamp over the chair
 });
-export function well(mood = 'evening') {
+export function well(mood = 'whiskey') {
   const power = MOODS[mood], t = nookTools(power), { b, kit, RB, L, on, mat } = t, water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1)), R = 1.72, H = 7.2, TAU = Math.PI * 2, BAYS = 12, step = .345, shelves = 19, y0 = .14, circle = (a, r, y = 0) => V(Math.sin(a) * r, y, Math.cos(a) * r);
   b.add(new THREE.CircleGeometry(R + .2, 64).rotateX(-Math.PI / 2), 0x4a2e1e, W); b.add(new THREE.RingGeometry(.02, R, 72, 26).rotateX(-Math.PI / 2), 0x7a5338, { mat: 'floor', at: [0, .004, 0] });
   { const r = R + .24, D = .27; b.lathe([[r, H], [r, H * .8], [r, H * .55], [r, 2.12]], 72, 0x3b2417, W); b.lathe([[r, 2.12], [r, 1], [r, 0]], 72, 0x3b2417, { ...W, from: D, sweep: TAU - D * 2 }); }

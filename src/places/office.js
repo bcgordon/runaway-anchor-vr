@@ -10,7 +10,7 @@ import { typewriter as machine, MACHINES } from '../typewriters.js';
 
 // How strong each kind of light is. Each mood has its own file in src/light, so after a change here run `npm run bake -- office <mood>`.
 export const MOODS = moods({
-  evening: { lamps: 1.05, rail: 1, sea: .12, sun: 0, rays: .15, strip: 0 },
+  whiskey: { lamps: .26, rail: .3, sea: .45, sun: 0, rays: .4, strip: 0 },
   sunrays: { lamps: .6, rail: .25, sea: 1, sun: 1, rays: 1, strip: 0, dim: [.88, .92, .94] },
   late: { lamps: .13, rail: .1, sea: .6, sun: 0, rays: .4, strip: 0 },
   last: { lamps: .34, house: .02, rail: 0, sea: .03, sun: 0, strip: 0 }, // house: the ceiling lights, which go off
