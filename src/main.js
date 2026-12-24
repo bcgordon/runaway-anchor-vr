@@ -15,6 +15,7 @@ import { MENU } from './menu.js';
 import { carry } from './carry.js';
 import { deck as makeDeck } from './deck.js';
 import { computer as makeComputer } from './computer.js';
+import { desk as makeDesk } from './desk.js';
 import { otter, openOtters } from './otters.js';
 import { creak, press, bell, wakeSound } from './sounds.js';
 import { meet } from './meet.js';
@@ -42,6 +43,8 @@ const mark = new THREE.Mesh(new THREE.RingGeometry(.17, .22, 40).rotateX(-Math.P
 const glowRow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffd35a, transparent: true, opacity: .32, depthWrite: false })); glowRow.visible = false;
 const frameLines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xffd98a })); frameLines.visible = false; scene.add(frameLines);
 const dark = new THREE.Mesh(new THREE.SphereGeometry(.3, 16, 12), new THREE.MeshBasicMaterial({ color: 0x07161d, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false })); dark.renderOrder = 99; dark.visible = false; camera.add(dark);
+
+const realDesk = makeDesk({ camera, scene }); let mixed = false; // the window onto your real desk. mixed: this headset can show the real room
 
 // ---- where you can stand
 const R = .2;
@@ -75,7 +78,7 @@ function glide(fx, fz, dist) { // fx: right, fz: forward
 
 // ---- pointing
 function find(rc) {
-  const all = rc.intersectObjects(room.hits, false); let h = all[0]; if (!h) return null;
+  const all = rc.intersectObjects(room.hits, false).filter((q) => q.object.userData.kind !== 'tray' || realDesk.open); let h = all[0]; if (!h) return null;
   if (h.object.userData.kind === 'wall') h = all.find((q) => q.object.userData.kind === 'stool' && q.distance - h.distance < .5) || h; // a couch is solid, but you can still point at its seats
   const u = h.object.userData, out = { kind: u.kind, h, u };
   if (u.kind === 'menu' || u.kind === 'panel') { const t = 1 - h.uv.y; out.row = u.rows.find((r) => t >= r.top && t <= r.bottom && h.uv.x >= (r.left || 0) && h.uv.x <= (r.right || 1)); if (!out.row) out.kind = null; }
@@ -227,10 +230,10 @@ const hands = [0, 1].map((i) => {
   c.addEventListener('connected', (e) => { h.src = e.data; grip.visible = !e.data.hand; }); c.addEventListener('disconnected', () => { h.src = null; h.arc = null; if (held === c) putDown(); letDrop(c); });
   // The trigger does everything. The grip picks things up too, since that is what a hand expects.
   let by = null; const grab = (how) => { if (things.of(c)) return true; const t = h.near || (h.found?.kind === 'take' && h.found.u.thing); if (!t || busy || held === c) return false; by = how; return things.take(t, c); }, drop = (how) => { if (by === how) { by = null; letDrop(c); } };
-  c.addEventListener('selectstart', () => { aim(h); if (riding || !grab('select')) act(h.found, c); }); c.addEventListener('selectend', () => { if (held === c) putDown(); drop('select'); }); c.addEventListener('squeezestart', () => { aim(h); grab('squeeze'); }); c.addEventListener('squeezeend', () => drop('squeeze')); return h;
+  c.addEventListener('selectstart', () => { aim(h); if (h.typing) return; if (!busy && h.found?.kind === 'tray') { realDesk.take(c, h.found.h.point); return; } if (riding || !grab('select')) act(h.found, c); }); c.addEventListener('selectend', () => { if (held === c) putDown(); realDesk.drop(c); drop('select'); }); c.addEventListener('squeezestart', () => { aim(h); grab('squeeze'); }); c.addEventListener('squeezeend', () => drop('squeeze')); return h;
 });
 function aim(h) {
-  h.found = null; h.dot.visible = false; if (!h.src || !h.c.visible) { h.near = null; return; } h.c.updateWorldMatrix(true, false); ray.setFromXRController(h.c); const carrying = held === h.c || !!things.of(h.c) || !!h.arc; h.line.visible = !carrying; h.near = null; if (carrying) return;
+  h.found = null; h.dot.visible = false; if (!h.src || !h.c.visible) { h.near = null; return; } h.c.updateWorldMatrix(true, false); ray.setFromXRController(h.c); const carrying = held === h.c || !!things.of(h.c) || !!h.arc; h.typing = !!h.src.hand && !carrying && realDesk.pulling !== h.c && realDesk.over(h.c.getWorldPosition(head)); if (h.typing) { h.line.visible = false; h.near = null; return; } if (realDesk.pulling === h.c) realDesk.slide(ray); h.line.visible = !carrying; h.near = null; if (carrying) return;
   h.near = busy ? null : things.near(h.c); h.line.visible = !h.near; if (h.near) { h.dot.visible = true; h.near.g.getWorldPosition(h.dot.position).y += h.near.tall + .03; return; } h.found = find(ray); const d = h.found ? h.found.h.distance : 3; h.line.scale.z = Math.min(d, 6); if (h.found) { h.dot.visible = true; h.dot.position.copy(h.found.h.point); }
 }
 // Either thumbstick: left and right turn you, 12 o'clock aims a jump and letting go makes it. A or X opens and closes the music controls in the listening room.
@@ -268,7 +271,7 @@ export function frame(t) {
   const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t; if (!room) return;
   for (const j of jobs) { j.t = riding?.skip && j.ms === RIDE ? 1 : Math.min(1, j.t + dt * 1000 / j.ms); j.f(j.t); if (j.t === 1) { jobs.delete(j); j.ok(); } }
   if (renderer.xr.isPresenting) {
-    if (fresh && camera.position.y > .3) { fresh = false; if (seat) sit(seat); } sticks(); stay(dt); hands.forEach(aim); show(hands.map((h) => h.found)); const to = hands.find((h) => h.arc)?.arc.to; if (to) { mark.visible = true; mark.position.set(to.x, to.y, to.z); }
+    if (fresh && camera.position.y > .3) { fresh = false; if (seat) sit(seat); if (realDesk.on) realDesk.settled(); } realDesk.tick(); sticks(); stay(dt); hands.forEach(aim); show(hands.map((h) => h.found)); const to = hands.find((h) => h.arc)?.arc.to; if (to) { mark.visible = true; mark.position.set(to.x, to.y, to.z); }
   }
   else {
     const k = (a) => (keys.has(a) ? 1 : 0); yaw += (k('tl') - k('tr')) * 1.6 * dt; if (sheet && !held && keys.size) putBack(); if (close && keys.size) putAway(); if (!busy) glide(k('r') - k('l'), k('f') - k('b'), (room.name === 'island' ? 2.6 : 2) * dt);
@@ -288,16 +291,26 @@ export function frame(t) {
 
 // ---- going in
 async function setupVR() {
-  const btn = $('enter'); let ok = false; try { ok = await navigator.xr?.isSessionSupported('immersive-vr'); } catch { /* not allowed on this page */ }
-  if (!ok) { btn.hidden = true; $('novr').hidden = false; return; }
-  btn.hidden = false;
-  btn.onclick = async () => {
-    try {
-      const s = await navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'bounded-floor'] });
-      if (sheet) putBack(); if (close) putAway(); wakeSound(); fresh = true; const from = { x: rig.position.x, z: rig.position.z, yaw }; await renderer.xr.setSession(s); renderer.xr.setFoveation(.5); rig.rotation.y = from.yaw; document.body.classList.add('vr');
-      s.addEventListener('end', () => { document.body.classList.remove('vr'); camera.getWorldPosition(head); const a = headYaw(); rig.rotation.set(0, 0, 0); eye = EYE; goTo(head.x, head.z, a); yaw = a; if (held) putDown(); dots.visible = false; hands.forEach((h) => { h.arc = null; letDrop(h.c); }); hands.forEach((h) => { h.dot.visible = false; }); camera.fov = 62; dispatchEvent(new Event('resize')); });
-    } catch (e) { say('The headset did not start. Try the button again.'); console.warn(e); }
-  };
+  const btn = $('enter'), can = async (mode) => { try { return !!await navigator.xr?.isSessionSupported(mode); } catch { return false; /* not allowed on this page */ } };
+  if (!await can('immersive-vr')) { btn.hidden = true; $('novr').hidden = false; return; }
+  mixed = await can('immersive-ar'); btn.hidden = false; btn.onclick = () => enter(false); $('atdesk').onclick = () => enter(true);
+}
+// atDesk: a mixed reality visit in the office chair, with a window in the desk onto your real one.
+async function enter(atDesk) {
+  try {
+    const s = await navigator.xr.requestSession(atDesk ? 'immersive-ar' : 'immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: atDesk ? ['hand-tracking'] : ['hand-tracking', 'bounded-floor'] });
+    if (sheet) putBack(); if (close) putAway(); wakeSound(); if (atDesk) { if (room !== places.office) arrive('office', 'start'); sit(places.office.stools[0]); realDesk.begin(); $('atdesk').hidden = true; }
+    fresh = true; const from = { x: rig.position.x, z: rig.position.z, yaw }; await renderer.xr.setSession(s); renderer.xr.setFoveation(.5); rig.rotation.y = from.yaw; document.body.classList.add('vr'); computer?.draw();
+    if (atDesk) renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { fresh = true; }); // you held the Meta button to face forward again
+    s.addEventListener('end', () => { document.body.classList.remove('vr'); realDesk.end(); camera.getWorldPosition(head); const a = headYaw(); rig.rotation.set(0, 0, 0); eye = EYE; goTo(head.x, head.z, a); yaw = a; if (held) putDown(); dots.visible = false; hands.forEach((h) => { h.arc = null; letDrop(h.c); }); hands.forEach((h) => { h.dot.visible = false; }); camera.fov = 62; dispatchEvent(new Event('resize')); computer?.draw(); });
+  } catch (e) { say(atDesk ? 'Press See my keyboard to go on.' : 'The headset did not start. Try the button again.'); if (atDesk) $('atdesk').hidden = false; console.warn(e); }
+}
+// The button under the Mac's picture. A visit can't change its kind, so the first press ends this one and starts the other straight away.
+// The headset only allows that just after a press has been let go, and if it says no there is a button for it on the page.
+function seeKeyboard() {
+  if (realDesk.on) { realDesk.toggle(); computer.draw(); return; }
+  const s = renderer.xr.getSession(); if (!s) return; say('Press See my keyboard to go on.');
+  s.addEventListener('select', async () => { $('atdesk').hidden = false; const over = new Promise((ok) => { s.addEventListener('end', ok, { once: true }); }); await s.end(); await over; enter(true); }, { once: true });
 }
 
 // Builds a place, and lays invisible shapes over it for pointers to land on.
@@ -330,7 +343,7 @@ function makePlace(name) {
   const shown = room?.group.visible; if (room) room.group.visible = false; p.group.visible = true; scene.updateMatrixWorld(true); p.shine(renderer, scene); p.group.visible = false; if (room) room.group.visible = shown;
   if (!records && music && places.pit) records = makeRecords(places.pit, { music, say, calm });
   if (name === 'pit') { const menu = MENU.sections.flatMap((s) => s.drinks); [[0, 'coupe'], [2, 'rocks']].forEach(([i, glass]) => things.add(makeDrink(menu.find((q) => q.glass === glass) || menu[0], p.env), { place: p, at: p.def.drinks[i], r: .042, tall: .15 })); } // a drink left on two of the tables
-  if (name === 'office') { computer = makeComputer(p, { say }); if (room === p) computer.moved(name); }
+  if (name === 'office') { computer = makeComputer(p, { say, keyboard: { get can() { return mixed && renderer.xr.isPresenting; }, get open() { return realDesk.open; }, press: seeKeyboard, shut: () => realDesk.shut() } }); realDesk.fit(p, p.monitor); if (room === p) computer.moved(name); }
   if (!deck && music && places.office) deck = makeDeck(places.office, music);
   return p;
 }
@@ -344,6 +357,6 @@ async function start() {
   for (const name of ['ride', 'landing', 'bar', 'pit', 'office', 'island', 'berth', 'well']) if (!places[name]) { await wait(60); makePlace(name); }
   document.querySelectorAll('#places button').forEach((b) => { b.disabled = false; b.onclick = () => travel(b.dataset.to); }); $('lights').onclick = () => light((room.mood + 1) % room.moodNames.length); $('tunes').onclick = () => records.show(); $('meet-open').hidden = !window.RTCPeerConnection; if (meetCard.wanted) meetCard.open(true); document.body.classList.add('whole'); await setupVR();
 }
-export const app = { secretAt, useSecret, renderer, scene, camera, rig, hands, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, friends, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
+export const app = { secretAt, useSecret, renderer, scene, camera, rig, hands, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, realDesk, friends, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
 if (import.meta.env.DEV) window.bar = { app, frame, canStand, THREE };
 start().catch((e) => { console.error(e); $('loading').textContent = 'The island did not load. Refresh to try again.'; });
