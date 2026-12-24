@@ -80,6 +80,15 @@ export function ridePast(ctx) {
   w.school('whale', [[(t, o) => { const a = -1.15 + (t - from) * .11; return o.set(Math.sin(a) * 12.5, -13.8 + 1.2 * Math.sin(a), -Math.cos(a) * 12.5); }, 12, .8]], { fog: .022 });
 }
 
+// ---- the last of the slide, in the open sea. You are only out there for three seconds, so everything is placed for when you come by
+export function slidePast(ctx, { way, long, out, end, bed }) {
+  const w = waters({ ...ctx, sun: [.25, 1, -.35] }); let from = 0, last = -9; ctx.tick.unshift((t) => { if (t - last > 1 || t < last) from = t; last = t; }); const mid = way((out + long) / 2, V()), [ex, , ez] = end;
+  const l = {}; for (let i = 0; i < 34; i++) { const p = way(lerp(out + .3, long - .2, (i * 5 % 34) / 34), V()), s = i % 2 ? 1 : -1, r = 2.6 + (i * 7 % 10) * .28, a = i * 1.3, v = (i % 3 ? 1 : -1) * (.28 + i % 4 * .06); (l[['clown', 'angel', 'snapper', 'tang'][i % 4]] ||= []).push([(t, o) => o.set(p.x + s * (r + .5 * Math.cos(a + t * v)), p.y + .6 + (i % 5 - 1.4) * .55 + .12 * Math.sin(t * .6 + i), p.z + Math.sin(a + t * v) * 1.6), .5]); } for (const k in l) w.school(k, l[k]);
+  w.shoal(60, round([mid.x - 6.5, 0, mid.z - 4], .4, .16, 3.2, .4, mid.y + .8, 2), [mid.x - 6.5, 0, mid.z - 4], { long: 6 }); w.school('turtle', [[(t, o) => o.set(mid.x + 4.2 + .8 * Math.cos(t * .12), mid.y + 1.8 + .15 * Math.sin(t * .3), mid.z - 3 + Math.sin(t * .12) * 3), 1.5, 1.4]]); w.school('ray', [[(t, o) => o.set(ex - 3.4 + 1.6 * Math.cos(t * .1), bed + 6.4 + .2 * Math.sin(t * .3), ez + 2 + 3 * Math.sin(t * .1)), 1.9, 1.5]]);
+  w.school('whale', [[(t, o) => { const q = t - from - out; return o.set(-15 + q * 1.5, mid.y + 5.2 + .5 * Math.sin(q * .3), ez - 5.5 - 2.5 * Math.sin(q * .12)); }, 12, .8]], { fog: .024 }); // over the lobby's roof just as you come out
+  w.bubbles([[mid.x - 3, mid.z], [mid.x + 2.8, mid.z - 5], [ex - 3, ez - 1]], bed, bed + 12, 60);
+}
+
 // ---- small ones: four fish in the diving helmet, and what goes over a skylight
 export function inHelmet(ctx, p) {
   const w = waters(ctx); [['clown', .1, .035, .52, 0], ['angel', .085, -.012, -.44, 2.2], ['tang', .115, .068, .36, 4.1], ['snapper', .07, .02, -.6, 5.2]].forEach(([k, R, y, v, a0]) => w.school(k, [[(t, o) => { const a = a0 + t * v; return o.set(p[0] + Math.sin(a) * R, p[1] + y + Math.sin(t * 1.3 + a0) * .008, p[2] + Math.cos(a) * R); }, .055]]));
