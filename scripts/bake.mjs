@@ -18,15 +18,15 @@ const { b, sun, sky, selfLit: skip } = PLACE, parts = b.merge(), names = Object.
 let NV = 0; const start = {}; for (const n of names) { start[n] = NV; NV += parts[n].pos.length / 3; }
 const pos = new Float32Array(NV * 3), nor = new Float32Array(NV * 3), mix = new Float32Array(NV * 4), idxs = [];
 for (const n of names) { const p = parts[n], s = start[n]; pos.set(p.pos, s * 3); nor.set(p.nor, s * 3); mix.set(p.mix, s * 4); for (const i of p.idx) idxs.push(i + s); }
-// the rug's colour lives in its picture, so give the bounce a fair average
-if (parts.rug) for (let i = start.rug; i < start.rug + parts.rug.pos.length / 3; i++) mix.set([.3, .1, .05], i * 4);
+// the colour of these lives in their pictures, so give the bounce a fair average
+const AVG = { rug: [.3, .1, .05], books: [.2, .11, .07], quilt: [.5, .3, .18] }; for (const [k, c] of Object.entries(AVG)) if (parts[k]) for (let i = start[k]; i < start[k] + parts[k].pos.length / 3; i++) mix.set(c, i * 4);
 
 if (isMainThread) {
   const t0 = Date.now(), lit = new Float32Array(new SharedArrayBuffer(NV * 12)), a = new Float32Array(new SharedArrayBuffer(NV * 12)), c = new Float32Array(new SharedArrayBuffer(NV * 12)), next = new Int32Array(new SharedArrayBuffer(4));
   const n = availableParallelism(), ws = Array.from({ length: n }, () => new Worker(new URL(import.meta.url), { argv: process.argv.slice(2), workerData: { lit, a, c, next } }));
   const pass = (k) => { next[0] = 0; return Promise.all(ws.map((w) => new Promise((ok, no) => { w.once('message', ok); w.once('error', no); w.postMessage(k); }))); };
   await pass('direct'); console.log(`direct light ${((Date.now() - t0) / 1000).toFixed(0)}s`); await pass('bounce1'); await pass('bounce2'); ws.forEach((w) => w.terminate());
-  const out = []; for (const name of names) { if (name === 'ghost') continue; const s = start[name], m = parts[name].pos.length / 3, u = new Uint8Array(m * 3); for (let i = 0; i < m; i++) for (let k = 0; k < 3; k++) { const v = s + i, base = name === 'rug' ? 1 : mix[v * 4 + k], e = mix[v * 4 + 3], L = lit[v * 3 + k] + c[v * 3 + k] + FILL[k]; u[i * 3 + k] = Math.round(255 * Math.pow(1 - Math.exp(-EXPOSURE * base * (L + e)), DEEP / 2.2)); } out.push(u); }
+  const out = []; for (const name of names) { if (name === 'ghost') continue; const s = start[name], m = parts[name].pos.length / 3, u = new Uint8Array(m * 3); for (let i = 0; i < m; i++) for (let k = 0; k < 3; k++) { const v = s + i, base = AVG[name] ? 1 : mix[v * 4 + k], e = mix[v * 4 + 3], L = lit[v * 3 + k] + c[v * 3 + k] + FILL[k]; u[i * 3 + k] = Math.round(255 * Math.pow(1 - Math.exp(-EXPOSURE * base * (L + e)), DEEP / 2.2)); } out.push(u); }
   writeFileSync(new URL(`../src/light/${SCENE}${MOOD ? '@' + MOOD : ''}.bin`, import.meta.url), gzipSync(Buffer.concat(out), { level: 9 })); console.log(`${SCENE} ${MOOD || ''}: ${NV} points, ${idxs.length / 3} triangles, ${((Date.now() - t0) / 1000).toFixed(0)}s`);
 } else {
   const { lit, a, c, next } = workerData, g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idxs); const bvh = new MeshBVH(g, { indirect: true }), I = g.index.array, ray = new THREE.Ray();

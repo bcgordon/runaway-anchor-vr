@@ -84,7 +84,7 @@ function show(list) { // highlight whatever is being pointed at
   for (const f of list) {
     if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = room.ground(f.h.point.x, f.h.point.z) + .03; }
     if (f?.kind === 'stool') { mark.visible = true; mark.position.set(f.u.stool.x, f.u.stool.y + .02, f.u.stool.z); }
-    if (f?.kind === 'door') { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.scale.copy(f.u.size); }
+    if (f?.kind === 'door' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'card') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
     if (f?.kind === 'lift') f.u.button.glow = 1;
     if (f?.kind === 'dial') { mark.visible = true; mark.position.copy(f.h.point).y += .01; }
@@ -109,6 +109,7 @@ export function act(f, hand) {
   if (f.kind === 'desk') records.show();
   if (f.kind === 'branch') pull();
   if (f.kind === 'lift') pushButton(f.u.button);
+  if (f.kind === 'secret') useSecret(room);
   if (f.kind === 'take') { const t = f.u.thing; if (hand) things.take(t, hand); else if (t.kind === 'drink') lookAt(t.g.position, .1); else { close = t; things.take(t, camera); const d = .5; t.g.position.set(0, -t.tall / 2 + .02, -d); say('One of the otters. Click anywhere to put it back.'); } }
 }
 function putAway() { const t = close; close = null; things.drop(camera, true); return t; }
@@ -158,11 +159,30 @@ function liftButtons(p) {
     const button = p.buttons[way] = { way, go, b, face, glow: 0, light(on) { face.material.map = arrow(way === 'up', on); } }, m = new THREE.Mesh(new THREE.BoxGeometry(.15, .14, .07), solid()); m.position.set(0, b.position.y, .02); m.userData = { kind: 'lift', button }; g.add(m); p.hits.push(m); }
 }
 function pushButton(q) { press(); over(260, (t) => { q.b.position.z = -.013 * Math.sin(Math.min(1, t) * Math.PI); }); if (!q.go) { say(q.way === 'up' ? 'This is as high as it goes.' : 'This is as low as it goes.'); return; } wait(160).then(() => travel(q.go.to, q.go.at, true)); }
+// The two hidden doors: the porthole in the bar's back wall, and the left speaker in the listening room. Open, you see the nook itself through them, standing where it really is.
+// p.secret: { open: 0..1, at: which turn of events this is, so an old one stops when a new one starts }
+function secretDoor(p) {
+  const { way, wheel } = p.def.secret, s = p.secret = { open: 0, at: 0, moving: false, left: 0 }, box = (geo, x, y, z, ry, size) => { const m = new THREE.Mesh(geo, solid()); m.position.set(x, y, z); m.rotation.y = ry; m.userData = { kind: 'secret', size }; p.group.add(m); return m; }, { flap, wheel: ring } = p.pieces;
+  s.way = box(new THREE.BoxGeometry(...way.size), ...way.p, way.ry, new THREE.Vector3(...way.size)); s.knob = wheel ? box(new THREE.CylinderGeometry(wheel.r, wheel.r, .1, 24).rotateX(Math.PI / 2), ...p.def.parts.wheel.p, 0) : box(new THREE.BoxGeometry(...way.size), ...way.p, way.ry); p.hits.push(s.knob);
+  if (ring) { p.group.updateMatrixWorld(true); flap.attach(ring); flap.attach(p.group.getObjectByName('port')); }
+}
+function setSecret(p, k) { // k: how far open
+  const { secret: s, def } = p, q = places[def.secret.to], out = k > 0 && p === room; s.open = k; p.pieces.flap.rotation.y = def.secret.flap.open * k; const swap = (m, on) => { const i = p.hits.indexOf(m); if (on && i < 0) p.hits.push(m); if (!on && i >= 0) p.hits.splice(i, 1); }; swap(s.way, k === 1); swap(s.knob, k < 1); if (q && q !== room) stand(q, out ? def.secret.peek : null);
+}
+function stand(q, peek) { q.group.position.set(...(peek ? peek.p : [0, 0, 0])); q.group.rotation.y = peek ? peek.ry : 0; q.group.visible = q === room || !!peek; q.pieces.shut.visible = q.sea.visible = !peek; q.group.updateMatrixWorld(true); }
+async function useSecret(p) {
+  const { secret: s, def: { secret: d } } = p; if (s.moving) return; if (s.open === 1) { travel(d.to); return; }
+  const mine = ++s.at, still = () => mine === s.at; s.moving = true; if (!places[d.to]) makePlace(d.to); const ring = p.pieces.wheel;
+  if (ring) { creak(.3, d.wheel.ms / 1000); await over(calm.matches ? 60 : d.wheel.ms, (t) => { if (still()) ring.rotation.z = -Math.PI * 2 * d.wheel.turns * smooth(t); }); if (!still()) return; press(.6); await wait(120); if (!still()) return; }
+  say(d.found); creak(.5, d.flap.ms / 1000); await over(calm.matches ? 60 : d.flap.ms, (t) => { if (still()) setSecret(p, smooth(t)); }); if (still()) { s.moving = false; s.left = 0; }
+}
+async function shutSecret(p) { const { secret: s, def: { secret: d } } = p, mine = ++s.at, from = s.open, still = () => mine === s.at; s.moving = true; creak(.35, .9); await over(calm.matches ? 60 : d.flap.ms * .7, (t) => { if (still()) setSecret(p, from * (1 - smooth(t))); }); if (still()) { s.moving = false; press(.5); if (p.pieces.wheel) p.pieces.wheel.rotation.z = 0; } }
+function secretAt(p, k) { p.secret.at++; p.secret.moving = false; p.secret.left = 0; setSecret(p, k); if (!k && p.pieces.wheel) p.pieces.wheel.rotation.z = 0; } // at once, while nobody is looking
 function light(i) { // change the lighting, in places that have a dial for it
   if (!room.setMood || i === room.mood || [...jobs].some((j) => j.dial)) return; const p = room, blend = p.setMood(i); let toned = false; const job = over(calm.matches ? 60 : 900, (t) => { blend(t); if (t > .5 && !toned) { toned = true; things.tone(p); } }); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
 }
 function arrive(name, at) { // swap what is on show, while it is dark
-  if (room) room.group.visible = false; room = places[name] || makePlace(name); room.group.visible = true; scene.background.set(name === 'ride' ? 0x124a5e : 0x07161d);
+  const from = room; if (room) room.group.visible = false; room = places[name] || makePlace(name); if (from?.secret) secretAt(from, 0); if (room.pieces.shut) stand(room, null); room.group.visible = true; if (room.secret) secretAt(room, at === room.def.secret.to ? 1 : 0); scene.background.set(name === 'ride' ? 0x124a5e : 0x07161d);
   const [x, z, face] = room.spots[at] || room.spots.start; eye = EYE; if (name === 'island' && at === 'lift') openHatch(); things.moved(room); if (name !== 'bar') putCard(false); pitch = -.03; camera.position.y = renderer.xr.isPresenting ? camera.position.y : EYE; goTo(x, z, face); mark.visible = frameLines.visible = glowRow.visible = false; mouse = null;
   music?.move(name); computer?.moved(name); if (name !== 'bar') wall?.away();
   $('tunes').hidden = name !== 'pit'; $('lights').hidden = !room.setMood; if (room.setMood) $('lights').textContent = `Lights: ${room.moodNames[room.mood]}`;
@@ -175,7 +195,8 @@ export async function travel(to, at = 'start', lift = false) {
     const down = to !== 'island', sea = places.ride.pieces.sea; sea.position.y = down ? 0 : DROP; arrive('ride', 'start'); places.ride.buttons.up.light(!down); places.ride.buttons.down.light(down); say(down ? 'Going down.' : 'Going up.'); riding = { skip: false }; fade(0);
     let leaving; await over(RIDE, (t) => { sea.position.y = DROP * (down ? smooth(t) : 1 - smooth(t)); if (t > .955 && !leaving) leaving = fade(1); }); if (dark.material.opacity < 1) await fade(1); riding = null;
   }
-  arrive(to, at); say({ island: 'The island.', landing: 'The lobby. The bar is on one side and the listening room on the other.', bar: 'The Runaway Anchor.', pit: 'The Own Your Media Club listening room. Pick a record off the wall.', office: 'The office.' }[to]); await fade(0); busy = false;
+  arrive(to, at); say({ island: 'The island.', landing: 'The lobby. The bar is on one side and the listening room on the other.', bar: 'The Runaway Anchor.', pit: 'The Own Your Media Club listening room. Pick a record off the wall.', office: 'The office.', berth: 'The Berth. Climb in and read a while.', well: 'The Book Well. Sit down, lean back and look up.' }[to]); await fade(0); busy = false;
+  if (room.secret?.open === 1) { const p = room; await wait(500); if (room === p && p.secret.open === 1 && !p.secret.moving) shutSecret(p); } // it closes behind you
 }
 const DROP = 22.4, RIDE = 21000;
 
@@ -239,6 +260,7 @@ export function frame(t) {
   if (room === places.island) sway(t / 1000, dt); if (room.buttons) for (const b of Object.values(room.buttons)) { b.b.scale.setScalar(1 + .1 * b.glow); b.glow = Math.max(0, b.glow - dt * 6); }
   if (card?.mesh.visible) { camera.getWorldPosition(head); card.mesh.rotation.y = Math.atan2(head.x - card.mesh.position.x, head.z - card.mesh.position.z); }
   if (room === bar) { camera.getWorldPosition(head); wall.tick(t, head); }
+  if (room.secret?.open) { const q = places[room.def.secret.to], s = room.secret; if (!calm.matches) for (const f of q.tick) f(t / 1000); if (!s.moving && !busy) { camera.getWorldPosition(head); s.left = Math.hypot(head.x - s.way.position.x, head.z - s.way.position.z) > 2.6 ? s.left + dt : 0; if (s.left > 20) shutSecret(room); } } // left open and walked away from, it closes itself
   if (room === places.pit && records) { camera.getWorldPosition(head); records.tick(t, dt, head); }
   if (room === places.office) deck?.tick(dt);
   renderer.render(scene, camera);
@@ -273,6 +295,7 @@ function makePlace(name) {
   for (const d of p.doors) { const [a, b, c, e, f, g] = d.box, size = new THREE.Vector3(e - a, f - b, g - c); put(new THREE.BoxGeometry(...size), 'door', { door: d, size }).position.set((a + e) / 2, (b + f) / 2, (c + g) / 2); }
   if (p.dialBoard) { p.dialBoard.userData.kind = 'dial'; p.hits.push(p.dialBoard); }
   if (p.def.lift) liftButtons(p);
+  if (p.def.secret) secretDoor(p);
   if (name === 'island') { // the shut door, and the branch that opens it
     const [a, b, c, d, e, f] = p.def.hatch, wallBox = put(new THREE.BoxGeometry(d - a, e - b, f - c), 'wall'); wallBox.position.set((a + d) / 2, (b + e) / 2, (c + f) / 2); wallBox.userData.solid = [a, c, d, f]; p.solids.push(wallBox.userData.solid); p.shut = wallBox; const t = p.def.branch.tip; put(new THREE.SphereGeometry(.34, 10, 8), 'branch').position.set(...t);
   }
@@ -296,9 +319,9 @@ async function start() {
   const [seal, portrait, oym] = await Promise.all([load(sealUrl), portraitUrl && load(portraitUrl), load(oymUrl), openLights(), openOtters(), ...['400 40px "Diplomata SC"', '400 40px "Special Elite"', '400 40px Lato', 'italic 400 40px Lato', '700 40px Lato', 'italic 700 40px Lato', '900 40px Lato'].map((f) => document.fonts.load(f))]); images = { seal, portrait, oym };
   await wait(30); // let the page paint before the island is put together
   const first = document.querySelector(`#places [data-to="${location.hash.slice(1)}"]`)?.dataset.to || 'island'; arrive(first, 'start'); renderer.setAnimationLoop(frame); document.body.classList.add('ready');
-  for (const name of ['ride', 'landing', 'bar', 'pit', 'office', 'island']) if (!places[name]) { await wait(60); makePlace(name); }
+  for (const name of ['ride', 'landing', 'bar', 'pit', 'office', 'island', 'berth', 'well']) if (!places[name]) { await wait(60); makePlace(name); }
   document.querySelectorAll('#places button').forEach((b) => { b.disabled = false; b.onclick = () => travel(b.dataset.to); }); $('lights').onclick = () => light((room.mood + 1) % room.moodNames.length); $('tunes').onclick = () => records.show(); document.body.classList.add('whole'); await setupVR();
 }
-export const app = { renderer, scene, camera, rig, hands, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
+export const app = { secretAt, useSecret, renderer, scene, camera, rig, hands, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
 if (import.meta.env.DEV) window.bar = { app, frame, canStand, THREE };
 start().catch((e) => { console.error(e); $('loading').textContent = 'The island did not load. Refresh to try again.'; });

@@ -1,6 +1,6 @@
 # The Runaway Anchor VR
 
-A walk-in version of the Runaway Anchor Cocktail and Mocktail Bar for Meta Quest 3. Not a game: a place to sit down and have a look at the menu. You land on a desert island, find the door hidden in the big tree, and ride the elevator down through the sea to a submarine lounge. One door leads to the bar, with the office behind it. The other leads to the Own Your Media Club listening room.
+A walk-in version of the Runaway Anchor Cocktail and Mocktail Bar for Meta Quest 3. Not a game: a place to sit down and have a look at the menu. You land on a desert island, find the door hidden in the big tree, and ride the elevator down through the sea to a submarine lounge. One door leads to the bar, with the office behind it. The other leads to the Own Your Media Club listening room. There are also two hidden reading nooks, which are not on the list of places.
 
 It runs in the Quest's own browser, so there is nothing to install. It also opens in any ordinary browser.
 
@@ -18,6 +18,7 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 | Videos | Press Videos under the big menu on the wall | Same |
 | Music | Go behind the bar, or press the back of the little screen on it to be taken there | Same |
 | Records in the listening room | Hold the trigger on a sleeve and let go over the turntable, or just press it. Press a crate's arrows to flip through it. | Click a sleeve, or a crate's arrows |
+| The hidden reading nooks | One is behind the bar's back wall: turn the little porthole by the bottles. The other is behind the left speaker in the listening room: pull it open. Then point at the way through. They close behind you. | Click the porthole or the speaker, then the way through |
 | Little menus on the tables | Point at one and hold the trigger. Point your other hand at a drink to order it to that table. | Click one to read it, then click a drink |
 | Pick things up | Reach for any drink, or the two otters in the office, and hold the grip or the trigger; from further off, point and hold the trigger. Let go to put it down. Drinks come with you from room to room. | Click an otter to look at it up close |
 | Music in the office | Press play on the little screen by the record player | Same |
@@ -40,9 +41,11 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 
 ## Changing things
 - `src/menu.js`: the drinks. The wall menu, the little menus, the card and the glass all follow it.
-- `src/places/`: one file for each place (`island`, `ride`, `landing`, `bar`, `pit`, `office`), in metres, with its doors and seats. `kit.js` has the parts they share. The bar's own furniture is in `src/layout.js`. **After any change here, run `npm run bake -- landing evening`** (or whichever place you changed; up to two minutes) so the light matches.
-- Every room has the same four kinds of lighting: `evening`, `sunrays`, `late` and `last`. `src/moods.js` has their names and what they share; each room adds how bright its own lamps are (`MOODS`, at the top of `landing.js`, `pit.js` and `office.js` in `src/places/`, and in `src/layout.js` for the bar). The office also has `blue` and the listening room `needle`. Each has its own light file, so after a change run the bake once for each, such as `npm run bake -- office last`. The island is outdoors, so it has just the one.
+- `src/places/`: one file for each place (`island`, `ride`, `landing`, `bar`, `pit`, `office`, and the nooks `berth` and `well`), in metres, with its doors and seats. `kit.js` has the parts they share. The bar's own furniture is in `src/layout.js`. **After any change here, run `npm run bake -- landing evening`** (or whichever place you changed; up to two minutes) so the light matches.
+- Every room has the same four kinds of lighting: `evening`, `sunrays`, `late` and `last`. `src/moods.js` has their names and what they share; each room adds how bright its own lamps are (`MOODS`, at the top of `landing.js`, `pit.js`, `office.js`, `berth.js` and `well.js` in `src/places/`, and in `src/layout.js` for the bar). The office also has `blue` and the listening room `needle`. Each has its own light file, so after a change run the bake once for each, such as `npm run bake -- office last`. The island is outdoors, so it has just the one.
 - `src/records.js`: the listening room's records, crates, needle and controls. Signed in to Plex, the wall holds the visitor's 60 most played albums and the crates hold the rest. Until then the sleeves are made up and play the house tunes. The bar, the listening room and the office share one music player (`src/music.js`), which plays from the room it was started in and is quieter through the walls. `src/deck.js` is the office's record player and its screen.
+- `src/places/nookkit.js`: what the two nooks share, such as books, curtains and the reading lamp. `src/nookpics.js` paints the backs of the books; the titles are in a list at the top, all old enough to belong to everybody.
+- The hidden doors: `secret` at the end of `pit.js` and `bar.js` in `src/places/` says where each one is and how it opens, and `src/main.js` works them. Shapes marked `flap:` and `wheel:` move. While a door is open the nook itself is stood behind it, so what you see is what you walk into; shapes marked `shut:` in a nook are left out of that view.
 - `src/carry.js`: picking things up, carrying them and putting them down on whatever is underneath.
 - `src/otters.js`: the two otters on the office piano. Their shapes are in `src/otters.bin`, made by `node scripts/otters.mjs`.
 - `src/sounds.js`: the branch's creak and the button's click, made on the spot.
@@ -58,4 +61,4 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 `npm install`, then `npm run dev`. A headset only allows VR on an https address, so test there from the published page. Add `#bar`, `#pit`, `#landing` or `#office` to the address to start there.
 
 ## Checking it
-`npm run check` puts on a pretend Quest 3 (iwer, Meta's emulator) and goes through every room with the controllers: seat heights, thumbsticks, the branch and the elevator, drinks, every room's lights, music, and a pretend Mac on the office computer. Add a word from a heading to run just that part: `npm run check -- lights`. It needs [Playwright](https://playwright.dev) with Chromium, which is not installed with the rest. It does not replace a look in a real headset.
+`npm run check` puts on a pretend Quest 3 (iwer, Meta's emulator) and goes through every room with the controllers: seat heights, thumbsticks, the branch and the elevator, drinks, every room's lights, the hidden nooks, music, and a pretend Mac on the office computer. Add a word from a heading to run just that part: `npm run check -- lights`. It needs [Playwright](https://playwright.dev) with Chromium, which is not installed with the rest. It does not replace a look in a real headset.

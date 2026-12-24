@@ -24,6 +24,8 @@ export const MENUS = [
 ];
 export const ANCHOR = [0, 2.63, -3.86];
 export const PORTRAIT = { p: [4.925, 1.85, -2.95], ry: -Math.PI / 2, w: 1.28, h: .96 };
+// The hidden way to the Book Well: a piece of the back wall, by the bottles, with a porthole in it that turns.
+export const SECRET = { x0: -4.62, x1: -3.6, h: 2.45, port: [-4.12, 2.0, -3.96], end: -5.45 }; // end: how far back the little passage goes
 export const PLAYER = { p: [1.58, BAR.top + .215, -2.42], tip: -.3, w: .5, h: .34 }; // the bartender's music screen, facing the bottles
 export const DIAL = { p: [.89, 1.38, 4.925], ry: Math.PI, tip: 0, r: .125 };
 export const PORTS = [1.5, 2.7, 3.9]; // portholes, this far either side of the door
@@ -71,7 +73,7 @@ export function layout(mood = 'evening') {
   // ---------- walls, floor, ceilings
   const wall = (...a) => b.span(...a.slice(0, 6), a[6] ?? C.wall, { step: .2, ...a[7] });
   b.span(-5, -.1, -4.1, 5, 0, 5, C.floor, { mat: 'floor', step: .085, grain: 'z' }); wall(-5, 4, -4.2, 5, 4.1, 5, 0x4b3323);
-  wall(-5.2, 0, -4.2, -1.6, 4, -4); wall(1.6, 0, -4.2, 3.7, 4, -4); wall(4.7, 0, -4.2, 5.2, 4, -4); wall(3.7, 2.15, -4.2, 4.7, 4, -4); wall(-1.6, 2.98, -4.2, 1.6, 4, -4); wall(-1.6, 0, -4.2, 1.6, 1.25, -4);
+  { const { x0, x1, h } = SECRET; wall(-5.2, 0, -4.2, x0, h, -4); wall(x1, 0, -4.2, -1.6, h, -4); wall(-5.2, h, -4.2, -1.6, 4, -4); } wall(1.6, 0, -4.2, 3.7, 4, -4); wall(4.7, 0, -4.2, 5.2, 4, -4); wall(3.7, 2.15, -4.2, 4.7, 4, -4); wall(-1.6, 2.98, -4.2, 1.6, 4, -4); wall(-1.6, 0, -4.2, 1.6, 1.25, -4);
   wall(-5.2, 0, -4, -5, 4, 5); wall(5, 0, -4, 5.2, 4, BENCH[0] - .775); wall(5, 0, BENCH[3] + .775, 5.2, 4, 5.2); wall(5, 0, -1.7, 5.2, 1.19, 4.55); wall(5, 3.2, -1.7, 5.2, 4, 4.55);
   for (const w of [[-5.2, 0, -4.2, -1.6, 4, -4], [1.6, 0, -4.2, 3.7, 4, -4], [4.7, 0, -4.2, 5.2, 4, -4], [3.7, 2.15, -4.2, 4.7, 4, -4]]) b.block(...w, false);
   // open joists over the room
@@ -239,7 +241,12 @@ export function layout(mood = 'evening') {
 
   // ---------- the portrait's frame, with its own little light, and a porthole by the back bar
   { const [x, y, z] = PORTRAIT.p, w = PORTRAIT.w, h = PORTRAIT.h; for (const s of [-1, 1]) { soft(x, y + s * (h / 2 + .03), z, .05, .07, w + .14, .012, C.brass, BR); soft(x, y, z + s * (w / 2 + .03), .05, h + .12, .07, .012, C.brass, BR); } soft(x - .14, y + h / 2 + .16, z, .04, .03, .5, .012, C.brass, BR); tube([V(x, y + h / 2 + .05, z), V(x - .05, y + h / 2 + .19, z), V(x - .14, y + h / 2 + .17, z)], .008, C.brass, BR, 8); for (const s of [-.35, .35]) b.lamp(x - .32, y + h / 2 + .08, z + s, 0xffd9a0, .6); }
-  b.add(new THREE.TorusGeometry(.33, .045, 10, 40), C.brass, { ...BR, at: [-4.12, 2.0, -3.96] }); for (let k = 0; k < 8; k++) b.add(new THREE.SphereGeometry(.014, 8, 6), 0xf0c46a, { ...BR, at: [-4.12 + Math.cos(k * .785) * .33, 2.0 + Math.sin(k * .785) * .33, -3.915] });
+  // That porthole's ring turns (`wheel:`), and the wall round it swings in (`flap:`) to a short passage. Shut, it is flush with the rest.
+  { const { x0, x1, h, port: [px, py, pz], end } = SECRET, w = x1 - x0, old = 0x6b4a34, L = x0 - .24, R = x1 + .14, P = { ...W, mat: 'flap:wood', grain: 'y' };
+    b.add(new THREE.TorusGeometry(.33, .045, 10, 40), C.brass, { mat: 'wheel:brass', at: [px, py, pz] }); for (let k = 0; k < 8; k++) b.add(new THREE.SphereGeometry(.014, 8, 6), 0xf0c46a, { mat: 'wheel:brass', at: [px + Math.cos(k * .785) * .33, py + Math.sin(k * .785) * .33, pz + .045] });
+    b.span(x0 - .003, 0, -4.06, x1 + .003, h + .003, -3.9994, C.wall, { mat: 'flap:plain', step: .1 }); b.span(x0 + .02, .01, -4.08, x1 - .02, h - .02, -4.06, old, { ...P, step: .16 }); for (const y of [.4, 1.35]) b.span(x0 + .06, y, -4.11, x1 - .06, y + .12, -4.08, C.mid, { ...P, grain: 'x' });
+    b.span(L, -.05, end, R, 0, -4.05, 0x745038, { mat: 'floor', step: .1, grain: 'z' }); for (const x of [L, R - .06]) b.span(x, 0, end, x + .06, h + .05, -4.2, old, { ...W, step: .14, grain: 'z' }); b.span(L, h + .01, end, R, h + .05, -4.2, old, { ...W, step: .16 }); for (const z of [-4.75, -5.3]) { for (const x of [L + .11, R - .11]) b.box(x, 1.23, z, .1, 2.46, .12, 0x7d5a40, { ...W, step: .14, grain: 'y' }); b.box((L + R) / 2, h - .07, z, R - L - .12, .14, .12, 0x7d5a40, { ...W, step: .14 }); }
+    b.span(L, 0, end - .04, x0 - .02, h, end, old, { ...W, step: .14, grain: 'y' }); lamp.call(b, px, 2.1, -4.95, 0xffb866, .8, { spread: .1 }); b.lathe([[0, 0], [.05, .012], [.065, .05]], 16, 0xffe2b0, { emit: 1.1, at: [px, h - .05, -4.95] }); }
 
   // ---------- the anchor, lit where it hangs
   { const at = (x, y, z, ...r) => [ANCHOR[0] + x, ANCHOR[1] + y, ANCHOR[2] + z, ...r], I = 0x3b4a5c, A = { mat: 'anchor' }, L = 0x9a8a72;
