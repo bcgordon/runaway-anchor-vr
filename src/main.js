@@ -199,7 +199,7 @@ async function useSecret(p) {
 async function shutSecret(p) { const { secret: s, def: { secret: d } } = p, mine = ++s.at, from = s.open, still = () => mine === s.at; s.moving = true; tune('shut', .4); await over(calm.matches ? 60 : d.flap.ms * .7, (t) => { if (still()) setSecret(p, from * (1 - smooth(t))); }); if (still()) { s.moving = false; if (p.pieces.wheel) p.pieces.wheel.rotation.z = 0; } }
 function secretAt(p, k) { p.secret.at++; p.secret.moving = false; p.secret.left = 0; setSecret(p, k); if (!k && p.pieces.wheel) p.pieces.wheel.rotation.z = 0; } // at once, while nobody is looking
 function light(i) { // change the lighting, in places that have a dial for it
-  if (!room.setMood || i === room.mood || [...jobs].some((j) => j.dial)) return; const p = room, blend = p.setMood(i); let toned = false; const job = over(calm.matches ? 60 : 900, (t) => { blend(t); if (t > .5 && !toned) { toned = true; things.tone(p); } }); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
+  if (!room.setMood || i === room.mood || [...jobs].some((j) => j.dial)) return; const p = room, blend = p.setMood(i), job = over(calm.matches ? 60 : 900, blend); things.relight(p); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
 }
 // The holiday decorations, in the lobby and the bar (src/cheer.js). One switch works them both, and they are gone once the holidays are over.
 const decked = () => Object.values(places).filter((p) => p.cheer);
@@ -238,7 +238,7 @@ function whereIAm() { // what a friend needs to draw you
 }
 function company(dt) { // every frame, for whoever is with you
   const shared = TOGETHER.includes(room.name); friends.tick(dt, shared); mine.wear(friends.friend ? friends.look : 'captain'); if (!other) return; // your own hands are the ones your friend sees
-  const { last } = friends, here = shared && !!last && last.p === room.name, { body } = other; if (body) { body.group.visible = here; if (here) body.env(room.env), body.follow(last, dt, { tone: room.tone(), loud: last.m ? 0 : other.voice.loud, asleep: friends.quietFor > 2500 }); }
+  const { last } = friends, here = shared && !!last && last.p === room.name, { body } = other; if (body) { body.group.visible = here; if (here) body.env(room.env), body.follow(last, dt, { tone: lightOn('theirs', head.fromArray(last.h).setY(head.y - .35), dt), loud: last.m ? 0 : other.voice.loud, asleep: friends.quietFor > 2500 }); }
   camera.getWorldPosition(ears.p); camera.getWorldDirection(ears.ahead); ears.up.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(atQ)); if (body) body.head.getWorldPosition(lips); other.voice.place(lips, ears, renderer.xr.isPresenting, here);
 }
 
@@ -263,8 +263,10 @@ const shut = (h) => held === h.c || !!things.of(h.c) || h.pinch || !!h.src?.game
 const working = () => room === places.office && computer?.status === 'live'; // the Mac is on the office computer
 const LOW = .38; // bare hands this far under your eyes, sitting with the Mac on, are on a keyboard
 function typing(h) { h.c.getWorldPosition(head); if (realDesk.over(head)) return true; const y = head.y; return working() && !!seat && camera.getWorldPosition(head).y - y > LOW; }
+const lights = { mine: {}, theirs: {} }; // the light on somebody, looked up ten times a second and when the room or its lighting changes
+function lightOn(who, p, dt) { const l = lights[who]; if (!((l.left -= dt) > 0) || l.room !== room || l.mood !== room.mood) Object.assign(l, { left: .1, room, mood: room.mood, color: room.tone(p) }); return l.color; }
 function dress(h, dt) { // the hand you see. It makes way for your real ones in the window in the desk, and for the Mac when its controller has been put down
-  const full = held === h.c || !!things.of(h.c), away = !full && ((asleep(h) && working()) || (realDesk.open && (h.typing || realDesk.over(h.fist.getWorldPosition(head))))); mine.pose(h, { shut: shut(h), shown: !away, full: !!things.of(h.c), tone: room.tone() }, dt);
+  const full = held === h.c || !!things.of(h.c), away = !full && ((asleep(h) && working()) || (realDesk.open && (h.typing || realDesk.over(h.fist.getWorldPosition(head))))); mine.pose(h, { shut: shut(h), shown: !away, full: !!things.of(h.c), tone: lightOn('mine', camera.getWorldPosition(head).setY(head.y - .35), dt) }, dt);
 }
 function aim(h) {
   h.found = null; h.dot.visible = false; if (!h.src || !h.c.visible) { h.near = null; return; } h.c.updateWorldMatrix(true, false); ray.setFromXRController(h.c); const carrying = held === h.c || !!things.of(h.c) || !!h.arc; h.typing = !!h.src.hand && !carrying && realDesk.pulling !== h.c && typing(h); if (h.typing || (asleep(h) && !carrying && realDesk.pulling !== h.c)) { h.line.visible = false; h.near = null; return; } if (realDesk.pulling === h.c) realDesk.slide(ray); h.line.visible = !carrying; h.near = null; if (carrying) return;
