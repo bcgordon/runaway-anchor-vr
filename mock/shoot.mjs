@@ -1,9 +1,0 @@
-// node mock/shoot.mjs draft|final shots.json-module [names]
-import { createRequire } from 'module'; import { createServer } from 'vite'; import { writeFileSync } from 'node:fs'; import { SHOTS } from './shots.mjs';
-const { chromium } = createRequire('/')('playwright'), big = process.argv[2] === 'final', pick = process.argv.slice(3), root = new URL('..', import.meta.url).pathname;
-const server = await createServer({ root, logLevel: 'error', server: { port: 5305, hmr: false, watch: null } }); await server.listen();
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), page = await browser.newPage({ viewport: { width: 1200, height: 750 }, deviceScaleFactor: big ? 2 : process.env.SMALL ? .4 : 1 }); page.on('pageerror', (e) => console.log(e.stack.slice(0, 700))); page.on('console', (m) => ['error', 'warning'].includes(m.type()) && console.log(m.text().slice(0, 600)));
-let at = null; for (const [name, s] of Object.entries(SHOTS)) { if (pick.length ? !pick.includes(name) : s.skip) continue;
-  if (at !== s.room) { at = s.room; await page.goto('about:blank'); await page.goto(`http://localhost:5305/#${s.room}`); await page.waitForFunction((r) => window.bar?.app.room?.name === r && document.body.classList.contains('ready'), s.room, { timeout: 100000 }); await page.evaluate(() => { window.bar.app.renderer.setAnimationLoop(null); const m = document.createElement('script'); m.type = 'module'; m.src = '/mock/stage.js'; document.head.append(m); }); await page.waitForFunction(() => window.staged, null, { timeout: 60000 }); }
-  const url = await page.evaluate((s) => shot(s), s); writeFileSync(new URL(`./out/${name}.jpg`, import.meta.url), Buffer.from(url.split(',')[1], 'base64')); console.log(name, JSON.stringify(await page.evaluate(() => window.info))); }
-await browser.close(); await server.close(); process.exit(0);
