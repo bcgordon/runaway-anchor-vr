@@ -8,6 +8,7 @@ import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { HONEY } from '../src/moods.js';
 import { PLACES } from '../src/places/index.js';
 const SCENE = process.argv[2];
 if (isMainThread && !PLACES[SCENE]) { console.log(`Which place? npm run bake -- ${Object.keys(PLACES).join(' | ')}`); process.exit(1); }
@@ -24,7 +25,7 @@ const pos = new Float32Array(NV * 3), nor = new Float32Array(NV * 3), mix = new 
 for (const n of names) { const p = parts[n], s = start[n]; pos.set(p.pos, s * 3); nor.set(p.nor, s * 3); mix.set(p.mix, s * 4); if (!n.startsWith('cover:') && !gone(n)) for (const i of p.idx) idxs.push(i + s); } // the wall that comes down over the screen is lit where it ends up, but throws no shadow, since it is not always there
 // Amber lamps on teal paint give olive green. So where the lamps have a tone, anything cooler than it is warm goes most of the way to a warm grey.
 // What stands out in the water (the submarine and the reef past the bar's portholes) turns amber with the sea instead, the way src/sea/honey.js does it.
-if (TONE) for (let v = 0; v < NV; v++) { const c = mix.subarray(v * 4, v * 4 + 3); if (PLACE.moods[MOOD].honey && mix[v * 4 + 3] && skip?.(pos[v * 3], pos[v * 3 + 2])) { const l = .3 * c[0] + .5 * c[1] + .2 * c[2]; c.set([.72 * l + .35 * l * l, .17 * l + .17 * l * l, .01 * l * l]); continue; } if (Math.max(c[1], c[2]) <= c[0]) continue; const l = .35 * c[0] + .45 * c[1] + .2 * c[2]; [1.25, 1, .8].forEach((k, i) => { c[i] += (l * k - c[i]) * .8; }); }
+if (TONE) for (let v = 0; v < NV; v++) { const c = mix.subarray(v * 4, v * 4 + 3); if (PLACE.moods[MOOD].honey && mix[v * 4 + 3] && skip?.(pos[v * 3], pos[v * 3 + 2])) { const l = .3 * c[0] + .5 * c[1] + .2 * c[2]; c.set(HONEY[0].map((v, i) => v * l + HONEY[1][i] * l * l)); continue; } if (Math.max(c[1], c[2]) <= c[0]) continue; const l = .35 * c[0] + .45 * c[1] + .2 * c[2]; [1.25, 1, .8].forEach((k, i) => { c[i] += (l * k - c[i]) * .8; }); }
 // the colour of these lives in their pictures, so give the bounce a fair average
 const AVG = { top_oym: [.8, .75, .62], top_type: [.7, .75, .65], rug: [.3, .1, .05], books: [.2, .11, .07], quilt: [.5, .3, .18] }; for (const n of names) { const c = AVG[n.split(':').at(-1)]; if (c) for (let i = start[n]; i < start[n] + parts[n].pos.length / 3; i++) mix.set(c, i * 4); }
 

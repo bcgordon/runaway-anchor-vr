@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { readingChair, footstool } from './oldworld.js';
+import { couch as lieOn } from './lie.js';
 
 // The bar set out for watching the big screen: a living room, on arcs round the middle of the screen, so that every seat faces it.
 // t: degrees round from straight out of the wall, towards the door. r: metres from the screen.
@@ -30,10 +31,11 @@ export function couches(b, seats, { C, candle }) {
       p(RB(.15, .4, .8, .05), [s * (w / 2 - .11), .36, 0], c, v); p(new THREE.CapsuleGeometry(.095, .66, 6, 14, 8), [s * (w / 2 - .1), .56, 0], c, v, [Math.PI / 2, 0, 0]); p(L([[0, .012], [.02, .011], [.032, .004], [.034, 0]].reverse(), 18), [s * (w / 2 - .1), .56, .424], C.brass, BR, [Math.PI / 2, 0, 0]);
       for (const q of [-1, 1]) p(L([[.018, 0], [.024, .02], [.03, .06], [.034, .1]], 12), [s * (w / 2 - .14), 0, q * .33], C.brass, BR);
     }
+    const lie = lieOn(x, z, f, w, .47);
     for (let i = 0; i < n; i++) {
       const cx = (i + .5) * iw / n - iw / 2; p(RB(iw / n - .008, .17, .66, .055), [cx, .385, .09], c2, v); p(RB(iw / n - .014, .4, .17, .07), [cx, .63, -.2], c2, v, [-.2, 0, 0]);
       if (tufts) for (const q of [-.5, .5]) for (const e of [-.07, .09]) p(new THREE.SphereGeometry(.011, 8, 6), [cx + q * iw / n * .5, .65 + e, -.118 - e * .2], C.brass, BR);
-      seats.push({ x: x - Math.cos(f) * cx, z: z + Math.sin(f) * cx, y: .47, face: f, wide: true });
+      seats.push({ x: x - Math.cos(f) * cx - Math.sin(f) * .16, z: z + Math.sin(f) * cx - Math.cos(f) * .16, y: .47, face: f, wide: true, lie }); // .16: in front of the back cushion, not in it
     }
     solid(x, z, f, w - .1, .8, .45, .84); return p;
   };
@@ -43,10 +45,10 @@ export function couches(b, seats, { C, candle }) {
   { const tan = couch(18.5, 4.4, { w: 2.3, n: 3, c: 0x7a4526, c2: 0x8a5230, mat: 'leather', tufts: true }); pillow(tan, -.7, 0xb8322a, -1); pillow(tan, .72, 0xd9a441); }
   pillow(couch(49.5, 4.4, { w: 1.68, n: 2, c: 0xb39a70, c2: 0xc4ab80, mat: 'velvet' }), .42, 0xe9d8b4);
   { // the wing chair from the office, with its footstool
-    const t = -3, f = F(t), [x, z] = P(t, 4.3), [a, c] = P(t, 3.45); readingChair(kit(x, z, f + Math.PI)); solid(x, z, f, .8, .8, .45, 1.1); seats.push({ x, z, y: .5, face: f, wide: true }); footstool(kit(a, c, f)); solid(a, c, f, .5, .4, .4); }
+    const t = -3, f = F(t), [x, z] = P(t, 4.3), [a, c] = P(t, 3.45); readingChair(kit(x, z, f + Math.PI)); solid(x, z, f, .8, .8, .45, 1.1); seats.push({ x: x - Math.sin(f) * .14, z: z - Math.cos(f) * .14, y: .5, face: f, wide: true }); footstool(kit(a, c, f)); solid(a, c, f, .5, .4, .4); }
   for (const t of [9, 35]) { // two leather stools
     const [x, z] = P(t, 2.35); b.lathe([[0, 0], [.2, 0], [.26, .05], [.285, .2], [.265, .35], [.2, .405], [.1, .42], [0, .422]], 32, 0x5c3524, { mat: 'leather', at: [x, 0, z] }); for (const y of [.055, .352]) b.add(new THREE.TorusGeometry(.262, .008, 6, 40).rotateX(Math.PI / 2), C.brass, { ...BR, at: [x, y, z] });
-    b.solids.push([x - .2, z - .2, x + .2, z + .2]); seats.push({ x, z, y: .42, face: F(t) }); }
+    b.solids.push([x - .2, z - .2, x + .2, z + .2]); seats.push({ x: x - Math.sin(F(t)) * .06, z: z - Math.cos(F(t)) * .06, y: .42, face: F(t) }); }
 
   { // the sea chest, with a bowl of popcorn and a candle
     const { t, r, y, on } = CHEST, [x, z] = P(t, r), p = kit(x, z, F(t)); p(RB(1.15, .32, .58, .015), [0, .19, 0], 0x6b3f24, W); p(RB(1.19, .09, .62, .03), [0, .4, 0], 0x7a4a2a, G);

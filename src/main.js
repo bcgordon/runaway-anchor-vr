@@ -29,6 +29,7 @@ import { thanks } from './thanks.js';
 import { ways } from './ways.js';
 import { cover as makeCover } from './cover.js';
 import { rearrange } from './rearrange.js';
+import { LAID, best } from './lie.js';
 import { hiddenRoom, HIDDEN } from './worlds/bubble.js';
 import { play } from './worlds/play.js';
 import posterUrl from './poster.webp?inline';
@@ -71,15 +72,22 @@ function goTo(x, z, face, foot = room.ground(x, z) ?? 0) { // puts your head ove
 }
 // Sitting down. In a headset you may really be sitting, or standing, or on a low sofa, so the seat comes to you: your eyes end up where they would be if you sat on this one.
 function sit(s) {
-  const foot = s.foot || 0; eye = s.y + SEATED - foot; goTo(s.x + Math.sin(s.face) * .06, s.z + Math.cos(s.face) * .06, s.face, foot); pitch = s.look ?? -.12; seat = s; sunk = 0;
-  if (renderer.xr.isPresenting) { camera.getWorldPosition(head); rig.position.y += s.y + SEATED - head.y; rig.updateMatrixWorld(true); }
+  const foot = s.foot || 0; eye = s.y + SEATED - foot; goTo(s.x + Math.sin(s.face) * .06, s.z + Math.cos(s.face) * .06, s.face, foot); pitch = s.look ?? -.12; seat = s; sunk = 0; lift(s.y + SEATED);
 }
+function lift(y) { if (renderer.xr.isPresenting) { camera.getWorldPosition(head); rig.position.y += y - head.y; rig.updateMatrixWorld(true); } } // brings your eyes to this height
+// Lying on a couch (src/lie.js): your head goes down by one arm, whether you are really lying down or not. If you are, you lie along the couch; if not, you look towards the room.
+function lie(L, end) {
+  const foot = L.foot || 0, feet = renderer.xr.isPresenting ? lying() : null; eye = L.y + LAID - foot; if (feet !== null) turn(end.feet - feet); goTo(end.x, end.z, feet === null ? end.look : undefined, foot); pitch = .06; sunk = 0; lift(L.y + LAID);
+  seat = { x: end.x, z: end.z, y: L.y, up: LAID, face: end.look, lie: L, end, set: room.stools.find((s) => s.lie === L)?.set };
+}
+function sitUp() { const { lie: L, x, z } = seat; sit(room.stools.filter((s) => s.lie === L).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]); }
+function lying() { camera.updateWorldMatrix(true, false); const e = camera.matrixWorld.elements; return e[5] < .6 && e[9] < .5 ? Math.atan2(e[4], e[6]) : null; } // if your head is really down, on its back or its side: which way your feet point. Looking down at your knees doesn't count
 // A bed is one big seat: you sit wherever you pointed, turned towards the window, more so the nearer you are to the pillows.
 function onBed(s, p) { const { x: w, z: [a, b] } = s.bed, x = THREE.MathUtils.clamp(p.x, -w, w), k = THREE.MathUtils.clamp(-x / s.x, -1, 1); return { ...s, on: s, x, z: THREE.MathUtils.clamp(p.z, a, b), face: -s.face * k, look: -.05 + (s.look + .05) * Math.abs(k) }; }
 function overBed(p) { return room.stools.find((s) => s.bed && Math.abs(p.x) < s.bed.edge[0] && p.z > s.bed.edge[1] && p.z < s.bed.edge[2]); }
-function stay(dt) { // if you then sit down for real, or get up and walk off, put you right again behind a blink
-  if (!seat || busy) return; camera.getWorldPosition(head); const low = seat.y + SEATED - head.y > .3, off = Math.hypot(head.x - seat.x, head.z - seat.z) > .85; sunk = low || off ? sunk + dt : 0; if (sunk < .9) return;
-  const s = seat, x = head.x, z = head.z; sunk = 0; busy = true; fade(1, 120).then(() => { if (off) { const b = overBed({ x, z }), p = canStand(x, z) ? [x, z] : nearest(x, z); if (b) sit(onBed(b, { x, z })); else if (p) goTo(...p); else sit(s); } else { const a = headYaw(); sit(s); turn(a - headYaw()); } return fade(0, 160); }).then(() => { busy = false; });
+function stay(dt) { // if you then sit down for real, or get up and walk off, put you right again behind a blink. On a couch, really lying down lies you down, and really sitting up sits you up
+  if (!seat || busy) return; camera.getWorldPosition(head); const up = head.y - seat.y - (seat.up ?? SEATED), low = up < -.3, rose = !!seat.end && up > .35, off = Math.hypot(head.x - seat.x, head.z - seat.z) > .85; sunk = low || rose || off ? sunk + dt : 0; if (sunk < .9) return;
+  const s = seat, x = head.x, z = head.z, feet = s.lie ? lying() : null; sunk = 0; busy = true; fade(1, 120).then(() => { if (rose) sitUp(); else if (s.end && (low || feet !== null)) lie(s.lie, s.end); else if (low && feet !== null) lie(s.lie, best(s.lie, x, z, feet)); else if (off) { const b = overBed({ x, z }), p = canStand(x, z) ? [x, z] : nearest(x, z); if (b) sit(onBed(b, { x, z })); else if (p) goTo(...p); else sit(s); } else { const a = headYaw(); sit(s); turn(a - headYaw()); } return fade(0, 160); }).then(() => { busy = false; });
 }
 function headYaw() { camera.getWorldDirection(dir); return Math.atan2(-dir.x, -dir.z); }
 function turn(a) { camera.getWorldPosition(head); const v = rig.position.clone().sub(head).applyAxisAngle(new THREE.Vector3(0, 1, 0), a); rig.position.set(head.x + v.x, rig.position.y, head.z + v.z); rig.rotation.y += a; rig.updateMatrixWorld(true); }
@@ -97,7 +105,8 @@ function drift(to, y1, p1, fast) {
 // ---- pointing
 function find(rc) {
   const all = rc.intersectObjects(room.hits, false).filter((q) => q.object.userData.kind !== 'tray' || realDesk.open); let h = all[0]; if (!h) return null;
-  if (h.object.userData.kind === 'wall') h = all.find((q) => ['stool', 'dial', 'cheer'].includes(q.object.userData.kind) && q.distance - h.distance < .5) || h; // a couch is solid, but you can still point at its seats, and at a dial on a curved wall
+  if (h.object.userData.kind === 'wall') h = all.find((q) => ['stool', 'dial', 'cheer', 'lie'].includes(q.object.userData.kind) && q.distance - h.distance < .5) || h; // a couch is solid, but you can still point at its seats, and at a dial on a curved wall
+  if (h.object.userData.kind === 'stool') h = all.find((q) => q.object.userData.kind === 'lie' && q.distance - h.distance < .45) || h; // the pillow or the arm just past a seat
   const u = h.object.userData, out = { kind: u.kind, h, u };
   if (u.kind === 'menu' || u.kind === 'panel') { const t = 1 - h.uv.y; out.row = u.rows.find((r) => t >= r.top && t <= r.bottom && h.uv.x >= (r.left || 0) && h.uv.x <= (r.right || 1)); if (!out.row) out.kind = null; }
   if (u.kind === 'floor' && !canStand(h.point.x, h.point.z)) out.kind = 'blocked';
@@ -111,6 +120,7 @@ function show(list) { // highlight whatever is being pointed at
     if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = room.ground(f.h.point.x, f.h.point.z) + .03; }
     if (f?.kind === 'stool') { mark.visible = true; mark.position.set(f.u.stool.x, f.u.stool.y + (f.u.stool.bed ? .06 : .02), f.u.stool.z); }
     if (f?.kind === 'door' || f?.kind === 'cover' || f?.kind === 'lever' || f?.kind === 'tee' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
+    if (f?.kind === 'lie') { const { mid: [x, z], len, feet } = f.u.end; frameLines.visible = true; frameLines.position.set(x, f.u.lie.y + .06, z); frameLines.rotation.set(0, feet, 0); frameLines.scale.set(.5, .03, len); } // the length of you
     if (f?.kind === 'gate') { frameLines.visible = true; f.h.object.matrixWorld.decompose(frameLines.position, frameLines.quaternion, frameLines.scale); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'card') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
     if (f?.kind === 'lift') f.u.button.glow = 1;
@@ -136,7 +146,8 @@ export function act(f, hand) {
   if (f.kind === 'cheer') holiday(!room.cheer.on);
   if (f.kind === 'menu') { const at = f.u.drink, reading = f.h.object === sheet && !held; if (reading) putBack(); serve(f.row.drink, at ? new THREE.Vector3(...at) : SPOT, f.u.ry); if (reading) lookAtDrink(); }
   if (f.kind === 'floor') { eye = EYE; goTo(f.h.point.x, f.h.point.z); }
-  if (f.kind === 'stool') sit(f.u.stool);
+  if (f.kind === 'stool') { sit(f.u.stool); if (seat.lie) say('Press a pillow or an arm of the couch to lie down.'); }
+  if (f.kind === 'lie') { if (seat?.end === f.u.end) sitUp(); else { lie(f.u.lie, f.u.end); say('Lying down. Press the same end of the couch, or any seat, to sit up.'); } }
   if (f.kind === 'card') putCard(false);
   if (f.kind === 'desk') records.show();
   if (f.kind === 'branch') pull();
@@ -303,7 +314,7 @@ const friends = meet({ own: () => yours.look, look: (role, id) => (role === 'hos
 const seven = (o, shut) => { o.updateWorldMatrix(true, false); o.matrixWorld.decompose(atP, atQ, atS); return [...atP.toArray(), ...atQ.toArray(), ...(shut === undefined ? [] : [shut ? 1 : 0])].map((v) => Math.round(v * 1e3) / 1e3); }, atP = new THREE.Vector3(), atQ = new THREE.Quaternion(), atS = new THREE.Vector3(), ears = { p: new THREE.Vector3(), ahead: new THREE.Vector3(), up: new THREE.Vector3() }, lips = new THREE.Vector3();
 function whereIAm() { // what a friend needs to draw you
   if (!TOGETHER.includes(room.name)) return { p: 'away', h: [0, 0, 0, 0, 0, 0, 1] }; // nobody is told where else you go
-  const o = { p: room.name, f: Math.round(rig.position.y * 1e3) / 1e3, h: seven(camera) }; if (renderer.xr.isPresenting) for (const h of hands) { const side = { right: 'r', left: 'l' }[h.src?.handedness]; if (side && h.fist.visible) o[side] = seven(h.fist, shut(h)); } return o;
+  const o = { p: room.name, f: Math.round(rig.position.y * 1e3) / 1e3, h: seven(camera), ...(seat?.end && { b: Math.round(seat.end.feet * 1e3) / 1e3 }) }; if (renderer.xr.isPresenting) for (const h of hands) { const side = { right: 'r', left: 'l' }[h.src?.handedness]; if (side && h.fist.visible) o[side] = seven(h.fist, shut(h)); } return o;
 }
 function company(dt) { // every frame, for whoever is with you
   const shared = TOGETHER.includes(room.name); friends.tick(dt, shared); mine.wear(friends.friend ? friends.look : yours.look || 'captain'); if (!other) return; // your own hands are the ones your friend sees
@@ -331,7 +342,7 @@ const asleep = (h) => performance.now() - h.rest.since > LULL;
 const shut = (h) => held === h.c || !!things.of(h.c) || h.pinch || !!h.src?.gamepad?.buttons.some((b, i) => i < 2 && b.pressed); // is this hand closed?
 const working = () => room === places.office && computer?.status === 'live'; // the Mac is on the office computer
 const LOW = .38; // bare hands this far under your eyes, sitting with the Mac on, are on a keyboard
-function typing(h) { h.c.getWorldPosition(head); if (realDesk.over(head)) return true; const y = head.y; return working() && !!seat && camera.getWorldPosition(head).y - y > LOW; }
+function typing(h) { h.c.getWorldPosition(head); if (realDesk.over(head)) return true; const y = head.y; return working() && !!seat && !seat.end && camera.getWorldPosition(head).y - y > LOW; }
 const lights = { mine: {}, theirs: {} }; // the light on somebody, looked up ten times a second and when the room or its lighting changes
 function lightOn(who, p, dt) { const l = lights[who]; if (!((l.left -= dt) > 0) || l.room !== room || l.mood !== room.mood) Object.assign(l, { left: .1, room, mood: room.mood, color: room.tone(p) }); return l.color; }
 function dress(h, dt) { // the hand you see. It makes way for your real ones in the window in the desk, and for the Mac when its controller has been put down
@@ -342,13 +353,13 @@ function aim(h) {
   h.found = null; h.dot.visible = false; if (!h.src || !h.c.visible) { h.near = null; return; } if (round?.swings(h) && !h.arc) { h.line.visible = false; h.near = null; return; } h.c.updateWorldMatrix(true, false); ray.setFromXRController(h.c); const carrying = held === h.c || !!things.of(h.c) || !!h.arc; h.typing = !!h.src.hand && !carrying && realDesk.pulling !== h.c && typing(h); if (h.typing || (asleep(h) && !carrying && realDesk.pulling !== h.c)) { h.line.visible = false; h.near = null; return; } if (realDesk.pulling === h.c) realDesk.slide(ray); h.line.visible = !carrying; h.near = null; if (carrying) return;
   h.near = busy ? null : things.near(h.c); h.line.visible = !h.near; if (h.near) { h.dot.visible = true; h.near.g.getWorldPosition(h.dot.position).y += h.near.tall + .03; return; } h.found = find(ray); const d = h.found ? h.found.h.distance : 3; h.line.scale.z = Math.min(d, 6); if (h.found) { h.dot.visible = true; h.dot.position.copy(h.found.h.point); }
 }
-// Either thumbstick: left and right turn you, 12 o'clock aims a jump and letting go makes it. A or X opens and closes the music controls in the listening room, and the score card on the golf course.
+// Either thumbstick: left and right turn you, 12 o'clock aims a jump and letting go makes it. On a couch, pulling one towards you lies you down, and sits you up again. A or X opens and closes the music controls in the listening room, and the score card on the golf course.
 const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(.0085, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85 }), 40); dots.frustumCulled = false; dots.visible = false; scene.add(dots); const step = new THREE.Matrix4(), GOLD = new THREE.Color(0xf0d396), NO = new THREE.Color(0xc8563f);
 function sticks() {
   for (const h of hands) {
     const pad = h.src?.gamepad, a = pad?.axes, b = !!pad?.buttons?.[4]?.pressed; if (b && !h.pressed && !busy && room === places.pit) records?.show(); else if (b && !h.pressed && !busy && room === places.course) round?.show(); h.pressed = b; if (!a || a.length < 4) { h.arc = null; continue; } const x = a[2], y = a[3], far = Math.hypot(x, y);
     if (h.arc) { if (busy) h.arc = null; else if (far < .45) { const to = h.arc.to; h.arc = null; h.turned = false; if (to?.seat) sit(to.seat); else if (to) { eye = EYE; goTo(to.x, to.z); } } else h.arc = throwArc(h.c); continue; }
-    if (far < .4) h.turned = false; if (h.turned || busy) continue; if (y < -.65 && Math.abs(x) < -y * .7) { h.turned = true; h.arc = throwArc(h.c); } else if (Math.abs(x) > .7 && Math.abs(x) > Math.abs(y)) { turn(-Math.sign(x) * Math.PI / 6); h.turned = true; }
+    if (far < .4) h.turned = false; if (h.turned || busy) continue; if (y < -.65 && Math.abs(x) < -y * .7) { h.turned = true; h.arc = throwArc(h.c); } else if (Math.abs(x) > .7 && Math.abs(x) > Math.abs(y)) { turn(-Math.sign(x) * Math.PI / 6); h.turned = true; } else if (seat?.lie && y > .65 && Math.abs(x) < y * .7) { h.turned = true; if (seat.end) sitUp(); else lie(seat.lie, best(seat.lie, seat.x, seat.z, null)); }
   }
   const arc = hands.find((h) => h.arc)?.arc; dots.visible = !!arc; if (!arc) return; arc.path.forEach((p, i) => dots.setMatrixAt(i, step.makeTranslation(p.x, p.y, p.z))); dots.count = arc.path.length; dots.instanceMatrix.needsUpdate = true; dots.material.color.copy(arc.to ? GOLD : NO);
 }
@@ -378,7 +389,7 @@ export function frame(t) {
   const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t; if (!room) return;
   for (const j of jobs) { j.t = riding?.skip && j.ride ? 1 : Math.min(1, j.t + dt * 1000 / j.ms); j.f(j.t); if (j.t === 1) { jobs.delete(j); j.ok(); } }
   if (renderer.xr.isPresenting) {
-    if (fresh && camera.position.y > .3) { fresh = false; if (seat) sit(seat); if (realDesk.on) realDesk.settled(); } realDesk.tick(); sticks(); stay(dt); for (const h of hands) { lull(h, dt); aim(h); dress(h, dt); } show(hands.map((h) => h.found)); const to = hands.find((h) => h.arc)?.arc.to; if (to) { mark.visible = true; mark.position.set(to.x, to.y, to.z); }
+    if (fresh && camera.position.y > .3) { fresh = false; if (seat?.end) lie(seat.lie, seat.end); else if (seat) sit(seat); if (realDesk.on) realDesk.settled(); } realDesk.tick(); sticks(); stay(dt); for (const h of hands) { lull(h, dt); aim(h); dress(h, dt); } show(hands.map((h) => h.found)); const to = hands.find((h) => h.arc)?.arc.to; if (to) { mark.visible = true; mark.position.set(to.x, to.y, to.z); }
   }
   else {
     const k = (a) => (keys.has(a) ? 1 : 0); yaw += (k('tl') - k('tr')) * 1.6 * dt; if (sheet && !held && keys.size) putBack(); if (close && keys.size) putAway(); if (!busy) glide(k('r') - k('l'), k('f') - k('b'), (['island', 'course'].includes(room.name) ? 2.6 : 2) * dt);
@@ -439,6 +450,7 @@ function makePlace(name) {
   for (const g of p.def.walls || []) put(g, 'wall').material.side = THREE.DoubleSide;
   for (const { p: at, size, ry, set } of p.def.b.turned) { const m = put(new THREE.BoxGeometry(...size), 'wall', { set }); m.position.set(...at); m.rotation.y = ry; }
   for (const s of p.stools) if (s.bed) for (const [a, b, c, d, e, f] of s.bed.boxes) put(new THREE.BoxGeometry(d - a, e - b, f - c), 'stool', { stool: s }).position.set((a + d) / 2, (b + e) / 2, (c + f) / 2); else put(new THREE.CylinderGeometry(s.wide ? .36 : .27, s.wide ? .36 : .24, s.tall ? .95 : .5, 12), 'stool', { stool: s, set: s.set }).position.set(s.x, s.y + (s.tall ? .3 : .08), s.z); // tall: a bench, so you can point at its back over the table
+  for (const L of new Set(p.stools.map((s) => s.lie).filter(Boolean))) for (const end of L.ends) { const { p: at, size, ry } = end.hit, m = put(new THREE.BoxGeometry(...size), 'lie', { lie: L, end, set: p.stools.find((s) => s.lie === L).set }); m.position.set(...at); m.rotation.y = ry; }
   for (const d of p.doors) { const [a, b, c, e, f, g] = d.box, size = new THREE.Vector3(e - a, f - b, g - c); put(new THREE.BoxGeometry(...size), 'door', { door: d, size }).position.set((a + e) / 2, (b + f) / 2, (c + g) / 2); }
   for (const m of p.dialBoards || []) { m.userData.kind = 'dial'; p.hits.push(m); }
   if (p.def.lift) { liftButtons(p); const { up, down } = p.def.lift, go = up || down; if (go) ways(p, [down ? 'slide' : 'lift', ''].map((how) => () => { press(); travel(go.to, go.at, how); })); }
@@ -483,6 +495,6 @@ async function start() {
   if (await Promise.race([far, wait(8000)])) await openHidden(); await setupVR(); far.then((ok) => { if (ok && !renderer.xr.isPresenting) openHidden(); }); // the room behind the clock comes last. On a slow line nobody is kept waiting for it
 }
 setInterval(() => { if (!busy) holidayOver(); }, 60000);
-export const app = { get hidden() { return hidden; }, get round() { return round; }, pour, yours, holiday, holidayOver, secretAt, useSecret, useGate, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, realDesk, friends, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
+export const app = { get hidden() { return hidden; }, get round() { return round; }, pour, yours, holiday, holidayOver, secretAt, useSecret, useGate, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, lie, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, realDesk, friends, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
 if (import.meta.env.DEV) window.bar = { app, frame, canStand, THREE };
 start().catch((e) => { console.error(e); $('loading').textContent = 'The island did not load. Refresh to try again.'; });

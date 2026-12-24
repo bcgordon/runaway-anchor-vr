@@ -19,7 +19,7 @@ export const WALL_MENU = { p: [-4.66, 2.028, .39], ry: Math.PI / 2, w: 2.5, h: 1
 export const COVER = { x: -4.58, z: WALL_MENU.p[2], w: 2.7, y0: .985, y1: 3.1, rise: 2.085, picture: { y: 2.01, w: .78, h: 1.17 }, lamp: [-4.72, 2.1, 2.14] };
 // The lamp on the other side of the screen changes how the floor is set out: the captain's table and two round ones (`table:`), or couches facing the screen (`den:`, in couches.js). See src/rearrange.js.
 export const PLANS = ['table', 'den'], LEVER = [-4.72, 2.1, -1.28];
-const BENCH = [-.9, .65, 2.2, 3.75], Q = Math.PI / 4, ROUND = [[-3.35, .95, [Q, 3 * Q, 5 * Q, 7 * Q], 'table'], [-3.15, 3.6, [Q, 3 * Q, 5 * Q, 7 * Q], 'table'], [1.95, 2.97, [2 * Q, 4 * Q, 6 * Q]], [2, .72, [Q, 3 * Q, 5 * Q, 7 * Q], 'den']]; // tables along the window, and round ones with the angles of their chairs, and which setting they belong to
+const BENCH = [-.9, .65, 2.2, 3.75], Q = Math.PI / 4, ROUND = [[-3.35, .95, [Q, 3 * Q, 5 * Q, 7 * Q], 'table'], [-3.15, 3.6, [Q, 3 * Q, 5 * Q, 7 * Q], 'table'], [1.95, 2.97, [0, 4 * Q, 6 * Q]], [2, .72, [Q, 3 * Q, 5 * Q, 7 * Q], 'den']]; // tables along the window, and round ones with the angles of their chairs, and which setting they belong to
 // The captain's table: a long one across the room, along the bar, from x0 (the foot, left open) to x1 (the head). side: how many chairs down each side. It leaves the floor inside the door clear.
 export const LONG = { x0: -1.4, x1: 1.4, z: .95, w: .95, side: 4 };
 // Little menus to pick up: where each lies, which way it faces, and where a drink ordered from it is served.

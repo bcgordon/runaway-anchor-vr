@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { tools, K, V, W, G, BR } from './kit.js';
 import { moods } from '../moods.js';
 import { recordPlayer } from '../players.js';
+import { ring } from '../lie.js';
 
 // The Own Your Media Club listening room: a round room under the sea, a sunken couch, and a record player in the middle.
 // What moves in it (sleeves, crates, needle, reels) is worked by records.js.
@@ -55,7 +56,8 @@ export function pit(mood = 'whiskey') {
   arc(f + .05, f + s - .05, 1.592, -.455, .012, 0xff9a40, { emit: .15 + .75 * power.lamps + .3 * power.spot }); for (let i = 0; i < 12; i++) { const q = on(f + .2 + i * (s - .4) / 11, 1.42, -.27); b.lamp(q.x, q.y, q.z, 0xffa552, .12 * power.lamps + .035 * power.spot, { spread: .08 }); }
   for (const [a, c] of [[1.1, K.gold], [2.6, K.cream], [3.7, K.teal], [5.0, K.gold]]) t.cushion(Math.sin(a) * 1.95, 0, Math.cos(a) * 1.95, a + Math.PI, c);
   for (let i = 0; i < 2; i++) b.span(-.93, -.5, 2.15 + i * .2, .93, -.33 + i * .17, 2.55, K.walnut, G);
-  for (let i = 0; i < 9; i++) { const a = .85 + i * (TAU - 1.7) / 8; seats.push({ x: Math.sin(a) * 1.78, z: Math.cos(a) * 1.78, y: .02, face: a, foot: -.5, wide: true }); }
+  const lie = ring(1.68, .02, -.5, [[1.1, 1], [2.6, -1], [3.7, 1], [5.0, -1]]);
+  for (let i = 0; i < 9; i++) { const a = .85 + i * (TAU - 1.7) / 8; seats.push({ x: Math.sin(a) * 1.78, z: Math.cos(a) * 1.78, y: .02, face: a, foot: -.5, wide: true, lie }); }
   // little drink tables, each between two seats
   const drinks = [.5, 2.5, 5.5, 7.5].map((i) => { const q = on(.85 + i * (TAU - 1.7) / 8, 1.4, 0); b.lathe([[0, .03], [.125, .03], [.135, .022], [.125, .01], [.02, .006], [.014, -.02], [.014, -.46], [.1, -.482], [.105, -.495]].reverse(), 28, K.walnut, { ...G, at: [q.x, 0, q.z] }); add(new THREE.TorusGeometry(.133, .006, 6, 36).rotateX(Math.PI / 2), K.brass, { ...BR, at: [q.x, .02, q.z] }); b.block(q.x - .12, -.5, q.z - .12, q.x + .12, .03, q.z + .12); return [q.x, .031, q.z]; });
 

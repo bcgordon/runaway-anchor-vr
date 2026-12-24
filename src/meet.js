@@ -63,7 +63,7 @@ export function meet({ changed, ring, arrived, left, pose, look, own, dressed, i
     const take = (d) => { let m; try { m = JSON.parse(d); } catch { return; } if (!c.dead && m && typeof m === 'object') heard(c, m).catch((e) => { console.warn(e); lose(c); }); };
     c.words.addEventListener('message', (e) => { if (c.proven) take(e.data); else if (early.length < 8) early.push(e.data); }); c.words.addEventListener('close', () => lose(c));
     c.words.addEventListener('open', () => { c.met = true; line?.prove(pc, c.words).then(() => { if (c.dead) return; c.proven = true; if (role === 'guest') { line?.close(); say(c, { type: 'knock', id: me, name: M.name, look: own() }); } early.splice(0).forEach(take); }, () => lose(c)); });
-    c.moves.onmessage = (e) => { if (c !== conn || status !== 'here') return; try { const m = JSON.parse(e.data), h = place(m.h); if (h) last = { p: String(m.p), h, r: place(m.r), l: place(m.l), f: Number.isFinite(m.f) ? m.f : 0, m: !!m.m, at: performance.now() }; } catch { /* a broken one is no loss: another comes in a moment */ } };
+    c.moves.onmessage = (e) => { if (c !== conn || status !== 'here') return; try { const m = JSON.parse(e.data), h = place(m.h); if (h) last = { p: String(m.p), h, r: place(m.r), l: place(m.l), f: Number.isFinite(m.f) ? m.f : 0, b: Number.isFinite(m.b) ? m.b : null, m: !!m.m, at: performance.now() }; } catch { /* a broken one is no loss: another comes in a moment */ } };
     pc.ontrack = (e) => { if (c === conn) arrived(friend, e.track, e.receiver); }; pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') lose(c); };
     return c;
   }
