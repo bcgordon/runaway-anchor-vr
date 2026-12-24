@@ -27,6 +27,7 @@ import { cheer, remember } from './cheer.js';
 import { clocks } from './clocks.js';
 import { thanks } from './thanks.js';
 import { cover as makeCover } from './cover.js';
+import { rearrange } from './rearrange.js';
 import { hiddenRoom, HIDDEN } from './worlds/bubble.js';
 import { play } from './worlds/play.js';
 import posterUrl from './poster.webp?inline';
@@ -108,7 +109,7 @@ function show(list) { // highlight whatever is being pointed at
   for (const f of list) {
     if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = room.ground(f.h.point.x, f.h.point.z) + .03; }
     if (f?.kind === 'stool') { mark.visible = true; mark.position.set(f.u.stool.x, f.u.stool.y + (f.u.stool.bed ? .06 : .02), f.u.stool.z); }
-    if (f?.kind === 'door' || f?.kind === 'cover' || f?.kind === 'tee' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
+    if (f?.kind === 'door' || f?.kind === 'cover' || f?.kind === 'lever' || f?.kind === 'tee' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'card') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
     if (f?.kind === 'lift') f.u.button.glow = 1;
     if (f?.kind === 'bottle') hidden.point(f.h.object);
@@ -129,6 +130,7 @@ export function act(f, hand) {
   if (f.kind === 'post') { eye = EYE; const [x, , z] = PLAYER.p; goTo(x, z - .56, Math.PI); pitch = -.42; say('Behind the bar. Pick some music.'); }
   if (f.kind === 'dial') light(room.moodAt(f.h.uv));
   if (f.kind === 'cover') room.cover.press();
+  if (f.kind === 'lever' && ![...jobs].some((j) => j.dial)) room.setting.press();
   if (f.kind === 'cheer') holiday(!room.cheer.on);
   if (f.kind === 'menu') { const at = f.u.drink, reading = f.h.object === sheet && !held; if (reading) putBack(); serve(f.row.drink, at ? new THREE.Vector3(...at) : SPOT, f.u.ry); if (reading) lookAtDrink(); }
   if (f.kind === 'floor') { eye = EYE; goTo(f.h.point.x, f.h.point.z); }
@@ -212,7 +214,7 @@ async function useSecret(p) {
 }
 async function shutSecret(p) { const { secret: s, def: { secret: d } } = p, mine = ++s.at, from = s.open, still = () => mine === s.at; s.moving = true; door('shut', .5, d.flap.ms * .7 / 1000); await over(calm.matches ? 60 : d.flap.ms * .7, (t) => { if (still()) setSecret(p, from * (1 - smooth(t))); }); if (still()) { s.moving = false; if (p.pieces.wheel) p.pieces.wheel.rotation.z = 0; if (d.clock) { p.clocks.long(null); hidden.door(p, false); } } }
 function secretAt(p, k) { p.secret.at++; p.secret.moving = false; p.secret.left = 0; setSecret(p, k); if (!k && p.pieces.wheel) p.pieces.wheel.rotation.z = 0; if (p.def.secret.clock) { p.clocks.long(k ? 5 : null); hidden.door(p, k > 0); } } // at once, while nobody is looking
-let lamps = false; const openHidden = async () => { for (const name of HIDDEN) if (!places[name]) { await wait(60); makePlace(name); } }; // lamps: its light has been fetched. Putting the four together takes a few seconds, in which nothing moves, so in a headset it is only ever done in the dark
+let lamps = false, far = null; const openHidden = async () => { for (const name of HIDDEN) if (!places[name]) { await wait(60); makePlace(name); } }; // lamps: its light has been fetched. far: resolves when it has been, or could not be. Putting the four together takes a few seconds, in which nothing moves, so in a headset it is only ever done in the dark
 // The hidden room behind the clock. A bottle on the brass stage turns it into what is inside, and `room` with it (src/worlds/bubble.js).
 const WHERE = { shell: 'The room is empty again.', patio: 'The city patio.', lodge: 'The Mountain Retreat Patio.', course: 'The Runaway Nine. Nine holes of mini golf.' };
 async function pour(space) { // the bottle of the space you are in goes back; another opens
@@ -226,7 +228,16 @@ function outdoors() { // the view in the hidden room goes on for miles, and is w
   const far = hidden?.has(room.name), golf = room === places.course; camera.far = far ? 9000 : 180; camera.updateProjectionMatrix(); if (renderer.xr.isPresenting) renderer.xr.setFoveation(far ? 1 : .5); $('golf').hidden = !golf; $('tip').textContent = golf ? `${round.words()} Pull back from the ball and let go to putt. Click it to go to it.` : TIP;
 }
 function light(i) { // change the lighting, in places that have a dial for it
-  if (busy && hidden?.has(room.name)) return; if (!room.setMood || i === room.mood || [...jobs].some((j) => j.dial)) return; const p = room, blend = p.setMood(i), job = over(calm.matches ? 60 : 900, blend); things.relight(p); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
+  if (busy && (hidden?.has(room.name) || room.setting?.moving)) return; if (!room.setMood || i === room.mood || [...jobs].some((j) => j.dial)) return; const p = room, blend = p.setMood(i), job = over(calm.matches ? 60 : 900, blend); things.relight(p); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
+}
+// While the bar's floor is being set out another way (src/rearrange.js), nothing else happens. If your seat goes, you find yourself in the nearest new one.
+async function aroundYou(f) {
+  busy = true; if (sheet) putDown(); putCard(false);
+  await f(async (plan, change) => {
+    camera.getWorldPosition(head); const x = head.x, z = head.z, up = !!seat?.set, away = up || (!seat && !room.setting.room(plan, x, z)); if (away) await fade(1, 200); change();
+    if (up) sit(room.stools.filter((s) => s.set === plan).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]); else if (away) { eye = EYE; goTo(...(nearest(x, z) || room.spots.start)); }
+    if (away) { await wait(20); await fade(0, 260); }
+  }); busy = false;
 }
 // The holiday decorations, in the lobby and the bar (src/cheer.js). One switch works them both, and they are gone once the holidays are over.
 const decked = () => Object.values(places).filter((p) => p.cheer);
@@ -395,8 +406,9 @@ function makePlace(name) {
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const [a, b, c, d] = [flat[i][j], flat[i][j + 1], flat[i + 1][j], flat[i + 1][j + 1]]; if (Math.min(a, b, c, d) >= 0) idx.push(a, b, c, c, b, d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); put(g, 'floor');
   }
-  for (const [a, b, d, e, f, g] of p.blocks) put(new THREE.BoxGeometry(e - a, f - b, g - d), 'wall').position.set((a + e) / 2, (b + f) / 2, (d + g) / 2);
-  for (const s of p.stools) if (s.bed) for (const [a, b, c, d, e, f] of s.bed.boxes) put(new THREE.BoxGeometry(d - a, e - b, f - c), 'stool', { stool: s }).position.set((a + d) / 2, (b + e) / 2, (c + f) / 2); else put(new THREE.CylinderGeometry(s.wide ? .36 : .27, s.wide ? .36 : .24, s.tall ? .95 : .5, 12), 'stool', { stool: s }).position.set(s.x, s.y + (s.tall ? .3 : .08), s.z); // tall: a bench, so you can point at its back over the table
+  for (const q of p.blocks) { const [a, b, d, e, f, g] = q; put(new THREE.BoxGeometry(e - a, f - b, g - d), 'wall', { set: q.set }).position.set((a + e) / 2, (b + f) / 2, (d + g) / 2); }
+  for (const { p: at, size, ry, set } of p.def.b.turned) { const m = put(new THREE.BoxGeometry(...size), 'wall', { set }); m.position.set(...at); m.rotation.y = ry; }
+  for (const s of p.stools) if (s.bed) for (const [a, b, c, d, e, f] of s.bed.boxes) put(new THREE.BoxGeometry(d - a, e - b, f - c), 'stool', { stool: s }).position.set((a + d) / 2, (b + e) / 2, (c + f) / 2); else put(new THREE.CylinderGeometry(s.wide ? .36 : .27, s.wide ? .36 : .24, s.tall ? .95 : .5, 12), 'stool', { stool: s, set: s.set }).position.set(s.x, s.y + (s.tall ? .3 : .08), s.z); // tall: a bench, so you can point at its back over the table
   for (const d of p.doors) { const [a, b, c, e, f, g] = d.box, size = new THREE.Vector3(e - a, f - b, g - c); put(new THREE.BoxGeometry(...size), 'door', { door: d, size }).position.set((a + e) / 2, (b + f) / 2, (c + g) / 2); }
   if (p.dialBoard) { p.dialBoard.userData.kind = 'dial'; p.hits.push(p.dialBoard); }
   if (p.def.lift) liftButtons(p);
@@ -408,7 +420,9 @@ function makePlace(name) {
   if (name === 'office') for (const o of p.def.otters) things.add(otter(o.name), { place: p, at: o.p, ry: o.ry, kind: 'keepsake', r: o.name === 'big' ? .075 : .045, tall: .145 });
   if (name === 'bar') {
     bar = p; p.menu.userData.kind = 'menu'; p.hits.push(p.menu, ...p.sheets); p.menu.add(glowRow); glowRow.renderOrder = 51;
-    music = makeMusic(p.player, { say, hushVideo: () => wall?.hush() }); wall = makeWall(p, { say, quietMusic: () => music.quiet() }); p.hits.push(p.strip, p.player); p.cover = makeCover(p, images.poster, { say, over, calm, hide: () => wall.away(), done: () => { if (room !== p) return; mine.hide(); mark.visible = frameLines.visible = glowRow.visible = false; p.look?.(); } });
+    music = makeMusic(p.player, { say, hushVideo: () => wall?.hush() }); wall = makeWall(p, { say, quietMusic: () => music.quiet() }); p.hits.push(p.strip, p.player); p.cover = makeCover(p, images.poster, { say, over, calm, hide: () => wall.away(), done: freshen });
+    function freshen() { if (room !== p) return; mine.hide(); mark.visible = frameLines.visible = glowRow.visible = false; p.look?.(); } // what is polished reflects the change
+    p.setting = rearrange(p, { say, over, calm, things, held: (t) => hands.some((h) => things.of(h.c) === t), done: freshen, meanwhile: aroundYou, async ready(plan) { if (!p.hasLight(plan)) await Promise.race([far, wait(4000)]); return !!p.hasLight(plan); } });
     { const [x, y, z] = PLAYER.p; put(new THREE.BoxGeometry(PLAYER.w + .06, PLAYER.h + .1, .05), 'post', {}).position.set(x, y - .02, z + .09); } // the back of the music player: press it to go round behind the bar
     const c = makeCard(); card = { ...c, mesh: new THREE.Mesh(new THREE.PlaneGeometry(.64, .48), new THREE.MeshBasicMaterial({ map: c.map })) }; card.mesh.position.set(.56, 1.36, -2.3); card.mesh.visible = false; card.mesh.userData = { kind: 'card', size: [.64, .48] }; p.group.add(card.mesh);
   }
@@ -432,7 +446,7 @@ async function start() {
   hidden = hiddenRoom({ scene, renderer, camera, places, images, over, calm, loose: (p) => things.things.filter((t) => t.place === p && !hands.some((h) => things.of(h.c) === t)).map((t) => t.g) });
   await wait(30); // let the page paint before the island is put together
   lookCard(yours, $('look')); meetCard = makeMeetCard(friends, { goToLobby: (byLift) => { wakeSound(); if (room.name !== 'landing') travel('landing', byLift ? 'lift' : 'start'); } });
-  const first = meetCard.invited ? 'landing' : /^#\w+$/.test(location.hash) && document.querySelector(`#places [data-to="${location.hash.slice(1)}"]`)?.dataset.to || 'island'; arrive(first, meetCard.invited ? 'lift' : 'start'); renderer.setAnimationLoop(frame); document.body.classList.add('ready'); const far = fetchLights().then(() => (lamps = true), (e) => { console.warn(e); return false; });
+  const first = meetCard.invited ? 'landing' : /^#\w+$/.test(location.hash) && document.querySelector(`#places [data-to="${location.hash.slice(1)}"]`)?.dataset.to || 'island'; arrive(first, meetCard.invited ? 'lift' : 'start'); renderer.setAnimationLoop(frame); document.body.classList.add('ready'); far = fetchLights().then(() => (lamps = true), (e) => { console.warn(e); return false; });
   for (const name of ['ride', 'landing', 'bar', 'pit', 'office', 'island', 'berth', 'well']) if (!places[name]) { await wait(60); makePlace(name); }
   document.querySelectorAll('#places button').forEach((b) => { b.disabled = false; b.onclick = () => travel(b.dataset.to); }); $('lights').onclick = () => light((room.mood + 1) % room.moodNames.length); $('tunes').onclick = () => { music.deaf(); records.show(); }; $('meet-open').hidden = !window.RTCPeerConnection; if (meetCard.wanted) meetCard.open(true); $('golf').onclick = () => round.show(); document.body.classList.add('whole');
   if (await Promise.race([far, wait(8000)])) await openHidden(); await setupVR(); far.then((ok) => { if (ok && !renderer.xr.isPresenting) openHidden(); }); // the room behind the clock comes last. On a slow line nobody is kept waiting for it
