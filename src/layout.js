@@ -16,12 +16,15 @@ export const ROOMS = [[-5, -4, 5, 5]];
 export const WALL_MENU = { p: [-4.66, 2.028, .39], ry: Math.PI / 2, w: 2.5, h: 1.915, strip: .184 }; // built in among the bottle cabinets; the strip along the bottom holds its buttons
 // The piece of wall that comes down over that screen: how far it stands from the wall, how wide and tall it is, and the picture on it. button: on the wall beside it.
 export const COVER = { x: -4.58, z: WALL_MENU.p[2], w: 2.7, y0: .985, y1: 3.1, rise: 2.085, picture: { y: 2.115, w: .87, h: 1.0875 }, title: { y: 1.378, w: 1.36, h: .168 }, button: [-4.7, 1.5, 2.14] };
-const BENCH = [-.9, .65, 2.2, 3.75], ROUND = [[-3.05, 2.0, [.5, 2.2, 3.9, 5.4]], [-1.85, 3.75, [.2, 1.8, 3.5, 4.9]]]; // tables along the window, and round ones with the angles of their chairs
+const BENCH = [-.9, .65, 2.2, 3.75], Q = Math.PI / 4, ROUND = [[-3.15, .95, [Q, 3 * Q, 5 * Q, 7 * Q]], [-3.15, 3.6, [Q, 3 * Q, 5 * Q, 7 * Q]], [1.85, 3.85, [2 * Q, 4 * Q, 6 * Q]]]; // tables along the window, and round ones with the angles of their chairs
+// The captain's table: a long one down the middle, from z0 (the head, by the bar) to z1 (the foot, left open to the door). side: how many chairs down each side.
+const LONG = { x: 0, z0: .55, z1: 3.35, w: .95, side: 4 };
 // Little menus to pick up: where each lies, which way it faces, and where a drink ordered from it is served.
 const at = (x, y, z, ry, drink) => ({ p: [x, y, z], ry, drink });
 export const MENUS = [
   ...BENCH.flatMap((t) => [at(3.81, .756, t + .19, -Math.PI / 2, [3.8, .751, t - .12]), at(4.18, .756, t - .19, Math.PI / 2, [4.18, .751, t + .14])]),
   ...ROUND.flatMap(([x, z, as]) => [as[0], as[2]].map((a) => at(x + Math.sin(a) * .33, .756, z + Math.cos(a) * .33, a, [x + Math.sin(a + .75) * .33, .751, z + Math.cos(a + .75) * .33]))),
+  ...[-1, 1].flatMap((s) => [.8, 2.0].map((d) => at(LONG.x + s * .27, .756, LONG.z0 + d, s * Math.PI / 2, [LONG.x + s * .3, .751, LONG.z0 + d + .32]))),
   ...[-1.8, 0, 1.8].map((x) => at(x + .22, 1.106, -1.88, 0, null)),
 ];
 export const ANCHOR = [0, 2.63, -3.86];
@@ -166,11 +169,18 @@ export function layout(mood = 'whiskey') {
   };
   const round = (x, z, r = .55) => { b.lathe([[.0, .03], [.06, .03], [.27, .015], [.28, 0]].reverse(), 24, C.iron, { at: [x, 0, z] }); b.lathe([[.045, 0], [.045, .66], [.2, .705]], 16, C.iron, { at: [x, .02, z] }); b.lathe([[0, .705], [r * .5, .705], [r - .01, .705], [r + .008, .715], [r + .008, .738], [r - .004, .75], [r * .8, .75], [r * .55, .75], [r * .3, .75], [0, .75]], 44, 0x8a4a26, { ...GW, at: [x, 0, z] }); const q = r * .72; b.block(x - q, .7, z - q, x + q, .74, z + q); candle(x + .06, .75, z - .04); };
   for (const [cx, cz] of ROUND) round(cx, cz); for (const [cx, cz, as] of ROUND) for (const a of as) chair(cx + Math.sin(a) * .74, cz + Math.cos(a) * .74, a);
-  b.add(new THREE.PlaneGeometry(4.0, 3.5, 44, 38).rotateX(-Math.PI / 2), 0xffffff, { mat: 'rug', ownUV: true, at: [-2.45, .012, 2.95] });
+  { // the captain's table: planks on two turned legs
+    const { x, z0, z1, w, side } = LONG, L = z1 - z0, mid = (z0 + z1) / 2; for (let i = 0; i < 4; i++) soft(x + (i - 1.5) * w / 4, .725, mid, w / 4 - .003, .05, L, .01, 0x8a4a26, { ...GW, grain: 'z' }); b.span(x - w / 2 + .01, .7, z0 + .02, x + w / 2 - .01, .72, z1 - .02, C.dark, { ...W, step: .1, grain: 'z' });
+    for (const e of [-1, 1]) soft(x, .727, mid + e * (L / 2 + .004), w + .012, .06, .02, .006, C.brass, BR);
+    for (const z of [z0 + .55, z1 - .55]) { b.lathe([[.06, 0], [.1, .02], [.075, .08], [.06, .2], [.1, .33], [.1, .37], [.06, .47], [.075, .58], [.12, .62], [.12, .64]], 20, C.walnut, { ...W, grain: 'y', at: [x, .06, z] }); soft(x, .04, z, .66, .08, .13, .03, C.walnut, W); soft(x, .665, z, .74, .06, .12, .015, C.walnut, W); } soft(x, .2, mid, .06, .09, L - 1.1, .012, C.walnut, { ...W, grain: 'z' });
+    b.block(x - w / 2, .7, z0, x + w / 2, .74, z1); for (const d of [.42, 1.4, 2.38]) candle(x, .75, z0 + d);
+    for (let i = 0; i < side; i++) for (const s of [-1, 1]) chair(x + s * (w / 2 + .19), z0 + L * (i + .5) / side, s * Math.PI / 2); chair(x, z0 - .19, Math.PI);
+    b.add(new THREE.PlaneGeometry(4.2, 3.1, 44, 38).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), 0xffffff, { mat: 'rug', ownUV: true, at: [x, .012, 1.85] });
+  }
 
-  // ---------- a low lamp over each round table, and a ship's wheel of lanterns over the open floor
+  // ---------- a low lamp over each round table, and two ship's wheels of lanterns over the long one
   for (const [x, z] of ROUND) { dome(b, x, 1.98, z, 3.76); b.lamp(x, 2.0, z, 0xffc27a, 1.7, { spread: .1, pool: true }); }
-  wheel(b, .78, 3.02, 2.35, 3.76); for (let i = 0; i < 5; i++) { const a = (i * 2 + 1) / 10 * Math.PI * 2; b.lamp(.78 + Math.cos(a) * .5, 2.62, 2.35 + Math.sin(a) * .5, 0xffbe74, .62, { spread: .1 }); }
+  for (const z of [1.15, 2.75]) { wheel(b, LONG.x, 3.02, z, 3.76); for (let i = 0; i < 5; i++) { const a = (i * 2 + 1) / 10 * Math.PI * 2; b.lamp(LONG.x + Math.cos(a) * .5, 2.62, z + Math.sin(a) * .5, 0xffbe74, .62, { spread: .1, pool: true }); } }
 
   // ---------- left wall: lit cabinets over old trunks
   const cell = .58, rows = 4, y0 = 1.0, zEnd = 4.92; let z = -3.98; b.block(-5, 0, -4, -4.62, .97, 5); b.block(-5, .97, -4, -4.68, 3.4, 5, false);
