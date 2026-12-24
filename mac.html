@@ -18,6 +18,9 @@ input { width: 100%; font: 900 40px Lato, sans-serif; letter-spacing: .08em; tex
 button { font: 700 22px Lato, sans-serif; min-height: 56px; margin-top: 16px; padding: 8px 28px; border: 0; border-radius: 6px; background: #f0d396; color: #1e3f5c; cursor: pointer; }
 button:disabled, input:disabled { opacity: .55; cursor: default; }
 input:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+ol { margin: 0 0 20px; padding-left: 1.3em; }
+li { margin-bottom: 8px; }
+#details:empty { display: none; }
 #status { min-height: 3em; margin: 20px 0; font-weight: 700; }
 .small { font-size: 17px; color: #cfd9e1; border-top: 2px solid #3d5f7d; padding-top: 16px; }
 [hidden] { display: none; }
@@ -35,6 +38,12 @@ input:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-off
     <button id="stop" type="button" hidden>Stop sharing</button>
   </form>
   <p id="status" role="status"></p>
+  <ol id="help" hidden>
+    <li>On this Mac, open System Settings, Privacy &amp; Security, Local Network. Turn on Google Chrome, then quit Chrome and open this page again.</li>
+    <li>Check that the Mac and the headset are on the same Wi-Fi, and not a guest network.</li>
+    <li>If a VPN is on, on either one, turn it off.</li>
+  </ol>
+  <p id="details" class="small"></p>
   <p class="small">Chrome gives the sharpest picture. Keep the Mac and the headset on the same Wi-Fi. The picture goes straight from this Mac to the headset, encrypted, and can only be watched: nobody can click or type on this Mac through it. A free public service (PeerJS) introduces the two and never sees your screen.</p>
 </main>
 <script type="module" src="./src/mac.js"></script>
