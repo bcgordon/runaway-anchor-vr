@@ -7,7 +7,8 @@ import { canvas, texture } from './paint.js';
 const REACH = .14, DROP = .42; // how near a hand has to be to take something without pointing, and how far down still counts as putting it on a table
 let soft = null; const shadow = () => { if (!soft) { const [c, g] = canvas(128, 128), q = g.createRadialGradient(64, 64, 8, 64, 64, 64); q.addColorStop(0, 'rgba(14,6,2,.62)'); q.addColorStop(.55, 'rgba(14,6,2,.3)'); q.addColorStop(1, 'rgba(14,6,2,0)'); g.fillStyle = q; g.fillRect(0, 0, 128, 128); soft = texture(c); } return soft; };
 
-export function carry({ here, floorNear }) {
+// inHand(hand, thing): puts it in the hand you see, if there is one there. palm(hand, v): where that hand would close.
+export function carry({ here, floorNear, inHand, palm }) {
   const things = [], hands = new Map(), v = new THREE.Vector3(), w = new THREE.Vector3();
   const hits = (t, on) => { const list = t.place.hits, i = list.indexOf(t.grab); if (on && i < 0) list.push(t.grab); if (!on && i >= 0) list.splice(i, 1); };
   function tone(t) { const k = t.place.tone(); t.g.traverse((m) => { if (!m.material?.color || m === t.grab || m === t.dark) return; m.userData.own ||= m.material.color.clone(); m.material.color.copy(m.userData.own).multiply(k); }); }
@@ -19,9 +20,9 @@ export function carry({ here, floorNear }) {
   function remove(t) { for (const [h, x] of hands) if (x === t) hands.delete(h); hits(t, false); t.g.removeFromParent(); t.g.traverse((m) => { if (m === t.dark) return; m.geometry?.dispose(); m.material?.dispose(); }); things.splice(things.indexOf(t), 1); }
   const goHome = (t) => { hits(t, false); t.place = t.home.place; t.place.group.add(t.g); t.g.position.copy(t.home.p); t.g.rotation.set(0, t.home.ry, 0); t.g.scale.setScalar(1); t.to = null; t.dark.visible = true; hits(t, true); tone(t); };
 
-  function take(t, hand) { if (hands.has(hand)) return false; for (const [h, x] of hands) if (x === t) hands.delete(h); hits(t, false); t.to = null; t.moved = true; t.dark.visible = false; hands.set(hand, t); hand.add(t.g); t.g.scale.setScalar(1); t.g.position.set(0, -t.tall / 2, -.05); t.g.rotation.set(0, 0, 0); if (t.kind === 'keepsake') t.g.rotation.x = .35; return true; } // an otter leans back a little, so it looks at you
+  function take(t, hand) { if (hands.has(hand)) return false; for (const [h, x] of hands) if (x === t) hands.delete(h); hits(t, false); t.to = null; t.moved = true; t.dark.visible = false; hands.set(hand, t); t.g.scale.setScalar(1); if (inHand?.(hand, t)) return true; hand.add(t.g); t.g.position.set(0, -t.tall / 2, -.05); t.g.rotation.set(0, 0, 0); if (t.kind === 'keepsake') t.g.rotation.x = .35; return true; } // an otter leans back a little, so it looks at you
   function drop(hand, leaving = false) {
-    const t = hands.get(hand); if (!t) return null; hands.delete(hand); const place = here(); t.g.getWorldPosition(v); hand.getWorldDirection(w); const ry = Math.atan2(w.x, w.z);
+    const t = hands.get(hand); if (!t) return null; hands.delete(hand); const place = here(); t.g.getWorldPosition(v); t.g.getWorldDirection(w); const ry = Math.atan2(w.x, w.z);
     if (t.kind === 'keepsake' && (leaving || place !== t.home.place)) { goHome(t); return t; }
     const spot = surface(place, v, t.r); if (!spot || (t.kind === 'keepsake' && v.y - spot.y > DROP)) { if (t.kind === 'keepsake' || place === t.home.place) { goHome(t); return t; } }
     const s = spot || floorNear(v); t.place = place; place.group.add(t.g); t.g.position.set(s.x, Math.max(s.y, v.y), s.z); t.g.rotation.set(0, ry, 0); t.g.scale.setScalar(1); t.to = s.y; t.dark.visible = true; hits(t, true); tone(t); return t;
@@ -36,7 +37,7 @@ export function carry({ here, floorNear }) {
   }
 
   return { things, add, remove, take, drop, goHome, surface, of: (hand) => hands.get(hand), tone(place) { for (const t of things) if (t.place === place && ![...hands.values()].includes(t)) tone(t); },
-    near(hand) { hand.getWorldPosition(v); const place = here(); let best = null, d = REACH; for (const t of things) { if (t.place !== place || [...hands.values()].includes(t)) continue; t.g.getWorldPosition(w).y += t.tall / 2; const q = w.distanceTo(v); if (q < d) { d = q; best = t; } } return best; },
+    near(hand) { if (!palm?.(hand, v)) hand.getWorldPosition(v); const place = here(); let best = null, d = REACH; for (const t of things) { if (t.place !== place || [...hands.values()].includes(t)) continue; t.g.getWorldPosition(w).y += t.tall / 2; const q = w.distanceTo(v); if (q < d) { d = q; best = t; } } return best; },
     moved(place) { for (const [h, t] of [...hands]) if (t.kind === 'keepsake') drop(h, true); else { t.place = place; tone(t); } }, // you have gone to another room with something in your hand
     tick(dt) { for (const t of things) { if (t.grow < 1) { t.grow = Math.min(1, t.grow + dt * 2.5); t.g.scale.setScalar(1 - (1 - t.grow) ** 3 * .6); } if (t.to !== null) { t.g.position.y += (t.to - t.g.position.y) * Math.min(1, dt * 14); if (t.g.position.y - t.to < .0008) { t.g.position.y = t.to; t.to = null; } } } } };
 }
