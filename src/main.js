@@ -22,6 +22,7 @@ import { meet } from './meet.js';
 import { stand as makeStand, card as makeMeetCard } from './stand.js';
 import { person, LOOKS } from './friend.js';
 import { voice } from './voice.js';
+import { cheer, remember } from './cheer.js';
 import { canvas, texture } from './paint.js';
 
 const portraitUrl = Object.values(import.meta.glob('./portrait.svg', { query: '?inline', import: 'default', eager: true }))[0]; // the picture by the office door. Without the file, a view of the sea hangs there
@@ -82,7 +83,7 @@ function glide(fx, fz, dist) { // fx: right, fz: forward
 // ---- pointing
 function find(rc) {
   const all = rc.intersectObjects(room.hits, false).filter((q) => q.object.userData.kind !== 'tray' || realDesk.open); let h = all[0]; if (!h) return null;
-  if (h.object.userData.kind === 'wall') h = all.find((q) => ['stool', 'dial'].includes(q.object.userData.kind) && q.distance - h.distance < .5) || h; // a couch is solid, but you can still point at its seats, and at a dial on a curved wall
+  if (h.object.userData.kind === 'wall') h = all.find((q) => ['stool', 'dial', 'cheer'].includes(q.object.userData.kind) && q.distance - h.distance < .5) || h; // a couch is solid, but you can still point at its seats, and at a dial on a curved wall
   const u = h.object.userData, out = { kind: u.kind, h, u };
   if (u.kind === 'menu' || u.kind === 'panel') { const t = 1 - h.uv.y; out.row = u.rows.find((r) => t >= r.top && t <= r.bottom && h.uv.x >= (r.left || 0) && h.uv.x <= (r.right || 1)); if (!out.row) out.kind = null; }
   if (u.kind === 'floor' && !canStand(h.point.x, h.point.z)) out.kind = 'blocked';
@@ -98,6 +99,7 @@ function show(list) { // highlight whatever is being pointed at
     if (f?.kind === 'door' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'card') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
     if (f?.kind === 'lift') f.u.button.glow = 1;
+    if (f?.kind === 'cheer') { f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(.22, .11, 1); glowRow.position.set(0, 0, .002); }
     if (f?.kind === 'dial') { mark.visible = true; mark.position.copy(f.h.point).y += .01; }
     if ((f?.kind === 'menu' || f?.kind === 'panel') && !f.row.plain) { const [w, h] = f.u.size, { top, bottom, left = .04, right = .96 } = f.row; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = f.h.object.material.depthTest; glowRow.scale.set(w * (right - left), (bottom - top) * h, 1); glowRow.position.set(((left + right) / 2 - .5) * w, (.5 - (top + bottom) / 2) * h, f.h.object === sheet ? .0006 : .004); }
     if (f?.kind === 'sheet') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
@@ -113,6 +115,7 @@ export function act(f, hand) {
   if (f.kind === 'record' && records.take(f.u.spot, hand)) held = hand;
   if (f.kind === 'post') { eye = EYE; const [x, , z] = PLAYER.p; goTo(x, z - .56, Math.PI); pitch = -.42; say('Behind the bar. Pick some music.'); }
   if (f.kind === 'dial') light(room.moodAt(f.h.uv));
+  if (f.kind === 'cheer') holiday(!room.cheer.on);
   if (f.kind === 'menu') { const at = f.u.drink, reading = f.h.object === sheet && !held; if (reading) putBack(); serve(f.row.drink, at ? new THREE.Vector3(...at) : SPOT, f.u.ry); if (reading) lookAtDrink(); }
   if (f.kind === 'floor') { eye = EYE; goTo(f.h.point.x, f.h.point.z); }
   if (f.kind === 'stool') sit(f.u.stool);
@@ -192,11 +195,16 @@ function secretAt(p, k) { p.secret.at++; p.secret.moving = false; p.secret.left 
 function light(i) { // change the lighting, in places that have a dial for it
   if (!room.setMood || i === room.mood || [...jobs].some((j) => j.dial)) return; const p = room, blend = p.setMood(i); let toned = false; const job = over(calm.matches ? 60 : 900, (t) => { blend(t); if (t > .5 && !toned) { toned = true; things.tone(p); } }); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
 }
+// The holiday decorations, in the lobby and the bar (src/cheer.js). One switch works them both, and they are gone once the holidays are over.
+const decked = () => Object.values(places).filter((p) => p.cheer);
+function holiday(on) { press(); remember(on); for (const p of decked()) { p.cheer.set(on); p.cheer.stale = true; } fresher(); say(`Holiday lights ${on ? 'on' : 'off'}.`); }
+function holidayOver(now) { for (const p of decked()) if (p.cheer.check(now)) p.cheer.stale = true; fresher(); }
+function fresher() { if (room?.cheer?.stale && room.look) { room.cheer.stale = false; mark.visible = frameLines.visible = glowRow.visible = false; room.look(renderer, scene); } } // the polished things in the room reflect the change
 function arrive(name, at) { // swap what is on show, while it is dark
   const from = room; if (room) room.group.visible = false; room = places[name] || makePlace(name); if (from?.secret) secretAt(from, 0); if (room.pieces.shut) stand(room, null); room.group.visible = true; if (room.secret) secretAt(room, at === room.def.secret.to ? 1 : 0); scene.background.set(name === 'ride' ? 0x124a5e : 0x07161d);
   const [x, z, face] = room.spots[at] || room.spots.start; eye = EYE; if (name === 'island' && at === 'lift') openHatch(); things.moved(room); if (name !== 'bar') putCard(false); pitch = -.03; camera.position.y = renderer.xr.isPresenting ? camera.position.y : EYE; goTo(x, z, face); mark.visible = frameLines.visible = glowRow.visible = false; mouse = null;
   music?.move(name); computer?.moved(name); if (name !== 'bar') wall?.away();
-  $('tunes').hidden = name !== 'pit'; $('lights').hidden = !room.setMood; if (room.setMood) $('lights').textContent = `Lights: ${room.moodNames[room.mood]}`;
+  holidayOver(); $('tunes').hidden = name !== 'pit'; $('lights').hidden = !room.setMood; if (room.setMood) $('lights').textContent = `Lights: ${room.moodNames[room.mood]}`;
   document.querySelectorAll('#places button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.to === name));
 }
 export async function travel(to, at = 'start', lift = false) {
@@ -345,6 +353,7 @@ function makePlace(name) {
     { const [x, y, z] = PLAYER.p; put(new THREE.BoxGeometry(PLAYER.w + .06, PLAYER.h + .1, .05), 'post', {}).position.set(x, y - .02, z + .09); } // the back of the music player: press it to go round behind the bar
     const c = makeCard(); card = { ...c, mesh: new THREE.Mesh(new THREE.PlaneGeometry(.64, .48), new THREE.MeshBasicMaterial({ map: c.map })) }; card.mesh.position.set(.56, 1.36, -2.3); card.mesh.visible = false; card.mesh.userData = { kind: 'card', size: [.64, .48] }; p.group.add(card.mesh);
   }
+  p.cheer = cheer(p);
   const shown = room?.group.visible; if (room) room.group.visible = false; p.group.visible = true; scene.updateMatrixWorld(true); p.shine(renderer, scene); p.group.visible = false; if (room) room.group.visible = shown;
   if (!records && music && places.pit) records = makeRecords(places.pit, { music, say, calm });
   if (name === 'pit') { const menu = MENU.sections.flatMap((s) => s.drinks); [[0, 'coupe'], [2, 'rocks']].forEach(([i, glass]) => things.add(makeDrink(menu.find((q) => q.glass === glass) || menu[0], p.env), { place: p, at: p.def.drinks[i], r: .042, tall: .15 })); } // a drink left on two of the tables
@@ -362,6 +371,7 @@ async function start() {
   for (const name of ['ride', 'landing', 'bar', 'pit', 'office', 'island', 'berth', 'well']) if (!places[name]) { await wait(60); makePlace(name); }
   document.querySelectorAll('#places button').forEach((b) => { b.disabled = false; b.onclick = () => travel(b.dataset.to); }); $('lights').onclick = () => light((room.mood + 1) % room.moodNames.length); $('tunes').onclick = () => records.show(); $('meet-open').hidden = !window.RTCPeerConnection; if (meetCard.wanted) meetCard.open(true); document.body.classList.add('whole'); await setupVR();
 }
-export const app = { secretAt, useSecret, renderer, scene, camera, rig, hands, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, realDesk, friends, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
+setInterval(() => { if (!busy) holidayOver(); }, 60000);
+export const app = { holiday, holidayOver, secretAt, useSecret, renderer, scene, camera, rig, hands, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, realDesk, friends, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
 if (import.meta.env.DEV) window.bar = { app, frame, canStand, THREE };
 start().catch((e) => { console.error(e); $('loading').textContent = 'The island did not load. Refresh to try again.'; });

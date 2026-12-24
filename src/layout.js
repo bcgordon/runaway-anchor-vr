@@ -230,9 +230,6 @@ export function layout(mood = 'evening') {
   // ---------- the bartender's music player: a little brass-edged screen on a stand, its back to the guests
   { const { p: [x, y, z], tip, w, h } = PLAYER, p = kit(x, z, Math.PI), RB = (a, c, d, r) => new RoundedBoxGeometry(a, c, d, 2, r); p(RB(w + .04, h + .04, .03, .012), [0, y, -.02], C.walnut, GW, [tip, 0, 0]); p(RB(w + .012, h + .012, .012, .005), [0, y, -.005], C.brass, BR, [tip, 0, 0]); p(RB(.05, .16, .05, .01), [0, B.top + .09, -.05], C.brass, BR); p(RB(.24, .018, .16, .008), [0, B.top + .009, -.03], C.brass, BR); }
 
-  // ---------- holiday lights along the back bar
-  const bulbs = [0xff5a3c, 0x4fd070, 0xffc65c], p = V(-3.5, 3.02, -3.52), q = V(3.5, 3.02, -3.52), pts = []; for (let i = 0; i <= 72; i++) { const t = i / 72, s = (t * 9) % 1, v = V().lerpVectors(p, q, t); v.y -= .4 * .1 * 4 * s * (1 - s) * 2; pts.push(v); if (i % 2) b.add(new THREE.SphereGeometry(.018, 8, 6).scale(1, 1.4, 1), bulbs[(i >> 1) % 3], { emit: 1.4, at: [v.x, v.y - .025, v.z] }); } tube(pts, .003, C.iron, {}, 144, 4);
-
   // ---------- the office door
   b.span(3.6, 0, -4.22, 3.72, 2.2, -3.94, C.mid, { ...W, grain: 'y' }); b.span(4.68, 0, -4.22, 4.8, 2.2, -3.94, C.mid, { ...W, grain: 'y' }); b.span(3.56, 2.15, -4.22, 4.84, 2.28, -3.92, C.mid, W);
   b.box(4.2, 1.07, -4.06, .97, 2.16, .06, C.walnut, { ...W, grain: 'y', step: .16 }); for (const [y, h] of [[.52, .72]]) for (const s of [-1, 1]) { soft(4.2 + s * .33, y, -4.025, .025, h, .02, .006, C.brass, BR); soft(4.2, y + s * h / 2, -4.025, .68, .025, .02, .006, C.brass, BR); } b.add(new THREE.TorusGeometry(.2, .028, 9, 40), C.brass, { ...BR, at: [4.2, 1.56, -4.025] }); b.add(new THREE.SphereGeometry(.034, 14, 10), C.brass, { ...BR, at: [3.83, 1.04, -3.985] });

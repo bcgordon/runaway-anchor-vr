@@ -188,4 +188,14 @@ await part('The hidden reading nooks', async () => {
   const quiet = await run(async () => { const { score } = await import('/src/sounds.js'), out = {}; for (const n of ['hint', 'pull', 'turn', 'open', 'shut']) { const c = new OfflineAudioContext(2, 44100 * 5, 44100); score(c, n, .5, 1.1); const d = (await c.startRendering()).getChannelData(0); let top = 0, end = 0; for (let i = 0; i < d.length; i++) { top = Math.max(top, Math.abs(d[i])); if (i > 44100 * 4.8) end = Math.max(end, Math.abs(d[i])); } if (!(top > .03 && top < .9 && end < .004)) out[n] = [top, end]; } return out; });
   check('the doors and the branch have their chimes, not too loud, and they die away', !Object.keys(quiet).length, quiet);
 });
+await part('Holiday lights', async () => { // last, because it ends by packing them away
+  const r = await run(async () => {
+    const { app, THREE } = bar, out = {}, { landing, bar: pub } = app.places, up = () => [landing, pub].map((p) => p.cheer.root.visible), tree = [1.62, -.74]; if (!landing.cheer) return null; T.me(1.65); app.holiday(true);
+    for (const room of ['landing', 'bar']) { app.show(room); await T.frames(4); const b = app.room.cheer.board, at = b.getWorldPosition(new THREE.Vector3()), front = new THREE.Vector3(0, 0, 1).applyQuaternion(b.getWorldQuaternion(new THREE.Quaternion())), o = out[room] = { before: up() }; await T.at('right', at.clone().addScaledVector(front, 1).toArray(), at.toArray()); o.kind = T.hand('right').found?.kind; await T.press('right', 'trigger'); o.off = up(); o.kept = localStorage.getItem('runaway-anchor-cheer'); await T.press('right', 'trigger'); o.on = up(); }
+    app.show('landing'); out.round = !bar.canStand(...tree); app.holiday(false); out.free = bar.canStand(...tree); app.holiday(true);
+    app.holidayOver(new Date(2027, 0, 1, 23, 59)); out.last = up(); app.holidayOver(new Date(2027, 0, 2)); out.gone = up(); out.plates = [landing, pub].map((p) => p.cheer.plate.visible || p.hits.includes(p.cheer.board)); app.holiday(true); out.stay = up(); out.after = bar.canStand(...tree); return out; });
+  if (!r) { console.log('      put away for the year'); return; } const both = (a, v) => a.every((x) => x === v);
+  for (const k of ['landing', 'bar']) check(`${k}: the switch on the wall turns both rooms' lights off and on, and remembers`, r[k].kind === 'cheer' && both(r[k].before, true) && both(r[k].off, false) && r[k].kept === 'off' && both(r[k].on, true), r[k]);
+  check('you walk round the tree, and over its spot when it is off', r.round && r.free, r); check("still up late on New Year's Day, and gone at midnight, switch and all", both(r.last, true) && both(r.gone, false) && both(r.plates, false) && both(r.stay, false) && r.after, r);
+});
 check('no errors along the way', !trouble.length, trouble.join('\n')); console.log(bad ? `\n${bad} did not pass.` : '\nAll passed.'); await done();
