@@ -9,73 +9,94 @@ const myName = memory('runaway-anchor-name'), CALL = { echoCancellation: true, n
 // changed: something to show. arrived, left: the friend, and their voice. pose: called for where you are.
 export function meet({ changed, ring, arrived, left, pose, look, inHeadset }) {
   const me = (() => { const make = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, '0')).join(''); try { const k = 'runaway-anchor-guest', s = sessionStorage.getItem(k) || make(); sessionStorage.setItem(k, s); return s; } catch { return make(); } })(); // the same after a refresh, so you are still you
-  let role = '', status = 'idle', code = '', line = null, pc = null, ch = null, talk = 0, offer = 0, tries = 0, friend = null, knock = null, note = '', muted = false, mic = null, micNote = '', since = 0, replied = 0, last = null, clock = 0; const no = new Set();
+  // conn: the friend's connection, or as a guest your own. callers: as a host, everyone who has reached you, let in or not. since: when this status began
+  let role = '', status = 'idle', code = '', line = null, conn = null, talk = 0, tries = 0, friend = null, knock = null, note = '', muted = false, mic = null, micNote = '', since = 0, last = null, clock = 0; const no = new Set(), callers = new Map();
   const M = {
     get role() { return role; }, get status() { return status; }, get code() { return code; }, get friend() { return friend; }, get knock() { return knock; }, get note() { return note; }, get micNote() { return micNote; }, get muted() { return muted; }, get mic() { return !!mic; }, get last() { return last; }, get name() { return myName.get(); }, get quietFor() { return last ? performance.now() - last.at : 1e9; },
     rename(s) { myName.set(clean(s)); },
-    async invite() { if (role) return; begin('host'); code = newCode(LONG); note = ''; set('open'); listen(); await M.askAgain(); },
-    async join(c) { c = tidy(c, LONG); if (role || !whole(c, LONG)) return false; begin('guest'); code = c; note = 'Knocking…'; set('knocking'); listen(); await M.askAgain(); return true; },
-    letIn() { if (!knock) return; friend = knock; knock = null; tries = 0; call(); },
-    turnAway() { if (!knock) return; no.add(knock.id); line?.send({ type: 'no', to: knock.id }); knock = null; changed(); },
+    async invite() { if (role) return; begin('host'); code = newCode(LONG); note = ''; set('open'); listen(); talk = setInterval(beat, 3000); await M.askAgain(); },
+    async join(c) { c = tidy(c, LONG); if (role || !whole(c, LONG)) return false; begin('guest'); code = c; note = 'Knocking…'; set('knocking'); listen(); talk = setInterval(beat, 3000); await M.askAgain(); return true; },
+    letIn() { if (!knock) return; const c = knock; friend = { id: c.id, name: c.name, look: c.look }; knock = null; call(c); for (const o of callers.values()) if (o !== c && o.id) refuse(o, 'full'); },
+    turnAway() { if (!knock) return; const c = knock; no.add(c.id); knock = null; refuse(c, 'no'); next(); changed(); },
     mute() { muted = !muted; changed(); },
     leave(why = '') { bye(); end(why); },
     async askAgain() { await askMic(); if (role) changed(); }, // about the microphone
     // every frame: here is whether your voice should be heard, which is only in the rooms you share
-    tick(dt, here) { const t = mic?.getAudioTracks()[0]; if (t) t.enabled = here && !muted; clock += dt; if (clock < .05 || ch?.readyState !== 'open') return; clock = 0; if (ch.bufferedAmount < 4000) ch.send(JSON.stringify({ ...pose(), m: muted || !mic ? 1 : 0 })); },
+    tick(dt, here) { const t = mic?.getAudioTracks()[0]; if (t) t.enabled = here && !muted; clock += dt; if (clock < .05 || status !== 'here' || conn?.moves.readyState !== 'open') return; clock = 0; if (conn.moves.bufferedAmount < 4000) conn.moves.send(JSON.stringify({ ...pose(), m: muted || !mic ? 1 : 0 })); },
   };
-  const set = (s) => { status = s; changed(); }, begin = (r) => { role = r; replied = performance.now(); muted = false; friend = knock = null; no.clear(); tries = 0; since = performance.now(); };
+  const set = (s) => { status = s; changed(); }, begin = (r) => { role = r; muted = false; friend = knock = null; no.clear(); tries = 0; since = performance.now(); };
 
   async function askMic() {
     if (mic?.active) return; micNote = ''; const asked = await navigator.permissions?.query({ name: 'microphone' }).then((p) => p.state, () => 'prompt') ?? 'prompt';
     if (inHeadset() && asked !== 'granted') { micNote = 'To be heard, step out of VR once and turn on your microphone on the page.'; return; } // the browser's question can't be answered from in here
-    try { const s = await navigator.mediaDevices.getUserMedia({ audio: CALL }); if (!role) { s.getTracks().forEach((t) => t.stop()); return; } mic = s; const [t] = s.getAudioTracks(); t.enabled = false; t.addEventListener('ended', () => { mic = null; micNote = 'Your microphone went off.'; changed(); }); pc?.getTransceivers()[0]?.sender.replaceTrack(t).catch(() => {}); } catch { micNote = 'Your microphone is off, so you can listen but not talk.'; }
+    try { const s = await navigator.mediaDevices.getUserMedia({ audio: CALL }); if (!role) { s.getTracks().forEach((t) => t.stop()); return; } mic = s; const [t] = s.getAudioTracks(); t.enabled = false; t.addEventListener('ended', () => { mic = null; micNote = 'Your microphone went off.'; changed(); }); conn?.pc.getTransceivers()[0]?.sender.replaceTrack(t).catch(() => {}); } catch { micNote = 'Your microphone is off, so you can listen but not talk.'; }
   }
-  function listen() {
-    if (!role) return; const mine = line = link(code, role, { pair: PAIR, heard: (m) => { if (line === mine) heard(m); }, state(s) { if (line !== mine) return; if (s === 'off') { if (status === 'open' || status === 'knocking') note = 'Can’t reach the service that introduces the two of you. Trying again…'; } else if (s === 'on' && note.startsWith('Can’t reach')) note = ''; if (s === 'taken') { end('This invitation is already open in another window.'); return; } if (s === 'on') beat(); changed(); } });
-    clearInterval(talk); talk = setInterval(beat, 3000);
+  function listen() { // join the line where introductions are made
+    line?.close(); const mine = line = link(code, role, { pair: PAIR, heard: (m) => { if (line === mine) introduced(m); }, state(s) { if (line !== mine) return; if (s === 'off') { if (status === 'open' || status === 'knocking') note = 'Can’t reach the service that introduces the two of you. Trying again…'; } else if (s === 'on' && note.startsWith('Can’t reach')) note = ''; if (s === 'taken') { end('This invitation is already open in another window.'); return; } if (s === 'on') beat(); changed(); } });
   }
-  // A guest keeps knocking until they are in. A host answers every knock, so silence means someone else may have tried the same invitation and taken this guest's place on the line: join it again.
-  // A host forgets a knock that has stopped.
+  // Every few seconds. A guest who isn't connected yet asks again, and after ten seconds of silence starts over: someone else may have tried the same invitation and taken this guest's place on the line.
+  // A host lets go of callers who never proved they have the code, and of a friend who has been lost for a while.
   function beat() {
-    const now = performance.now(); if (role === 'guest' && status !== 'here' && !pc) { if (now - replied > 10000) { replied = now; line?.close(); listen(); return; } line?.send({ type: 'knock', id: me, name: M.name }); if (status === 'knocking' && !friend && now - since > 15000) { note = 'No answer yet. Check the code, and that the invitation is still open.'; changed(); } }
-    if (knock && now - knock.at > 11000) { knock = null; changed(); } if (role === 'host' && status === 'lost' && now - since > 90000) gone(`${called()} left.`);
+    const now = performance.now();
+    if (role === 'host') { for (const c of [...callers.values()]) if (!c.proven && now - c.at > 30000) lose(c); if (status === 'lost' && now - since > 90000) gone(`${called()} left.`); return; }
+    if (role !== 'guest' || conn?.proven) return;
+    if (!conn) reach(); else if (conn.answered) { if (now - conn.at > 30000) lose(conn); } else if (now - conn.at > 10000) { drop(conn); conn = null; listen(); } else if (conn.hello) line?.send(conn.hello, conn.cid);
+    if (status === 'knocking' && now - since > 15000 && !note.startsWith('Can’t reach')) { const t = conn?.answered ? 'Found them. Connecting the two of you…' : 'No answer yet. Check the code, and that the invitation is still open.'; if (note !== t) { note = t; changed(); } }
   }
   const place = (a) => (Array.isArray(a) && a.length >= 7 && a.length <= 8 && a.every((n) => Number.isFinite(n) && Math.abs(n) < 500) ? a : null); // what comes from someone else's computer is checked before it is used
   const called = (mid) => friend?.name || `${mid ? 'y' : 'Y'}our ${role === 'guest' ? 'friend' : 'guest'}`;
-  function hang() { const old = pc; pc = null; ch = null; last = null; if (old) { old.onconnectionstatechange = old.ontrack = old.ondatachannel = null; old.close(); left(); } }
-  function gone(why) { hang(); friend = null; note = why; if (role === 'host') set('open'); else end(why); } // a host's invitation stays good for coming back
-  function end(why) { hang(); clearInterval(talk); const l = line; line = null; setTimeout(() => l?.close(), 400); mic?.getTracks().forEach((t) => t.stop()); mic = null; micNote = ''; role = ''; code = ''; friend = knock = null; note = why; set('idle'); }
-  function bye() { if (!role) return; try { if (ch?.readyState === 'open') ch.send('bye'); } catch { /* it is closing anyway */ } line?.send({ type: 'bye', id: me, to: friend?.id }); }
+  const say = (c, m) => { try { if (c?.proven && c.words.readyState === 'open') c.words.send(JSON.stringify(m)); } catch { /* it is closing anyway */ } };
+  const drop = (c, soon = 0) => { c.dead = true; callers.delete(c.cid); if (soon) setTimeout(() => c.pc.close(), soon); else c.pc.close(); }; // soon: long enough for a last word to get out
+  const refuse = (c, type) => { say(c, { type }); drop(c, 400); };
+  function hang(soon) { const old = conn; conn = null; last = null; if (old) { drop(old, soon); left(); } }
+  function next() { knock = friend ? null : [...callers.values()].find((c) => c.id) || null; if (knock) ring(knock); } // whoever has waited longest at the door
+  function gone(why) { hang(); friend = null; note = why; if (role === 'host') { set('open'); next(); changed(); } else end(why); } // a host's invitation stays good for coming back
+  function end(why) { clearInterval(talk); hang(400); for (const c of [...callers.values()]) drop(c, 400); line?.close(); line = null; mic?.getTracks().forEach((t) => t.stop()); mic = null; micNote = ''; role = ''; code = ''; friend = knock = null; note = why; set('idle'); }
+  function bye() { say(conn, { type: 'bye' }); for (const c of callers.values()) if (c !== conn) say(c, { type: 'bye' }); }
   addEventListener('pagehide', bye);
 
-  function open() { // a connection, the same at both ends
-    hang(); const mine = pc = new RTCPeerConnection(ICE);
-    mine.ontrack = (e) => { if (pc === mine) arrived(friend, e.track, e.receiver); };
-    mine.onconnectionstatechange = () => { if (pc !== mine) return; const s = mine.connectionState; if (s === 'connected') { tries = 0; note = ''; set('here'); } if (s === 'failed') { tries++; since = performance.now(); hang(); note = tries > 1 ? 'The two of you can’t reach each other from here. Some internet connections block it.' : `Lost ${called(true)}. Trying again…`; set('lost'); if (role === 'guest') beat(); } };
-    return mine;
+  // A connection, the same at both ends. It opens with nothing but words on it: no voice and no movements until the host has said yes.
+  // Nothing is said, and nothing heard is acted on, until both ends have proved to each other that they have the code (prove, in src/link.js).
+  function open(cid) {
+    const pc = new RTCPeerConnection({ ...ICE, bundlePolicy: 'max-bundle' }), c = { cid, pc, at: performance.now(), proven: false, answered: false, words: pc.createDataChannel('words', { negotiated: true, id: 0 }), moves: pc.createDataChannel('moves', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 }) }, early = [];
+    const take = (d) => { let m; try { m = JSON.parse(d); } catch { return; } if (!c.dead && m && typeof m === 'object') heard(c, m).catch((e) => { console.warn(e); lose(c); }); };
+    c.words.addEventListener('message', (e) => { if (c.proven) take(e.data); else if (early.length < 8) early.push(e.data); }); c.words.addEventListener('close', () => lose(c));
+    c.words.addEventListener('open', () => { c.met = true; line?.prove(pc, c.words).then(() => { if (c.dead) return; c.proven = true; if (role === 'guest') { line?.close(); say(c, { type: 'knock', id: me, name: M.name }); } early.splice(0).forEach(take); }, () => lose(c)); });
+    c.moves.onmessage = (e) => { if (c !== conn || status !== 'here') return; try { const m = JSON.parse(e.data), h = place(m.h); if (h) last = { p: String(m.p), h, r: place(m.r), l: place(m.l), f: Number.isFinite(m.f) ? m.f : 0, m: !!m.m, at: performance.now() }; } catch { /* a broken one is no loss: another comes in a moment */ } };
+    pc.ontrack = (e) => { if (c === conn) arrived(friend, e.track, e.receiver); }; pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') lose(c); };
+    return c;
   }
-  const wire = (c) => { ch = c; c.onmessage = (e) => { if (ch !== c) return; if (e.data === 'bye') { gone(`${called()} left.`); return; } try { const m = JSON.parse(e.data), h = place(m.h); if (h) last = { p: String(m.p), h, r: place(m.r), l: place(m.l), f: Number.isFinite(m.f) ? m.f : 0, m: !!m.m, at: performance.now() }; } catch { /* a broken one is no loss: another comes in a moment */ } }; };
-  async function call() { // the host's side. The friend's answer comes back through heard
-    const mine = open(), n = ++offer, t = mic?.getAudioTracks()[0]; set('joining'); wire(mine.createDataChannel('moves', { ordered: false, maxRetransmits: 0 })); mine.addTransceiver(t || 'audio', { direction: 'sendrecv' });
-    await mine.setLocalDescription(); await gathered(mine); if (pc !== mine) return; line?.send({ type: 'offer', to: friend.id, n, sdp: mine.localDescription.sdp, name: M.name, look: look('host') });
-    setTimeout(() => { if (pc === mine && mine.connectionState !== 'connected') { hang(); since = performance.now(); note = `Waiting for ${called(true)} to come back…`; set('lost'); } }, 20000);
+  function lose(c) { // it broke, or never worked
+    if (c.dead) return; if (c !== conn) { drop(c); if (c === knock) { next(); changed(); } else if (!c.met && status === 'open' && !knock) { note = 'Somebody tried to come, but the two of you can’t reach each other from here. Some internet connections block it.'; changed(); } return; }
+    hang(); since = performance.now(); if (!c.met) tries++; note = tries > (friend ? 1 : 0) ? 'The two of you can’t reach each other from here. Some internet connections block it.' : `Lost ${called(true)}. Trying again…`; set('lost'); if (role === 'guest') listen();
   }
-  async function heard(m) {
+  async function reach() { // the guest's side: ask to be connected. The answer comes back through introduced
+    const c = conn = open(Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, '0')).join(''));
+    try { await c.pc.setLocalDescription(); await gathered(c.pc); if (c.dead) return; c.hello = c.pc.localDescription; line?.send(c.hello, c.cid); } catch (e) { console.warn(e); lose(c); }
+  }
+  async function introduced({ sdp, connectionId: cid }) {
+    if (role === 'guest') { const c = conn; if (sdp?.type !== 'answer' || c?.cid !== cid || c.answered) return; c.answered = true; try { await c.pc.setRemoteDescription(sdp); } catch { lose(c); } return; }
+    if (role !== 'host' || sdp?.type !== 'offer' || typeof cid !== 'string') return; const had = callers.get(cid); if (had) { if (had.hello) line?.send(had.hello, cid); return; } if (callers.size > 5) return; // asked twice, so the answer got lost
+    const c = open(cid); callers.set(cid, c); try { await c.pc.setRemoteDescription(sdp); await c.pc.setLocalDescription(); await gathered(c.pc); if (c.dead) return; c.hello = c.pc.localDescription; line?.send(c.hello, cid); } catch { lose(c); }
+  }
+  async function call(c) { // the host has said yes: now the voices, and then the movements
+    if (conn && conn !== c) hang(); conn = c; set('joining'); c.pc.addTransceiver(mic?.getAudioTracks()[0] || 'audio', { direction: 'sendrecv' }); await c.pc.setLocalDescription(); say(c, { type: 'offer', sdp: c.pc.localDescription.sdp, name: M.name, look: look('host') });
+  }
+  const here = () => { tries = 0; note = ''; set('here'); };
+  async function heard(c, m) {
     if (role === 'host') {
-      if (m.type === 'knock' && typeof m.id === 'string') {
-        if (friend?.id === m.id) { if (!pc) call(); else if (status === 'here' && pc.connectionState !== 'connected') call(); return; } // someone you already let in, back after losing touch
-        if (no.has(m.id)) { line.send({ type: 'no', to: m.id }); return; } if (friend) { line.send({ type: 'full', to: m.id }); return; }
-        const fresh = knock?.id !== m.id; knock = { id: m.id, name: clean(m.name), look: look('guest', m.id), at: performance.now() }; line.send({ type: 'wait', to: m.id, name: M.name }); if (fresh) { note = ''; ring(knock); changed(); }
+      if (m.type === 'knock' && typeof m.id === 'string' && !c.id) {
+        c.id = m.id; c.name = clean(m.name); c.look = look('guest', m.id); if (friend?.id === c.id) { await call(c); return; } // someone you already let in, back after losing touch
+        if (no.has(c.id)) { refuse(c, 'no'); return; } if (friend) { refuse(c, 'full'); return; } say(c, { type: 'wait', name: M.name }); for (const o of [...callers.values()]) if (o !== c && o.id === c.id) { drop(o); if (o === knock) knock = null; } if (!knock) { note = ''; next(); changed(); }
       }
-      if (m.type === 'answer' && m.n === offer && m.id === friend?.id && pc?.signalingState === 'have-local-offer') pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }).catch(() => {});
-      if (m.type === 'bye') { if (m.id === friend?.id) gone(`${called()} left.`); else if (m.id === knock?.id) { knock = null; changed(); } } return;
+      if (m.type === 'answer' && c === conn && c.pc.signalingState === 'have-local-offer') { await c.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); if (c === conn) here(); }
+      if (m.type === 'bye') { if (c === conn) gone(`${called()} left.`); else { drop(c); if (c === knock) { next(); changed(); } } } return;
     }
-    if (m.to === me) replied = performance.now(); if (m.to !== me && m.type !== 'bye') return; if (m.type === 'bye') { if (!m.to || m.to === me) end('The invitation was closed.'); return; }
+    if (c !== conn) return; if (m.type === 'bye') end(status === 'here' ? `${called()} left.` : 'The invitation was closed.');
     if (m.type === 'no') end('Not right now, they said. Maybe another time.'); if (m.type === 'full') end('Somebody else is already here on this invitation.');
-    if (m.type === 'wait' && !friend) { since = performance.now(); const t = `Waiting for ${clean(m.name) || 'your friend'} to let you in.`; if (note !== t) { note = t; changed(); } }
+    if (m.type === 'wait') { friend = null; note = `Waiting for ${clean(m.name) || 'your friend'} to let you in.`; set('knocking'); }
     if (m.type === 'offer') {
-      friend = { id: 'host', name: clean(m.name), look: m.look }; const mine = open(); set('joining'); mine.ondatachannel = (e) => wire(e.channel);
-      try { await mine.setRemoteDescription({ type: 'offer', sdp: m.sdp }); const [t] = mine.getTransceivers(); t.direction = 'sendrecv'; if (mic) await t.sender.replaceTrack(mic.getAudioTracks()[0]); await mine.setLocalDescription(); await gathered(mine); if (pc === mine) line?.send({ type: 'answer', id: me, n: m.n, sdp: mine.localDescription.sdp }); } catch (e) { if (pc === mine) { hang(); set('lost'); } console.warn(e); }
+      friend = { id: 'host', name: clean(m.name), look: m.look }; set('joining'); await c.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp }); const [t] = c.pc.getTransceivers(); t.direction = 'sendrecv'; if (mic) await t.sender.replaceTrack(mic.getAudioTracks()[0]); await c.pc.setLocalDescription(); if (c === conn) { say(c, { type: 'answer', sdp: c.pc.localDescription.sdp }); here(); }
     }
   }
   return M;
