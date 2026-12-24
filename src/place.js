@@ -46,7 +46,7 @@ const PICTURES = {
   plank: () => paint.sign('', { lines: ['No bar here'], w: 1000, h: 300, size: 150, bg: '#b88450', fg: '#3a2212', border: false, font: 'Lato', weight: 900 }),
   toBar: () => paint.sign('The Runaway Anchor', { w: 1290, h: 260, size: 100 }),
   toClub: () => paint.sign('Own Your Media Club', { w: 1290, h: 260, size: 130, bg: '#f2ebd9', fg: '#1c1b19', font: 'Lato', weight: 900 }),
-  player: pic.player, meters: pic.meters, flip: pic.flip, harp: pic.harp, longcase: pic.longcase, monitor: ({ seal }) => pic.monitor(seal), clock: pic.clock, ...Object.fromEntries(['sunburst', 'blue', 'mahogany', 'cedar', 'cherry'].map((k) => [k, pic.front(k)])), keysDark: () => pic.keys('#1f1d1b'), keysLight: () => pic.keys('#f3ead8'), mat: pic.deskMat, envelope: ({ seal }) => pic.envelope(seal), sheet: pic.sheetMusic, letters: posters.letters, enough: posters.findEnough, dumb: posters.goDumb, meet: posters.meetYourself, print1: () => pic.print(1), print2: () => pic.print(2), keys: pic.typeKeys,
+  player: pic.player, meters: pic.meters, flip: pic.flip, harp: pic.harp, longcase: pic.longcase, monitor: ({ seal }) => pic.monitor(seal), clock: pic.clock, ...Object.fromEntries(['sunburst', 'blue', 'mahogany', 'cedar', 'cherry'].map((k) => [k, pic.front(k)])), keysDark: () => pic.keys('#1f1d1b'), keysLight: () => pic.keys('#f3ead8'), mat: pic.deskMat, envelope: ({ seal }) => pic.envelope(seal), sheet: pic.sheetMusic, letters: posters.letters, enough: posters.findEnough, dumb: posters.goDumb, meet: posters.meetYourself, print1: () => pic.print(1), keys: pic.typeKeys,
 };
 const drawn = {};
 

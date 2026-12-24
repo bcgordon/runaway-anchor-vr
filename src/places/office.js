@@ -67,7 +67,7 @@ export function office(mood = 'sunrays') {
   // four posters for BC's writing, two each side of the door, each under its own brass light
   for (const [kind, x] of [['dumb', -1.87], ['letters', -1.21], ['enough', 1.21], ['meet', 1.87]]) { const w = .5, h = .75, y = 1.54, top = y + h / 2 + .15; frame(wall, kind, w, h, x, y); const p = wall.kit(x, top, 0), turn = [0, 0, Math.PI / 2]; p(new THREE.CylinderGeometry(.03, .03, .012, 18), [0, 0, .008], K.brass, BR, [Math.PI / 2, 0, 0]); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0, .01), V(0, .07, .07), V(0, .055, .15)]), 12, .008, 7), [0, 0, 0], K.brass, BR); p(new THREE.CylinderGeometry(.017, .017, .36, 12), [0, .046, .155], K.brass, BR, turn); p(new THREE.CylinderGeometry(.011, .011, .32, 10), [0, .033, .157], 0xffe3b4, { emit: shine }, turn); wall.lamp(x, top - .02, .24, 0xffd2a0, .62, { spread: .1 }); }
   // a small print between the glass and the door
-  for (const [s, kind] of [[-1, 'print1']]) { const a = .36, z = 1.93, d = Math.cos(a) * (R - .11), y = CY + Math.sin(a) * (R - .11), q = kit(s * d, y, z, -s * Math.PI / 2), tip = [a, 0, 0]; q(RB(.47, .37, .03, .008, 1), [0, 0, 0], 0x3a2820, {}, tip); t.pics.push({ kind, w: .4, h: .297, p: [s * (d - Math.cos(a) * .018), y - Math.sin(a) * .018, z], r: [a, -s * Math.PI / 2, 0] }); }
+  { const s = -1, kind = 'print1', a = .36, z = 1.93, d = Math.cos(a) * (R - .11), y = CY + Math.sin(a) * (R - .11), q = kit(s * d, y, z, -s * Math.PI / 2), tip = [a, 0, 0]; q(RB(.47, .37, .03, .008, 1), [0, 0, 0], 0x3a2820, {}, tip); t.pics.push({ kind, w: .4, h: .297, p: [s * (d - Math.cos(a) * .018), y - Math.sin(a) * .018, z], r: [a, -s * Math.PI / 2, 0] }); }
 
   t.rug(...P.rug, 2.5, 2.28); let arm, record, screen;
   // ---- the desk, seen from the chair. The computer in the middle, the typewriter off to the right.
@@ -134,7 +134,7 @@ export function office(mood = 'sunrays') {
   const dial = t.dialWall(.742, 1.42, Z1 - .075, Math.PI);
 
   const ground = (x, z) => Math.abs(x) < 2.15 && z > Z0 + .3 && z < Z1 - .25 ? 0 : null;
-  return { ...t, seats, otters, parts: { arm, flap: { p: [P.clock[0], 0, P.clock[1] + DOOR.w / 2] } }, record, deck: { screen }, ground, size: R, exposure: 1.6, deep: power.deep, fill: power.fill || [.026, .03, .03].map((f) => f * (mood === 'blue' ? .6 : 1)), shine: { min: [-2.5, 0, Z0], max: [2.5, 3.7, Z1], eye: [0, 1.5, .1], amount: .8 }, 
+  return { ...t, seats, otters, parts: { arm, flap: { p: [P.clock[0], 0, P.clock[1] + DOOR.w / 2] } }, record, deck: { screen }, under: [P.clock[0] - .27, P.clock[1] - .3, 2.4, P.clock[1] + .3], ground, size: R, exposure: 1.6, deep: power.deep, fill: power.fill || [.026, .03, .03].map((f) => f * (mood === 'blue' ? .6 : 1)), shine: { min: [-2.5, 0, Z0], max: [2.5, 3.7, Z1], eye: [0, 1.5, .1], amount: .8 }, 
     sun: { dir: SUN, color: [2.6, 2.9, 2.3].map((c) => c * power.sun), soft: .05 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) }, aquarium: { p: [0, 1.2, -.6], r: 7.3, dir: SUN, shafts: [[-1.2, -1.3, .6], [.9, -1.5, .5], [-.9, .3, .5], [.35, .9, .7], [.2, -.6, .45], [1.0, 1.3, .4], [-.3, 1.5, .55]] },
     moods: MOODS, first: 'sunrays', dial, doors: [{ to: 'bar', at: 'office', name: 'Back to the bar', box: [-.56, 0, Z1 - .24, .56, 2.1, Z1] }], spots: { start: [0, 1.75, 0] } };
 }
