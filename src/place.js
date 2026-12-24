@@ -17,7 +17,7 @@ const once = (f) => { let v; return () => (v ??= f()); };
 const TEX = {
   books: once(nk.books), quilt: once(nk.quilt), print: once(nk.print),
   wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), rug: once(paint.rug), clubRug: once(pic.clubRug), sleeves: once(pic.sleeves), spines: once(pic.spines),
-  sand: once(() => pic.speck(.16, 5000, 2.2)), bark: once(() => paint.wood(16, .3)), sea: once(() => deep({ W: 512, H: 512, wreck: false })), reef: once(() => deep({ mirror: true, sun: .5 })), open: once(() => deep({ mirror: true, sun: .5, reef: false })), bar: once(pic.barFromLobby), club: once(pic.clubFromLobby), beams: once(pic.beams),
+  sand: once(() => pic.speck(.16, 5000, 2.2)), bark: once(() => paint.wood(16, .3)), sea: once(() => deep({ W: 512, H: 512, wreck: false })), reef: once(() => deep({ mirror: true, sun: .5 })), open: once(() => deep({ mirror: true, sun: .5, reef: false })), beams: once(pic.beams),
   wide: once(() => deep({ W: 2048, H: 586, reef: false, sun: [.56, .2, .84, .37, .72, .05, .95] })),
 };
 const SURFACES = { // map: texture. shine: how much of the room it reflects. blur: how soft that reflection is
@@ -40,6 +40,13 @@ void main() {`).replace('#include <envmap_fragment>', THREE.ShaderChunk.envmap_f
   };
 }
 
+// Leaves round holes in a wall, for portholes you can really see out of. Only what is behind the pane goes, so whatever stands in front of it stays whole.
+function pierce(m, holes) {
+  const n = new THREE.Vector3(), cuts = holes.map(({ p, r, w }) => { n.set(0, 0, 1).applyEuler(new THREE.Euler(...r, 'YXZ')); return `p = vAt - ${vec3(p)}; a = dot(p, ${vec3(n.toArray())}); if (a < 0. && a > -.4 && dot(p, p) - a * a < ${((w / 2) ** 2).toFixed(4)}) discard;`; });
+  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vAt;\nvoid main() {\n  vAt = position;'); sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec3 vAt;\nvoid main() {\n  vec3 p; float a;\n  ${cuts.join('\n  ')}`); }; m.customProgramCacheKey = () => `pierce${cuts.length}`;
+}
+const vec3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(', ')})`;
+
 const PICTURES = {
   seal: ({ seal }) => { const [c, g] = paint.canvas(600, 600); g.fillStyle = '#f3ead8'; g.beginPath(); g.arc(300, 300, 298, 0, 7); g.fill(); g.drawImage(seal, 4, 4, 592, 592); return paint.texture(c); },
   oym: ({ oym }) => { const [c, g] = paint.canvas(960, 960); g.drawImage(oym, 0, 0, 960, 960); return paint.texture(c); },
@@ -59,14 +66,15 @@ export function buildPlace(name, images) {
     const p = parts[key], g = new THREE.BufferGeometry(), col = new Uint16Array(p.pos.length), piece = key.includes(':') ? key.split(':')[0] : null, surface = key.split(':').at(-1), s = SURFACES[surface];
     for (let i = 0; i < col.length; i++) col[i] = linear[light[at + i]]; lit.push([col, at]); at += col.length;
     g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3, true)); if (s.map) g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); if (s.shine) g.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1));
-    const map = name === 'pit' && surface === 'rug' ? 'clubRug' : s.map, m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, map: map ? TEX[map]() : null, side: s.both ? THREE.DoubleSide : THREE.FrontSide })); m.name = key; if (s.shine) shiny.push([m.material, s.shine * (def.shine.amount || 1), s.blur || 3.5, ['flap', 'wheel'].includes(piece) ? { eye: def.shine.eye } : def.shine]); // a hidden door swings out of the room, so its reflections don't look for the walls
+    const map = name === 'pit' && surface === 'rug' ? 'clubRug' : s.map, m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, map: map ? TEX[map]() : null, side: s.both ? THREE.DoubleSide : THREE.FrontSide })); m.name = key; if (key === 'plain' && def.pics?.some((q) => q.view)) pierce(m.material, def.pics.filter((q) => q.view)); if (s.shine) shiny.push([m.material, s.shine * (def.shine.amount || 1), s.blur || 3.5, ['flap', 'wheel'].includes(piece) ? { eye: def.shine.eye } : def.shine]); // a hidden door swings out of the room, so its reflections don't look for the walls
     if (piece) { const P = def.parts[piece].p; pieces[piece] ||= new THREE.Group(); pieces[piece].position.set(...P); g.translate(-P[0], -P[1], -P[2]); pieces[piece].add(m); group.add(pieces[piece]); } else group.add(m);
   }
   if (at !== light.length) console.warn(`${name} has changed since its light was worked out. Run: npm run bake -- ${name}`);
 
   const flat = (geo, map, o = {}) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, ...o })), add = (m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); group.add(m); return m; };
-  let screen = null; for (const q of def.pics || []) { // portholes look out on their own bit of sea
-    if (q.kind === 'port') { const g = new THREE.CircleGeometry(q.w / 2, 32), u = g.attributes.uv, x = .15 + Math.abs(q.p[2] * .37 + q.p[0]) % .5, y = .35; for (let i = 0; i < u.count; i++) if (q.view) u.setXY(i, q.at[0] + (u.getX(i) - .5) * q.w / 8.6, q.at[1] + (u.getY(i) - .5) * q.h / 2.15); else u.setXY(i, x + u.getX(i) * .28, y + u.getY(i) * .28); const m = add(flat(g, TEX[q.view || 'sea']()), ...q.p); m.rotation.set(...q.r, 'YXZ'); hung.push(m); continue; }
+  let screen = null; for (const q of def.pics || []) {
+    if (q.kind === 'port' && q.view) { const tube = add(new THREE.Mesh(new THREE.CylinderGeometry(q.w / 2, q.w / 2, .13, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0, -.06), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: pic.tunnel() })), ...q.p); tube.name = 'porthole'; hung.push(tube); tube.rotation.set(...q.r, 'YXZ'); continue; } // the wall is open here: see pierce
+    if (q.kind === 'port') { const g = new THREE.CircleGeometry(q.w / 2, 32), u = g.attributes.uv, x = .15 + Math.abs(q.p[2] * .37 + q.p[0]) % .5, y = .35; for (let i = 0; i < u.count; i++) u.setXY(i, x + u.getX(i) * .28, y + u.getY(i) * .28); const m = add(flat(g, TEX.sea()), ...q.p); m.rotation.set(...q.r, 'YXZ'); hung.push(m); continue; }
     const m = add(flat(new THREE.PlaneGeometry(q.w, q.h), drawn[q.kind] ||= PICTURES[q.kind](images), { transparent: true, color: q.kind === 'seal' ? 0xe8dcc8 : 0xffffff }), ...q.p); if (q.kind === 'monitor') screen = m; if (!['monitor', 'clock', 'toLobby'].includes(q.kind)) hung.push(m); m.lamplit = name === 'landing' || ['letters', 'enough', 'dumb', 'meet', 'sunburst', 'blue', 'mahogany', 'cedar', 'cherry', 'keys', 'envelope', 'meters', 'flip', 'oym'].includes(q.kind); m.rotation.set(...q.r, 'YXZ');
   }
   const rays = [], sea = new THREE.Group(), ctx = { parent: group, hung, tick }; group.add(sea); // rays: sun rays that come and go with the lighting. sea: what is outside, which is left out when a hidden nook is seen from the room next to it
@@ -83,7 +91,9 @@ export function buildPlace(name, images) {
   }
   if (def.openWater) openWater({ flat, add, tick, hung, rays, sea: TEX.wide(), beams: TEX.beams() }), pastPortholes(ctx, [.5, 1, .2]);
   if (def.window) { // the big round window
-    const { p, r } = def.window; hung.push(add(flat(new THREE.CylinderGeometry(r * 5, r * 5, r * 10, 48, 1, true, Math.PI / 2, Math.PI), TEX.open(), { side: THREE.BackSide }), p[0], p[1] + 2, p[2] + 1.1)); throughWindow(ctx, def.window, def.shafts?.dir);
+    const { p, r } = def.window; // its water goes all the way round, for the portholes in the sides
+    for (const back of [0, 1]) { const g = new THREE.CylinderGeometry(r * 5, r * 5, r * 10, 48, 1, true, Math.PI / 2 + back * Math.PI, Math.PI), u = g.attributes.uv; if (back) for (let i = 0; i < u.count; i++) u.setX(i, 1 - u.getX(i)); const m = add(flat(g, TEX.open(), { side: THREE.BackSide }), p[0], p[1] + 2, p[2] + 1.1); hung.push(m); }
+    throughWindow(ctx, def.window, def.shafts?.dir);
   }
   if (def.helmet) { // glass over the diving helmet's windows, and three small fish that live in it
     const { p, r, wins } = def.helmet, [c, g] = paint.canvas(128, 128), q = g.createLinearGradient(0, 0, 128, 110); for (const [t, a] of [[0, .04], [.28, .06], [.34, .34], [.44, .26], [.48, .05], [.6, .14], [.66, .04], [1, .04]]) q.addColorStop(t, `rgba(240,255,252,${a})`); g.fillStyle = q; g.fillRect(0, 0, 128, 128); const pane = paint.texture(c);
