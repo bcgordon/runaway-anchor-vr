@@ -11,6 +11,7 @@ import { openWater } from './outside.js';
 import { allRound, throughWindow, pastPortholes, behindAnchor, ridePast, inHelmet, overhead } from './sea/life.js';
 import { honeyed } from './sea/honey.js';
 import * as slabs from './worlds/surfaces.js';
+import { lookout } from './sea/lookout.js';
 import { lightAt } from './lightat.js';
 import { thinned } from './thin.js';
 
@@ -27,7 +28,7 @@ const TEX = {
   top_oym: once(() => playerTop('oym')), top_type: once(() => playerTop('type')),
   books: once(nk.books), quilt: once(nk.quilt), print: once(nk.print),
   wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), rug: once(paint.rug), clubRug: once(pic.clubRug), persian: once(pic.persian), sleeves: once(pic.sleeves), spines: once(pic.spines),
-  sand: once(() => pic.speck(.16, 5000, 2.2)), bark: once(() => paint.wood(16, .3)), sea: once(() => deep({ W: 512, H: 512, wreck: false })), reef: once(() => deep({ mirror: true, sun: .5 })), open: once(() => deep({ mirror: true, sun: .5, reef: false })), beams: once(pic.beams),
+  sand: once(() => pic.speck(.16, 5000, 2.2)), bark: once(() => paint.wood(16, .3)), reef: once(() => deep({ mirror: true, sun: .5 })), open: once(() => deep({ mirror: true, sun: .5, reef: false })), beams: once(pic.beams),
   wide: once(() => deep({ W: 2048, H: 586, reef: false, sun: [.56, .2, .84, .37, .72, .05, .95] })),
 };
 const SURFACES = { // map: texture. shine: how much of the room it reflects. blur: how soft that reflection is
@@ -39,8 +40,9 @@ const SURFACES = { // map: texture. shine: how much of the room it reflects. blu
 const linear = Float32Array.from({ length: 256 }, (_, i) => 65535 * (i / 255) ** 2.2), vec = (a) => `vec3(${a.map((n) => n.toFixed(2)).join(', ')})`;
 
 // Reflections land where they should for the size of the room, and are softened the way varnish does it.
+// box.calm: a corner of the room, { min, max, k }, where the polish is worn down to k of what it is elsewhere
 function polish(m, env, shine, blur, box) {
-  m.envMap = env; m.combine = THREE.MixOperation; m.reflectivity = shine; m.needsUpdate = true; m.customProgramCacheKey = () => `polish${blur}${box.min}${box.max}`;
+  m.envMap = env; m.combine = THREE.MixOperation; m.reflectivity = shine; m.needsUpdate = true; m.customProgramCacheKey = () => `polish${blur}${box.min}${box.max}${!!box.calm}`;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vAt;\nvoid main() {\n  vAt = (modelMatrix * vec4(position, 1.)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec3 vAt;
@@ -48,7 +50,7 @@ vec3 toWall(vec3 r) {
   ${box.min ? `vec3 d = max((${vec(box.max)} - vAt) / r, (${vec(box.min)} - vAt) / r);
   return vAt + r * max(0., min(d.x, min(d.y, d.z))) - ${vec(box.eye)};` : 'return r;'}
 }
-void main() {`).replace('#include <envmap_fragment>', THREE.ShaderChunk.envmap_fragment.replace(/textureCube\( envMap, (.*) \);/, `textureCube( envMap, envMapRotation * toWall( reflectVec ), ${blur.toFixed(1)} );`));
+void main() {`).replace('#include <envmap_fragment>', THREE.ShaderChunk.envmap_fragment.replace(/textureCube\( envMap, (.*) \);/, `textureCube( envMap, envMapRotation * toWall( reflectVec ), ${blur.toFixed(1)} );`).replaceAll('specularStrength * reflectivity', box.calm ? `specularStrength * reflectivity * (all(greaterThan(vAt, ${vec(box.calm.min)})) && all(lessThan(vAt, ${vec(box.calm.max)})) ? ${box.calm.k.toFixed(2)} : 1.)` : 'specularStrength * reflectivity'));
   };
 }
 
@@ -73,22 +75,22 @@ export function buildPlace(name, images) {
   const def = PLACES[name](), parts = def.b.merge(), group = new THREE.Group(), shiny = [], pieces = {}, tick = [], gloss = [];
   group.name = name;
   const read = (mood, plan) => lights[`./light/${name}${plan && plan !== def.plans[0] ? '-' + plan : ''}${mood ? '@' + mood : ''}.bin`], sets = {}, moods = def.moods && Object.keys(def.moods), first = def.first ? moods.indexOf(def.first) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
+  const buffed = (piece, surface) => { const k = def.parts?.[piece]?.shine; return k?.[surface] ?? (typeof k === 'number' ? k : def.shine.amount ?? 1); }; // how much of its polish a surface has here: a piece can have its own, for everything or by surface
   for (const key of Object.keys(parts)) {
     if (key === 'ghost') continue; // only there to throw light
     const p = parts[key], g = new THREE.BufferGeometry(), col = new Uint16Array(p.pos.length), front = key.includes(':') ? key.split(':')[0] : null, set = def.plans?.includes(front) ? front : null, piece = set ? null : front, surface = key.split(':').at(-1), s = SURFACES[surface];
     for (let i = 0; i < col.length; i++) col[i] = linear[light[at + i]]; const tones = new THREE.BufferAttribute(col, 3, true); lit.push([col, at, tones]); at += col.length;
     g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('color', tones); if (s.map) g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); if (s.shine) g.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1));
-    const map = surface === 'rug' ? { pit: 'clubRug', office: 'persian' }[name] || 'rug' : s.map, m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, map: map ? TEX[map]() : null, side: s.both ? THREE.DoubleSide : THREE.FrontSide })); m.name = key; if (key === 'plain' && def.pics?.some((q) => q.view)) pierce(m.material, def.pics.filter((q) => q.view)); if (s.shine) shiny.push([m.material, s.shine * (def.parts?.[piece]?.shine ?? def.shine.amount ?? 1), s.blur || 3.5, ['flap', 'wheel'].includes(piece) || def.parts?.[piece]?.shine ? { eye: def.shine.eye } : def.shine]); // a hidden door swings out of the room, and the Music Room lies beyond it, so their reflections don't look for the walls
+    const map = surface === 'rug' ? { pit: 'clubRug', office: 'persian' }[name] || 'rug' : s.map, m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, map: map ? TEX[map]() : null, side: s.both ? THREE.DoubleSide : THREE.FrontSide })); m.name = key; if (key === 'plain' && def.pics?.some((q) => q.view)) pierce(m.material, def.pics.filter((q) => q.view)); if (s.shine) shiny.push([m.material, s.shine * (buffed(piece, surface)), s.blur || 3.5, ['flap', 'wheel'].includes(piece) || def.parts?.[piece]?.shine ? { eye: def.shine.eye } : def.shine]); // a hidden door swings out of the room, and the Music Room lies beyond it, so their reflections don't look for the walls
     const less = (o) => (o?.cells[surface] ? thinned(m, { ...o, cell: o.cells[surface] }) : m);
     if (piece) { const P = def.parts[piece].p; pieces[piece] ||= new THREE.Group(); pieces[piece].position.set(...P); g.translate(-P[0], -P[1], -P[2]); pieces[piece].add(less(def.thin?.[piece])); group.add(pieces[piece]); } else group.add(less(def.thin?.room));
-    if (set) { (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } gloss.push([m.material, s.shine * (def.parts?.[piece]?.shine ?? def.shine.amount ?? 1) || 0]);
+    if (set) { (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } gloss.push([m.material, s.shine * (buffed(piece, surface)) || 0]);
   }
   if (at !== light.length) console.warn(`${name} has changed since its light was worked out. Run: npm run bake -- ${name}`);
 
   const flat = (geo, map, o = {}) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, ...o })), add = (m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); group.add(m); return m; };
   let screen = null; for (const q of def.pics || []) {
     if (q.kind === 'port' && q.view) { const tube = add(new THREE.Mesh(new THREE.CylinderGeometry(q.w / 2, q.w / 2, .13, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0, -.06), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: pic.tunnel() })), ...q.p); tube.name = 'porthole'; hung.push(tube); tube.rotation.set(...q.r, 'YXZ'); continue; } // the wall is open here: see pierce
-    if (q.kind === 'port') { const g = new THREE.CircleGeometry(q.w / 2, 32), u = g.attributes.uv, x = .15 + Math.abs(q.p[2] * .37 + q.p[0]) % .5, y = .35; for (let i = 0; i < u.count; i++) u.setXY(i, x + u.getX(i) * .28, y + u.getY(i) * .28); const m = add(flat(g, TEX.sea()), ...q.p); m.rotation.set(...q.r, 'YXZ'); m.wet = true; hung.push(m); continue; }
     const m = add(flat(new THREE.PlaneGeometry(q.w, q.h), drawn[q.kind] ||= PICTURES[q.kind](images), { transparent: true, color: q.kind === 'seal' ? 0xe8dcc8 : 0xffffff }), ...q.p); if (q.kind === 'monitor') screen = m; if (!['monitor', 'clock', 'toLobby'].includes(q.kind)) hung.push(m); m.lamplit = name === 'landing' || ['letters', 'enough', 'dumb', 'meet', 'sunburst', 'blue', 'mahogany', 'cedar', 'cherry', 'keys', 'envelope', 'meters', 'flip', 'oym', 'longcase'].includes(q.kind); if (q.piece) pieces[q.piece].add(m), m.position.sub(pieces[q.piece].position); // a picture on something that swings goes with it
     if (q.kind === 'harp') m.spot = new THREE.Vector3(q.p[0], q.p[1] + .04, q.p[2]); // the strings lie inside the piano, so they are as dark as it is
     m.rotation.set(...q.r, 'YXZ');
@@ -120,6 +122,7 @@ export function buildPlace(name, images) {
   if (def.column) { const { r1, y0, y1 } = def.column, [c, g] = paint.canvas(256, 256), im = g.createImageData(256, 256); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const u = x / 128 - 1, e = Math.max(0, 1 - Math.abs(u) ** 2.2) ** 1.6, v = .72 + .28 * Math.sin(u * 9 + 1) * Math.sin(u * 23); im.data.set([190, 255, 238, 255 * v * e * (1 - y / 255) ** .7 * .5], (y * 256 + x) * 4); } g.putImageData(im, 0, 0); // daylight falling down the book tower
     const m = add(flat(new THREE.PlaneGeometry(r1 * 2.3, y1 - y0), paint.texture(c), { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 0, (y0 + y1) / 2, 0), look = new THREE.Vector3(); m.renderOrder = 5; rays.push([m, 1]); m.onBeforeRender = (_, __, camera) => { look.setFromMatrixPosition(camera.matrixWorld); m.parent.worldToLocal(look); m.rotation.y = Math.atan2(look.x, look.z); m.updateMatrixWorld(); }; }
   outside(dry);
+  for (const o of def.lookouts || []) group.add(lookout(o, { water: TEX.open(), hung, tick }));
   let turning = null; if (def.record) { const { p, s } = def.record, disc = new THREE.Group(); disc.position.set(...p); group.add(disc); const both = { side: THREE.DoubleSide }; disc.add(flat(new THREE.RingGeometry(.05 * s, .15 * s, 72).rotateX(-Math.PI / 2), pic.grooves(), both)); { const e = flat(new THREE.CylinderGeometry(.15 * s, .15 * s, .0026 * s, 72, 1, true), null, { color: 0x131110, ...both }); e.position.y = -.0013 * s; disc.add(e); } const l = flat(new THREE.CircleGeometry(.053 * s, 36).rotateX(-Math.PI / 2), pic.label(), both); l.position.y = .002; disc.add(l); const sheen = add(flat(new THREE.CircleGeometry(.15 * s, 48).rotateX(-Math.PI / 2), pic.sheen(), { transparent: true, opacity: .5, depthWrite: false }), p[0], p[1] + .001, p[2]); sheen.renderOrder = 1; turning = { disc, label: l, sheen }; }
   if (def.kind === 'sunset') group.add(pic.evening());
   if (def.kind === 'ride') {
@@ -127,7 +130,7 @@ export function buildPlace(name, images) {
     ridePast({ parent: pieces.sea, tick });
   }
   const place = { name, def, group, sea, turning, monitor: screen, hung, sleeves: group.getObjectByName('sleeves'), pieces, tick, stools: def.seats, solids: def.b.solids, blocks: def.b.blocks, doors: def.doors, spots: def.spots, ground: def.ground, env: null, tone: () => new THREE.Color(name === 'island' ? 0xffe6cc : 0xffffff) }; // tone(p): the light on anything carried to that spot
-  if (name === 'bar') Object.assign(place, hangPictures(group, images, { reef: TEX.reef(), sea: TEX.sea() }, hung));
+  if (name === 'bar') Object.assign(place, hangPictures(group, images, { reef: TEX.reef() }, hung));
   if (name === 'bar') { const from = hung.length; behindAnchor(ctx); outside(from); }
 
   // Takes one look round, and gives it to everything polished as its reflection.
@@ -144,7 +147,7 @@ export function buildPlace(name, images) {
     place.moodNames = moods.map((k) => def.moods[k].name); place.moodAt = (uv) => { const a = Math.atan2(uv.x - .5, uv.y - .5); return Math.floor(((a + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2) * n); };
     const tint = (k) => new THREE.Color().setRGB(...def.moods[k].dim, THREE.SRGBColorSpace), warm = new THREE.Color(0xfff4e2), lamplit = (k) => tint(k).lerp(warm, .3 + .5 * (def.moods[k].lamps ?? 0)), white = new THREE.Color(1, 1, 1), gold = new THREE.Color(1, .4, .05); // a poster under its own lamp stays brighter than the room
     const look = (k) => ({ mood: k, dry: tint(k), lamplit: lamplit(k), wet: def.moods[k].honey ? white : tint(k), honey: def.moods[k].honey || 0, rays: def.moods[k].rays, print: def.moods[k].print ?? 1 }), of = (m) => (m.wet ? 'wet' : m.lamplit ? 'lamplit' : 'dry'), on = (m, a) => (m.spot ? (m.lit ||= {})[a.mood] ||= glow(a.mood, m.spot, new THREE.Color()) : a[of(m)]);
-    for (const m of hung) if (m.wet && m.material) honeyed(m.material, honey);
+    for (const m of hung) if ((m.wet || m.honey) && m.material) honeyed(m.material, honey);
     const dress = (a, b, t) => { // everything that isn't baked: the pictures, the sea, the sun rays and the signs, t of the way from one lighting to the next
       const mix = (k) => a[k] + (b[k] - a[k]) * t, shine = mix('rays'); honey.value = mix('honey'); for (const m of hung) m.material.color.lerpColors(on(m, a), on(m, b), t);
       for (const [m, o] of rays) { m.material.opacity = o * shine; m.visible = shine > .001; m.material.color.lerpColors(white, gold, honey.value); }

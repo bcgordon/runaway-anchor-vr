@@ -34,8 +34,8 @@ attribute vec3 flap; attribute vec3 color;
 attribute vec4 ride; // phase, how fast it beats, shade, how hard it is turning
 #endif
 uniform float t, swim, heave, flapK; varying vec2 vUv; varying vec3 vN, vP, vC;
-void main() {
-  vec3 p = position, n = normal; vUv = uv; vC = color; float ph = t, turn = 0.;
+void main() { // the hair added to a normal keeps one of no length from spoiling the room's reflections
+  vec3 p = position, n = normal + vec3(0., 1e-5, 0.); vUv = uv; vC = color; float ph = t, turn = 0.;
 #ifdef INST
   ph = ride.x + t * ride.y; turn = ride.w; vC *= ride.z;
 #endif
@@ -53,11 +53,11 @@ void main() {
 }`, fragmentShader: `
 uniform sampler2D map; uniform vec3 tone, sun, water; uniform float t, gloss, sheen, fog, key, lace, thin; varying vec2 vUv; varying vec3 vN, vP, vC;
 void main() {
-  vec3 base = texture2D(map, vUv).rgb * vC, N = normalize(vN); if (!gl_FrontFacing) N = -N; vec3 E = cameraPosition - vP; float d = length(E); E /= d;
+  vec3 base = texture2D(map, vUv).rgb * vC, N = normalize(vN + vec3(0., 1e-5, 0.)); if (!gl_FrontFacing) N = -N; vec3 E = cameraPosition - vP; float d = length(E); E /= d;
   float up = N.y * .5 + .5, l = dot(N, sun), lit = max(0., l * .75 + .25), film = thin * step(vUv.y, .5) * step(vUv.x, .93); lit = mix(lit, .35 + .65 * abs(l), film); up = mix(up, .62, film);
   vec2 g = (vP.xz - sun.xz / sun.y * vP.y) * 2.3; g += vec2(sin(g.y * 1.3 + t * .7), sin(g.x * 1.1 - t * .6)) * .6; float ca = 1. - abs(sin(g.x + sin(g.y * .8 + t * .5))), cb = 1. - abs(sin(g.y * 1.2 + sin(g.x * .7 - t * .45))); float c = pow(max(ca, cb), 5.) + ca * cb * .5; // the net of light that ripples throw
   vec3 L = mix(vec3(.28, .45, .50), vec3(.78, .94, .90), up * (.45 + .55 * up)) + key * vec3(1., .97, .82) * lit * (1. - lace * .45 + lace * c * smoothstep(.0, .6, l + .1));
-  float rim = pow(1. - max(0., dot(N, E)), 3.); vec3 col = base * L + vec3(.25, .62, .62) * rim * (.12 + .3 * up);
+  float rim = pow(1. - clamp(dot(N, E), 0., 1.), 3.); vec3 col = base * L + vec3(.25, .62, .62) * rim * (.12 + .3 * up);
   vec3 H = normalize(sun + E); col += vec3(1., .98, .9) * gloss * pow(max(0., dot(N, H)), 28.); float s = dot(N, E); col += sheen * (.5 + .5 * cos(6.28 * (s * 1.1 + vec3(.0, .28, .55)))) * vec3(.4, .5, .55) * rim * 1.4;
   float far = max(0., d - 1.) * fog; col = mix(col, water, 1. - exp(-far - lace * 4. * far * far)); // the sea bed goes sooner, so that you never see it end
   gl_FragColor = vec4(col * tone, 1.);

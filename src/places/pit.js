@@ -100,7 +100,7 @@ export function pit(mood = 'whiskey') {
   const dial = t.dialWall(...on(.213, R - .06, 1.46).toArray(), .213 + Math.PI);
 
   // ---- the way out, behind you as you come in
-  b.box(0, 1.1, R - .07, 1.24, 2.24, .1, K.walnut, W); b.box(0, 1.08, R - .11, 1.06, 2.12, .08, 0x1e3f5c, { step: .2 }); for (const x of [-.6, .6]) b.box(x, 1.1, R - .13, .07, 2.24, .1, K.brass, BR); b.box(0, 2.22, R - .13, 1.27, .07, .1, K.brass, BR); add(new THREE.TorusGeometry(.2, .03, 8, 36), K.brass, { ...BR, at: [0, 1.6, R - .16] }); add(new THREE.SphereGeometry(.04, 12, 10), K.brass, { ...BR, at: [.4, 1.02, R - .18] }); t.pics.push({ kind: 'port', w: .4, h: .4, p: [0, 1.6, R - .155], r: [0, Math.PI, 0] }); lamp(0, 2.5, 3.3, 0xffcf98, .9, { spread: .15 });
+  b.box(0, 1.1, R - .07, 1.24, 2.24, .1, K.walnut, W); b.box(0, 1.08, R - .11, 1.06, 2.12, .08, 0x1e3f5c, { step: .2 }); for (const x of [-.6, .6]) b.box(x, 1.1, R - .13, .07, 2.24, .1, K.brass, BR); b.box(0, 2.22, R - .13, 1.27, .07, .1, K.brass, BR); add(new THREE.TorusGeometry(.2, .03, 8, 36), K.brass, { ...BR, at: [0, 1.6, R - .16] }); add(new THREE.SphereGeometry(.04, 12, 10), K.brass, { ...BR, at: [.4, 1.02, R - .18] }); lamp(0, 2.5, 3.3, 0xffcf98, .9, { spread: .15 });
 
   b.block(-.6, -.5, -.6, .6, T, .6); b.block(-1.6, -.5, -2.55, 1.6, .38, -1.62, false); for (const q of [-1, 1]) b.block(q > 0 ? 1.62 : -2.55, -.5, -1.6, q > 0 ? 2.55 : -1.62, .38, 1.6, false);
   const ground = (x, z) => { const r = Math.hypot(x, z); if (r < 1.5) return -.5; if (z > 0 && Math.abs(x) < .48 && r < 2.78) return -.5 + .5 * THREE.MathUtils.smoothstep(z, 1.75, 2.5); return r > 2.72 && r < R - .3 ? 0 : null; };
@@ -109,5 +109,5 @@ export function pit(mood = 'whiskey') {
     parts: { flap: hinge, arm: player.arm, desk: { p: [0, 0, 0] }, reelA: { p: [.58, 1.03, -3.61] }, reelB: { p: [.82, 1.03, -3.61] } },
     record: player.record, stand: [0, T + .024 + .158, -.475], drum: [-.61, -.5, -.61, .61, T + .03, .61], slots, crates, screen, drinks, meters: [[-.2075, .678, -3.538], [-.0525, .678, -3.538]], skylight: { y: 4.1, r: 1.5 },
     aquarium: { p: [0, .7, 0], r: 8.9, clear: [SECRET, .34], span: 1.97, dir: V(.1, 1, -.05).normalize().toArray(), shafts: [[-.1, .1, .9], [-.75, -.4, .5], [.55, .5, .55], [.35, -.75, .4]] },
-    moods: MOODS, dial, doors: [{ to: 'landing', at: 'club', name: 'Back to the lobby', box: [-.6, 0, R - .3, .6, 2.2, R] }], spots: { start: [0, 3.35, 0], berth: [Math.sin(SECRET) * 2.8 + Math.cos(face) * .25, Math.cos(SECRET) * 2.8 - Math.sin(face) * .25, SECRET] } };
+    lookouts: [{ p: [0, 1.6, R - .18], ry: Math.PI, r: .2, bend: 0, door: 0xb23a22 }], moods: MOODS, dial, doors: [{ to: 'landing', at: 'club', name: 'Back to the lobby', box: [-.6, 0, R - .3, .6, 2.2, R] }], spots: { start: [0, 3.35, 0], berth: [Math.sin(SECRET) * 2.8 + Math.cos(face) * .25, Math.cos(SECRET) * 2.8 - Math.sin(face) * .25, SECRET] } };
 }
