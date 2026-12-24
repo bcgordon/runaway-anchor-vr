@@ -5,14 +5,13 @@ import { COVER } from './layout.js';
 import { press, tune } from './sounds.js';
 
 // The piece of wall that comes down over the bar's big screen, with a picture on it. The wall lamp to its left works it: it tips, like a lever.
-// Its shapes and light are part of the room (layout.js, `cover:`). To hang another picture (4 by 5), change night-shift.svg and TITLE.
-const TITLE = 'The Night Shift', kept = memory('runaway-anchor-cover'), MS = 2400, gentle = (t) => t * t * (3 - 2 * t);
+// Its shapes and light are part of the room (layout.js, `cover:`). To hang another picture (4 by 5), change runaway.svg.
+const kept = memory('runaway-anchor-cover'), MS = 2400, gentle = (t) => t * t * (3 - 2 * t);
 
 export function cover(place, picture, { say, over, calm, hide, done }) {
-  const { x, z, w, y0, y1, rise, picture: q, title, lamp: at } = COVER, { cover: wall, sconce } = place.pieces;
+  const { x, z, w, y0, y1, rise, picture: q, lamp: at } = COVER, { cover: wall, sconce } = place.pieces;
   const hang = (map, W, H, y, o = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map, ...o })); m.position.set(x + .03, y, z); m.rotation.y = Math.PI / 2; wall.add(m); return m; }, art = []; // always bright: it has its own light
   { const [c, g] = canvas(1040, 1300); g.drawImage(picture, 0, 0, 1040, 1300); art.push(hang(texture(c), q.w, q.h, q.y)); }
-  { const [c, g] = canvas(1620, 200), gold = g.createLinearGradient(0, 40, 0, 165); for (const [t, k] of [[0, '#fff0bd'], [.4, '#f0c766'], [.58, '#c98f35'], [1, '#f3d27e']]) gold.addColorStop(t, k); g.textAlign = 'center'; g.textBaseline = 'middle'; let s = 190; do { g.font = `400 ${s}px "Diplomata SC", serif`; s -= 2; } while (g.measureText(TITLE).width > 1560); g.fillStyle = 'rgba(12,5,2,.8)'; g.fillText(TITLE, 814, 108); g.fillStyle = gold; g.fillText(TITLE, 810, 102); art.push(hang(texture(c), title.w, title.h, title.y, { transparent: true, depthWrite: false })); }
 
   const box = (geo, kind, data) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false })); m.userData = { kind, ...data }; place.group.add(m); return m; };
   const size = new THREE.Vector3(.28, .36, .26), lamp = box(new THREE.BoxGeometry(...size), 'cover', { size }); lamp.position.set(at[0] + .13, at[1] + .11, at[2]); place.hits.push(lamp);
