@@ -10,14 +10,14 @@ import { typewriter as machine, MACHINES } from '../typewriters.js';
 
 // How strong each kind of light is. Each mood has its own file in src/light, so after a change here run `npm run bake -- office <mood>`.
 export const MOODS = moods({
-  evening: { lamps: 1, rail: 1, sea: .35, sun: .1, rays: .4, strip: 0, dim: [.7, .73, .76] },
+  evening: { lamps: 1.05, rail: 1, sea: .12, sun: 0, rays: .15, strip: 0 },
   sunrays: { lamps: .6, rail: .25, sea: 1, sun: 1, rays: 1, strip: 0, dim: [.88, .92, .94] },
-  late: { lamps: .24, rail: .2, sea: .38, sun: .06, rays: .35, strip: 0 },
+  late: { lamps: .13, rail: .1, sea: .6, sun: 0, rays: .4, strip: 0 },
   last: { lamps: .34, house: .02, rail: 0, sea: .03, sun: 0, strip: 0 }, // house: the ceiling lights, which go off
   blue: { name: 'Blue', face: ['#3448b8', '#f6f1e4'], lamps: .16, rail: 0, sea: .2, sun: 0, rays: .3, strip: 1, dim: [.42, .5, .88], water: [.7, .9, 1.6] },
 });
 // Where things stand: x, z and which way they face (0 is towards the door).
-const P = { desk: [-1.66, -.55, Math.PI / 2], chair: [-.84, -.55, -Math.PI / 2], piano: [.1, -1.9, 0], dresser: [1.85, -.62, -Math.PI / 2], music: [1.86, .92, -Math.PI / 2], club: [-1.5, 1.6, Math.PI * .78], rug: [.3, .35], tower: [1.63, -1.8, -.7], dial: [1.34, .14] };
+const P = { desk: [-1.66, -.55, Math.PI / 2], chair: [-.84, -.55, -Math.PI / 2], piano: [.1, -1.9, 0], dresser: [1.85, -.62, -Math.PI / 2], music: [1.86, .92, -Math.PI / 2], club: [-1.5, 1.6, Math.PI * .78], rug: [.3, .35], tower: [1.63, -1.8, -.7] };
 const R = 2.45, CY = 1.15, Z0 = -2.35, Z1 = 2.35, BAYS = [[-2.2, 1.62]], LOW = -.06, TOP = 1.34; // the side glass: from and to along the room, and as angles up the wall
 
 export function office(mood = 'sunrays') {
@@ -61,7 +61,7 @@ export function office(mood = 'sunrays') {
     p(new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false, curveSegments: 18 }), [0, 0, .07], 0x1e3f5c); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge), 60, .055, 9), [0, 0, 0], K.brass, BR); p(new THREE.TorusGeometry(.17, .03, 9, 36), [0, 1.52, .12], K.brass, BR); t.pics.push({ kind: 'port', w: .34, h: .34, p: [0, 1.52, Z1 - .125], r: [0, Math.PI, 0] }); p(new THREE.TorusGeometry(.13, .014, 8, 30), [0, .98, .19], K.brass, BR); for (let i = 0; i < 3; i++) p(new THREE.CylinderGeometry(.009, .009, .26, 7).rotateZ(i * Math.PI / 3), [0, .98, .19], K.brass, BR); p(new THREE.CylinderGeometry(.022, .03, .09, 12).rotateX(Math.PI / 2), [0, .98, .15], K.brass, BR); }
   const wall = spot([0, Z1 - .02, Math.PI]), frame = (o, kind, w, h, lx, y, c = 0x3a2820) => { const p = o.kit(lx, y, 0); for (const s of [-1, 1]) { p(RB(w + .1, .05, .045, .008, 1), [0, s * (h / 2 + .025), .022], c); p(RB(.05, h, .045, .008, 1), [s * (w / 2 + .025), 0, .022], c); } p(new THREE.BoxGeometry(w, h, .012), [0, 0, .006], c); o.pic(kind, w, h, lx, y, .015); };
   // four posters for BC's writing, two each side of the door, each under its own brass light
-  for (const [kind, x] of [['dumb', -1.65], ['letters', -.99], ['enough', .99], ['meet', 1.65]]) { const w = .5, h = .75, y = 1.54, top = y + h / 2 + .15; frame(wall, kind, w, h, x, y); const p = wall.kit(x, top, 0), turn = [0, 0, Math.PI / 2]; p(new THREE.CylinderGeometry(.03, .03, .012, 18), [0, 0, .008], K.brass, BR, [Math.PI / 2, 0, 0]); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0, .01), V(0, .07, .07), V(0, .055, .15)]), 12, .008, 7), [0, 0, 0], K.brass, BR); p(new THREE.CylinderGeometry(.017, .017, .36, 12), [0, .046, .155], K.brass, BR, turn); p(new THREE.CylinderGeometry(.011, .011, .32, 10), [0, .033, .157], 0xffe3b4, { emit: shine }, turn); wall.lamp(x, top - .02, .24, 0xffd2a0, .62, { spread: .1 }); }
+  for (const [kind, x] of [['dumb', -1.87], ['letters', -1.21], ['enough', 1.21], ['meet', 1.87]]) { const w = .5, h = .75, y = 1.54, top = y + h / 2 + .15; frame(wall, kind, w, h, x, y); const p = wall.kit(x, top, 0), turn = [0, 0, Math.PI / 2]; p(new THREE.CylinderGeometry(.03, .03, .012, 18), [0, 0, .008], K.brass, BR, [Math.PI / 2, 0, 0]); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0, .01), V(0, .07, .07), V(0, .055, .15)]), 12, .008, 7), [0, 0, 0], K.brass, BR); p(new THREE.CylinderGeometry(.017, .017, .36, 12), [0, .046, .155], K.brass, BR, turn); p(new THREE.CylinderGeometry(.011, .011, .32, 10), [0, .033, .157], 0xffe3b4, { emit: shine }, turn); wall.lamp(x, top - .02, .24, 0xffd2a0, .62, { spread: .1 }); }
   // two small prints between the glass and the door
   for (const [s, kind] of [[-1, 'print1'], [1, 'print2']]) { const a = .36, z = 1.93, d = Math.cos(a) * (R - .11), y = CY + Math.sin(a) * (R - .11), q = kit(s * d, y, z, -s * Math.PI / 2), tip = [a, 0, 0]; q(RB(.47, .37, .03, .008, 1), [0, 0, 0], 0x3a2820, {}, tip); t.pics.push({ kind, w: .4, h: .297, p: [s * (d - Math.cos(a) * .018), y - Math.sin(a) * .018, z], r: [a, -s * Math.PI / 2, 0] }); }
 
@@ -114,7 +114,7 @@ export function office(mood = 'sunrays') {
     const lx = -1.88, lz = z - .62; b.lathe([[.13, 0], [.13, .02], [.013, .04], [.013, 1.32]], 20, K.brass, { ...BR, at: [lx, 0, lz] }); b.lathe([[.17, 1.27], [.1, 1.5]], 24, 0xffdca0, { emit: .15 + 1.05 * power.lamps, at: [lx, 0, lz] }); lamp(lx, 1.22, lz, 0xffc98a, .9, { spread: .15 }); lamp(lx, 1.6, lz, 0xffc98a, .5, { spread: .15 }); b.solids.push([lx - .1, lz - .1, lx + .1, lz + .1]); }
 
   // ---- the lights: a brass ship's dial, like the one that rings the engine room
-  const [dx, dz] = P.dial, dial = t.dialStand(dx, dz, -Math.atan2(dx, 1.45 - dz));
+  const dial = t.dialWall(.742, 1.42, Z1 - .075, Math.PI);
 
   const ground = (x, z) => Math.abs(x) < 1.95 && z > Z0 + .3 && z < Z1 - .25 ? 0 : null;
   return { ...t, seats, otters, parts: { arm }, record, deck: { screen }, ground, size: R, exposure: 1.6, deep: power.deep, fill: power.fill || [.026, .03, .03].map((f) => f * (mood === 'blue' ? .6 : 1)), shine: { min: [-2.3, 0, Z0], max: [2.3, 3.5, Z1], eye: [0, 1.5, .2], amount: .8 }, 

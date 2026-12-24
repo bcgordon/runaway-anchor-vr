@@ -8,8 +8,6 @@ export function hangPictures(group, { seal, portrait }, views, hung) {
   const anchor = group.getObjectByName('anchor'); anchor.geometry.translate(-ANCHOR[0], -ANCHOR[1], -ANCHOR[2]); anchor.position.set(...ANCHOR);
 
   const picture = (map, w, h, x, y, z, ry = 0, rx = 0, dim = .92) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, color: new THREE.Color().setScalar(dim) })); m.position.set(x, y, z); m.rotation.set(rx, ry, 0, 'YXZ'); group.add(m); prints.push([m, dim]); return m; }, prints = [], dims = (m) => { hung.push(m); return m; };
-  picture(paint.sign('The Runaway Anchor', { h: 256, size: 140 }), 2.24, .28, 0, 3.2, -3.562);
-  picture(paint.sign('Office', { w: 700, h: 200, size: 110 }), .7, .2, 4.2, 2.44, -3.98);
   const glow = { w: 2048, h: 480, bg: '#ffc94a', fg: '#4a2412', border: false, font: 'Lato', weight: 900, size: 150 }, boxes = [paint.sign('', { ...glow, lines: ['An Online Community', 'Building Offline Communities'] }), paint.sign('', { ...glow, lines: ['The Runaway Anchor', 'Cocktails & Mocktails'] })];
   LANTERNS.forEach(([x, y, z], i) => { picture(boxes[i], 1.18, .277, x, y, z + .152, 0, 0, 1); picture(boxes[1 - i], 1.18, .277, x, y, z - .152, Math.PI, 0, 1); });
   { const [c, g] = paint.canvas(1024, 768); if (portrait) g.drawImage(portrait, 0, 0, 1024, 768); else { const s = views.sea.image; g.drawImage(s, 0, s.height * .12, s.width, s.height * .75, 0, 0, 1024, 768); } dims(picture(paint.texture(c), PORTRAIT.w, PORTRAIT.h, ...PORTRAIT.p, PORTRAIT.ry, 0, .95)); }

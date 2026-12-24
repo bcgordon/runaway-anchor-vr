@@ -14,7 +14,7 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 | Ride the elevator | Step in and press up or down. Pull the trigger during the ride to skip it. | Click a button. Click again to skip the ride. |
 | Sit | Point at any stool, chair, couch or bench, or aim a jump at it. Your eyes end up where they would be on that seat, whether you are really sitting or standing. | Click it |
 | Order | Point at a drink on the menu. Its card goes when you press it, or when you put the drink down. | Click a drink on the menu. Click the card to put it away. |
-| Lights (every room) | Point at a setting on the brass dial: Evening, Sun rays, Late night or Last call. In the bar it is by the lobby door. | Click the dial, or the Lights button |
+| Lights (every room) | Point at a setting on the brass dial: Evening, Sun rays, Late night or Last call. It is on the wall by the door; in the submarine lobby it is under the porthole beside the bar's door, and in the Book Well it is on the shelf beside the way out. | Click the dial, or the Lights button |
 | Videos | Press Videos under the big menu on the wall | Same |
 | Music | Go behind the bar, or press the back of the little screen on it to be taken there | Same |
 | Records in the listening room | Hold the trigger on a sleeve and let go over the turntable, or just press it. Press a crate's arrows to flip through it. | Click a sleeve, or a crate's arrows |
@@ -23,6 +23,7 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 | Pick things up | Reach for any drink, or the two otters in the office, and hold the grip or the trigger; from further off, point and hold the trigger. Let go to put it down. Drinks come with you from room to room. | Click an otter to look at it up close |
 | Music in the office | Press play on the little screen by the record player | Same |
 | Your Mac on the office computer | Press Connect my Mac on its screen, then follow the two lines it shows | Same |
+| Your own keyboard | With the Mac on the office computer, press See my keyboard under its picture. A window opens in the desk onto your real one. Hold the trigger on its brass edge to slide it. | Needs a headset |
 | Have a friend over | Press *Invite a friend* on the small stand in the lobby, across from the lighting dial | The Meet a friend button |
 | Music controls in the listening room | A or X opens and closes them | The Music button, or click the turntable |
 
@@ -44,7 +45,8 @@ Two people can meet in the lobby and talk, one of them or both in a headset. Pre
 The office computer can show a Mac's screen, live. In the office, press *Connect my Mac*: it shows an address and a code. On the Mac, open that address (`/mac` on this site) in Chrome, type the code, press *Share my screen* and pick a screen. The first time, macOS asks to let Chrome record the screen. After that the office remembers the code, so only the button on the Mac is needed. Keep both on the same Wi-Fi.
 - It can only be watched. Nobody can click or type on the Mac through it, and the Mac's sound stays on the Mac.
 - The picture goes straight from the Mac to the headset, encrypted (WebRTC). The free public [PeerJS](https://peerjs.com) server passes the two introductions along. **It only accepts real offers and answers in its own standard form, and hangs up on anything else**, so it can read how to reach each side, but never gets the code. Once connected, the two prove to each other that they know the code (`prove` in `src/link.js`), and no picture is sent before that. A public Google STUN server tells each side its own address. There is no relay for networks that keep the two apart; PeerJS's public one no longer exists.
-- If it doesn't connect, the Mac page says which step failed and what to try. A likely cause is macOS: Chrome needs to be on under System Settings, Privacy & Security, Local Network. Nothing is contacted until someone presses *Connect my Mac*. **There is no account or key here either.**
+- If it doesn't connect, the Mac page says which step failed and what to try. A likely cause is macOS: Chrome needs to be on under System Settings, Privacy & Security, Local Network. Chrome can pile up there as dozens of entries that no longer work; macOS 27.2 and later can remove them. Safari doesn't need that permission. Nothing is contacted until someone presses *Connect my Mac*. **There is no account or key here either.**
+- **The window in the desk** (`src/desk.js`) needs a mixed reality visit, because only then does the headset show its cameras behind the page. *See my keyboard* ends the visit you are in and starts that kind in the office chair. If the headset won't start it by itself, there is a *See my keyboard* button on the page. The page never gets the camera picture. The headset may not show its own boundary in this kind of visit, so if you move about a meter from where you sat down, the whole view turns into your real room. A hand over the window is taken to be typing, not pointing.
 - `src/computer.js`: the screen in the office. `mac.html` and `src/mac.js`: the page on the Mac. `src/link.js`: the code, the lock and the introduction. Set `VITE_LINK` when building to use a PeerJS server of your own, and `VITE_ICE` (a JSON list) for your own STUN and TURN servers.
 
 ## Where everything is

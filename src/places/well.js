@@ -8,9 +8,9 @@ import { moods } from '../moods.js';
 
 // How strong each kind of light is. Each mood has its own file in src/light, so after a change here run `npm run bake -- well <mood>`.
 export const MOODS = moods({
-  evening: { lamps: 1, sea: 1, rays: 1, dim: [.95, .97, .97] },
+  evening: { lamps: 1.05, sea: .3, rays: .2 },
   sunrays: { lamps: .32, sea: 2.6, rays: 1.8, dim: [1, 1, 1] },
-  late: { lamps: .16, pool: .45, sea: .32, rays: .45 },
+  late: { lamps: .08, pool: .3, sea: .9, rays: .5 },
   last: { lamps: .03, pool: .45, sea: .02 }, // pool: the lamp over the chair
 });
 export function well(mood = 'evening') {
@@ -44,8 +44,8 @@ export function well(mood = 'evening') {
   { const x = .72, z = -.5, y = .56; b.lathe([[0, y], [.23, y], [.24, y - .012], [.23, y - .028], [.03, y - .04], [.024, .1], [.15, .03], [.155, 0]].reverse(), 36, 0x7d4f2e, { ...G, at: [x, 0, z] }); b.add(new THREE.TorusGeometry(.237, .007, 6, 44).rotateX(Math.PI / 2), K.brass, { ...BR, at: [x, y - .01, z] }); const p = on(mat(x, 0, z)); t.stack(p, -.05, y, -.08, 3, .85); t.mug(p, .09, y, .08, K.cream); t.open(x - .09, y + .003, z + .12, .5, .8); }
   { const p = on(mat(0, 0, 0)); t.stack(p, 1.02, 0, .52, 7, 1.2); t.stack(p, .78, 0, .86, 3, 1.15); t.stack(p, -1.12, 0, .32, 5, 1.2); t.stack(p, -.98, 0, .72, 2, 1.1); }
   t.rug(0, 0, 2.3, 2.3, .013);
-  // the lights: a brass dial within reach of the chair
-  const dial = t.dialStand(.92, .02, -2.1);
+  // the lights: a brass dial on a plaque across one shelf, beside the door and in sight of the chair
+  const da = TAU / BAYS, dy = y0 + 3.5 * step - .013, dc = circle(da, R - .035, dy); on(mat(dc.x, dc.y, dc.z, 0, da + Math.PI))(RB(.4, step - .03, .02, .006, 1), [0, 0, 0], K.walnut, { ...W, grain: 'x' }); const dp = circle(da, R - .105, dy), dial = t.dialWall(dp.x, dp.y, dp.z, da + Math.PI);
   b.block(-.62, 0, -1.02, .28, 1.2, -.22); b.block(-.2, 0, .1, .34, .4, .5); b.block(.5, 0, -.72, .94, .56, -.28); b.block(-1.14, 0, -.84, -.9, 1.6, -.6); // chair, footstool, table, lamp
   const seats = [{ x: -.15, z: -.6, y: .56, face: Math.PI + .2, wide: true, look: .06 }];
   return { ...t, seats, dial, moods: MOODS, deep: power.deep, parts: { shut: { p: [0, 0, 0] } }, ground: (x, z) => Math.hypot(x, z) < 1.4 ? 0 : null, size: 1.8, fill: power.fill || [.022, .024, .026], exposure: 1.8, shine: { eye: [0, 1.4, .3], amount: .8 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1, .92]), sea: water([.05, .16, .19]) }, skylight: { r: 1.06, y: H + .1 }, column: { r0: .95, r1: 1.2, y0: .05, y1: H - .05 }, doors: [{ to: 'bar', at: 'well', name: 'Back to the bar', box: [-.47, 0, 1.6, .47, 2.08, 1.82] }], spots: { start: [.1, 1.15, 0] } };
