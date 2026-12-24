@@ -10,7 +10,7 @@ import { setTime, blendTime } from './sky.js';
 import { bottle, tags, BOTTLES } from './bottles.js';
 import { tune } from '../sounds.js';
 
-// The hidden room behind the office's clock, and the spaces its bottles hold. The empty room and each space are places like any other (src/places),
+// The Mind Palace: the hidden room behind the office's clock, and the spaces its bottles hold. The empty room and each space are places like any other (src/places),
 // all standing on the same spot. Put a bottle on the brass stage and a bubble grows out of it: inside the bubble you see the space, outside it still the empty room.
 // Here: the bubble, the bottles, everything out of doors that isn't baked, and keeping the four of them in the same light.
 const V = (...a) => new THREE.Vector3(...a), ease = (t) => t * t * (3 - 2 * t), KEYS = ['whiskey', 'sunrays', 'late', 'last'];

@@ -199,10 +199,11 @@ function pushButton(q) { press(); over(260, (t) => { q.b.position.z = -.013 * Ma
 function secretDoor(p) {
   const { way, wheel } = p.def.secret, s = p.secret = { open: 0, at: 0, moving: false, left: 0 }, box = (geo, x, y, z, ry, size) => { const m = new THREE.Mesh(geo, solid()); m.position.set(x, y, z); m.rotation.y = ry; m.userData = { kind: 'secret', size }; p.group.add(m); return m; }, { flap, wheel: ring } = p.pieces;
   s.way = box(new THREE.BoxGeometry(...way.size), ...way.p, way.ry, new THREE.Vector3(...way.size)); s.knob = wheel ? box(new THREE.CylinderGeometry(wheel.r, wheel.r, .1, 24).rotateX(Math.PI / 2), ...p.def.parts.wheel.p, 0) : box(new THREE.BoxGeometry(...way.size), ...way.p, way.ry); p.hits.push(s.knob);
+  if (p.def.secret.seal) { const { p: at, size } = p.def.secret.seal; s.seal = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshBasicMaterial({ color: 0x140a06 })); s.seal.position.set(...at); p.group.add(s.seal); } // so that no daylight shows round a door that is shut
   if (ring) { p.group.updateMatrixWorld(true); flap.attach(ring); flap.attach(p.group.getObjectByName('port')); }
 }
 function setSecret(p, k) { // k: how far open
-  const { secret: s, def } = p, q = places[def.secret.to], out = k > 0 && p === room; s.open = k; p.pieces.flap.rotation.y = def.secret.flap.open * k; const swap = (m, on) => { const i = p.hits.indexOf(m); if (on && i < 0) p.hits.push(m); if (!on && i >= 0) p.hits.splice(i, 1); }; swap(s.way, k === 1); swap(s.knob, k < 1); if (q && q !== room) stand(q, out ? def.secret.peek : null);
+  const { secret: s, def } = p, q = places[def.secret.to], out = k > 0 && p === room; s.open = k; if (s.seal) s.seal.visible = !k; p.pieces.flap.rotation.y = def.secret.flap.open * k; const swap = (m, on) => { const i = p.hits.indexOf(m); if (on && i < 0) p.hits.push(m); if (!on && i >= 0) p.hits.splice(i, 1); }; swap(s.way, k === 1); swap(s.knob, k < 1); if (q && q !== room) stand(q, out ? def.secret.peek : null);
 }
 function stand(q, peek) { q.group.position.set(...(peek ? peek.p : [0, 0, 0])); q.group.rotation.y = peek ? peek.ry : 0; q.group.visible = q === room || !!peek; q.pieces.shut.visible = q.sea.visible = !peek; q.group.updateMatrixWorld(true); if (q.name === 'shell') hidden.peek(q); }
 async function useSecret(p) {
@@ -231,8 +232,8 @@ async function useGate(p) {
   const mine = ++g.at, from = g.open; g.moving = true; g.to = to; door(to ? 'open' : 'shut', .5, ms / 1000); if (to) say('The Music Room.'); await over(calm.matches ? 60 : ms, (t) => { if (g.at === mine) setGate(p, from + (to - from) * smooth(t)); }); if (g.at === mine) g.moving = false;
 }
 let lamps = false, far = null; const openHidden = async () => { for (const name of HIDDEN) if (!places[name]) { await wait(60); makePlace(name); } }; // lamps: its light has been fetched. far: resolves when it has been, or could not be. Putting the four together takes a few seconds, in which nothing moves, so in a headset it is only ever done in the dark
-// The hidden room behind the clock. A bottle on the brass stage turns it into what is inside, and `room` with it (src/worlds/bubble.js).
-const WHERE = { shell: 'The room is empty again.', patio: 'The city patio.', lodge: 'The Mountain Retreat Patio.', course: 'The Runaway Nine. Nine holes of mini golf.' };
+// The Mind Palace, the hidden room behind the clock. A bottle on the brass stage turns it into what is inside, and `room` with it (src/worlds/bubble.js).
+const WHERE = { shell: 'The Mind Palace is empty again.', patio: 'The city patio.', lodge: 'The Mountain Retreat Patio.', course: 'The Runaway Nine. Nine holes of mini golf.' };
 async function pour(space) { // the bottle of the space you are in goes back; another opens
   const to = space === room.name ? 'shell' : space; if (busy || [...jobs].some((j) => j.dial)) return; if (!hidden.ready(to)) { tune('hint', .3); say('That one is still filling up. Try it again in a moment.'); return; }
   busy = true; camera.getWorldPosition(head); if (seat || ![room, places.shell, places[to]].every((p) => canStand(head.x, head.z, p))) { await fade(1, 200); const [x, z, a] = room.spots.start; eye = EYE; goTo(x, z, a); await fade(0, 260); } // clear of anything that is about to go, or to be there
@@ -274,7 +275,7 @@ export async function travel(to, at = 'start', lift = false) {
     const down = to !== 'island', sea = places.ride.pieces.sea; sea.position.y = down ? 0 : DROP; arrive('ride', 'start'); places.ride.buttons.up.light(!down); places.ride.buttons.down.light(down); say(down ? 'Going down.' : 'Going up.'); riding = { skip: false }; fade(0);
     let leaving; await over(RIDE, (t) => { sea.position.y = DROP * (down ? smooth(t) : 1 - smooth(t)); if (t > .955 && !leaving) leaving = fade(1); }); if (dark.material.opacity < 1) await fade(1); riding = null;
   }
-  arrive(to, at); say({ island: 'The island.', landing: 'The lobby. The bar is on one side and the listening room on the other.', bar: 'The Runaway Anchor.', pit: 'The Own Your Media Club listening room. Pick a record off the wall.', office: 'The office.', berth: 'The Berth. Climb in and read a while.', well: 'The Book Well. Sit down, lean back and look up.', ...WHERE, shell: 'A round, empty room, like the inside of a shell. Three bottles stand on a console.' }[to]); await fade(0); busy = false;
+  arrive(to, at); say({ island: 'The island.', landing: 'The lobby. The bar is on one side and the listening room on the other.', bar: 'The Runaway Anchor.', pit: 'The Own Your Media Club listening room. Pick a record off the wall.', office: 'The office.', berth: 'The Berth. Climb in and read a while.', well: 'The Book Well. Sit down, lean back and look up.', ...WHERE, shell: 'The Mind Palace. A round, empty room, like the inside of a shell. Three bottles stand on a console.' }[to]); await fade(0); busy = false;
   if (room.secret?.open === 1) { const p = room; await wait(500); if (room === p && p.secret.open === 1 && !p.secret.moving) shutSecret(p); } // it closes behind you
 }
 const DROP = 22.4, RIDE = 21000;

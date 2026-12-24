@@ -371,6 +371,15 @@ await part('The lobby portholes', async () => {
     return { out, next: ['next door', 'next door, lamps'].every((n) => p.group.getObjectByName(n)) }; });
   check('all eight are real holes with the sea behind them, not pictures', r.out.length === 8 && r.out.every((o) => o.open && o.live), r.out.filter((o) => !o.open || !o.live)); check('the bar and the listening room stand outside', r.next, r);
 });
+await part('Round windows in the doors', async () => {
+  const r = await run(async () => { const { app, THREE } = bar, out = [], at = new THREE.Vector3(); T.me(1.65);
+    for (const room of ['bar', 'pit', 'office']) { app.show(room); await T.frames(4); const p = app.room, all = []; p.setMood(p.moodNames.indexOf('Sun rays'))(1); p.group.traverse((o) => { if (o.isMesh && /^lookout/.test(o.name)) all.push(o); });
+      for (const { p: [x, y, z], ry = 0, r, bend } of p.def.lookouts) { const mine = all.filter((o) => { let g = o; while (g.parent !== p.group && g.parent !== p.pieces.flap) g = g.parent; return g.getWorldPosition(at).distanceTo(new THREE.Vector3(x, y, z)) < .01; }), away = z + Math.cos(ry) * .9; app.goTo(x, away, ry); await T.frames(3);
+        const spots = [[0, 0], [-.5, .3], [.5, .3], [0, -.6]].map(([a, b]) => [x + a * r, y + b * r, z]), see = () => { p.group.updateMatrixWorld(true); return T.clear(spots).rgb; }, open = see(); for (const o of mine) o.visible = false; const wall = see(); for (const o of mine) o.visible = true;
+        out.push({ at: `${room} ${x}`, n: mine.length, fish: mine.filter((o) => o.isInstancedMesh).length, way: mine.length > 8, wants: bend !== undefined, seen: open.filter((c, i) => c.some((v, k) => Math.abs(v - wall[i][k]) > 24)).length, open, wall }); } }
+    app.show('bar'); const p = app.room, port = p.pieces.flap.getObjectByName('port'); return { out, turns: !!port, shut: !app.places.well?.group.visible }; });
+  check('all four look out on something solid, with fish in it, and not on the wall', r.out.length === 4 && r.out.every((o) => o.fish === 4 && o.seen >= 2), r.out); check('three show the walkway to the next room. The one by the bottles shows only the sea, and turns with its door', r.out.filter((o) => o.way).length === 3 && r.out.every((o) => o.way === o.wants) && r.turns && r.shut, r);
+});
 await part('Holiday lights', async () => { // last, because it ends by packing them away
   const r = await run(async () => {
     const { app, THREE } = bar, out = {}, { landing, bar: pub } = app.places, up = () => [landing, pub].map((p) => p.cheer.root.visible), tree = [1.62, -.74]; if (!landing.cheer) return null; T.me(1.65); app.holiday(true);

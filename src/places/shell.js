@@ -3,7 +3,7 @@ import { tools, K, V, BR } from './kit.js';
 import { moods } from '../moods.js';
 import { threshold, stand, R, FACE } from './shellkit.js';
 
-// The hidden room behind the office, with nothing in it: like standing inside a shell. Pearl ribs run up to a round
+// The Mind Palace: the hidden room behind the office, with nothing in it: like standing inside a shell. Pearl ribs run up to a round
 // skylight, and a brass nautilus is set into the floor. Stand a bottle on the stage and the room turns into what's inside it.
 export const MOODS = moods({
   whiskey: { lamps: .13, small: .62, cove: .1, sea: .04, sun: 0, rays: .12 },
