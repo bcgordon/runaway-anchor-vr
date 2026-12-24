@@ -51,7 +51,7 @@ const PICTURES = {
   seal: ({ seal }) => { const [c, g] = paint.canvas(600, 600); g.fillStyle = '#f3ead8'; g.beginPath(); g.arc(300, 300, 298, 0, 7); g.fill(); g.drawImage(seal, 4, 4, 592, 592); return paint.texture(c); },
   oym: ({ oym }) => { const [c, g] = paint.canvas(960, 960); g.drawImage(oym, 0, 0, 960, 960); return paint.texture(c); },
   plank: () => paint.sign('', { lines: ['No bar here'], w: 1000, h: 300, size: 150, bg: '#b88450', fg: '#3a2212', border: false, font: 'Lato', weight: 900 }),
-  toBar: () => paint.sign('The Runaway Anchor', { w: 1290, h: 260, size: 100 }),
+  toBar: () => paint.sign('The Runaway Anchor', { w: 1290, h: 260, size: 100, under: 'Est. 2023' }),
   toClub: () => paint.sign('Own Your Media Club', { w: 1290, h: 260, size: 130, bg: '#f2ebd9', fg: '#1c1b19', font: 'Lato', weight: 900 }),
   player: pic.player, meters: pic.meters, flip: pic.flip, monitor: ({ seal }) => pic.monitor(seal), clock: pic.clock, ...Object.fromEntries(['sunburst', 'blue', 'mahogany', 'cedar', 'cherry'].map((k) => [k, pic.front(k)])), keysDark: () => pic.keys('#1f1d1b'), keysLight: () => pic.keys('#f3ead8'), mat: pic.deskMat, envelope: ({ seal }) => pic.envelope(seal), sheet: pic.sheetMusic, letters: posters.letters, enough: posters.findEnough, dumb: posters.goDumb, meet: posters.meetYourself, print1: () => pic.print(1), print2: () => pic.print(2), keys: pic.typeKeys,
 };
