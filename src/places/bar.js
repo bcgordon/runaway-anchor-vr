@@ -2,7 +2,7 @@ import { layout, ROOMS, MOODS, DIAL, SECRET, COVER } from '../layout.js';
 
 // The bar. Its furniture is in layout.js.
 export function bar(mood) {
-  const { b, seats } = layout(mood), R = .2, { fill, deep } = MOODS[mood || 'evening'];
+  const { b, seats } = layout(mood), R = .2, { fill, deep } = MOODS[mood || 'whiskey'];
   const ground = (x, z) => ROOMS.some(([a, c, d, e]) => x > a + R && x < d - R && z > c + R && z < e - R) ? 0 : null;
   const { x0, x1, h, port } = SECRET, mid = (x0 + x1) / 2;
   return { b, seats, fill, deep, moods: MOODS, dial: DIAL, openWater: true, selfLit: (x, z) => x > 5.4 || z > 5.4, ground, floors: ROOMS, shine: { min: [-5, 0, -4], max: [5, 3.4, 5], eye: [0, 1.7, .6] },

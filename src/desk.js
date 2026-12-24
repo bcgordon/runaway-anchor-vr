@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // A window in the office desk onto your real one, so you can see your own keyboard and hands while the Mac is on the screen.
 // The headset only lets a page show its cameras in a mixed reality visit, so this needs its own kind of visit (`immersive-ar`).
 // In one, whatever the page leaves clear shows the real room. Everything else is painted solid. The page itself never gets the camera picture.
-const GLOW = { evening: .9, late: .5, last: .3, blue: .4 }, BRASS = new THREE.Color(0x9c7435); // the brass edge, as bright as the room
+const GLOW = { whiskey: .5, late: .5, last: .3, blue: .4 }, BRASS = new THREE.Color(0x9c7435); // the brass edge, as bright as the room
 const W = .84, D = .52, FAR = .75, GONE = 1.05; // the window's size, and how far you can move from where you started before the real room comes back
 // Rubs out whatever has been drawn, as strongly as the picture is opaque.
 const rub = (o) => new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, fog: false, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, ...o });
