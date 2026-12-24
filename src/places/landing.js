@@ -55,8 +55,11 @@ export function landing(mood = 'evening') {
   b.block(-2.2, 0, LIFT - .3, -.8, 2.5, Z1); b.block(.8, 0, LIFT - .3, 2.2, 2.5, Z1); b.block(-.8, 0, LIFT + .62, .8, 2.5, Z1); for (const s of [-1, 1]) b.block(s > 0 ? 2.05 : -2.4, 0, Z0, s > 0 ? 2.4 : -2.05, 3, Z1); b.block(-2.4, 0, Z0 - .1, 2.4, 3, Z0 + .05);
 
   const dial = t.dialStand(-1.45, 1.78, Math.atan2(1.45, -.5));
+  // opposite the dial, a small screen on a brass stand, for having a friend over (src/stand.js draws it)
+  const book = { p: [1.45, 1.13, 1.78], ry: Math.atan2(-1.45, -.5), tip: -.5, w: .56, h: .42 };
+  { const { p: [x, y, z], ry, tip, w, h } = book, p = kit(x, y, z, ry); b.lathe([[.17, 0], [.17, .025], [.06, .06], [.042, .12], [.034, .76], [.034, y - .07], [0, y - .07]], 26, K.brass, { ...BR, at: [x, 0, z] }); p(RB(w + .05, h + .05, .035, .014), [0, 0, -.026], K.walnut, G, [tip, 0, 0]); p(RB(w + .016, h + .016, .012, .005), [0, 0, -.007], K.brass, BR, [tip, 0, 0]); b.block(x - .2, 0, z - .2, x + .2, .9, z + .2); }
   const ground = (x, z) => (Math.abs(x) < 1.95 && z > Z0 + .3 && z < LIFT - .55) || (Math.abs(x) < .5 && z > 1 && z < LIFT + .35) ? 0 : null;
-  return { ...t, seats, ground, helmet, lift: { ...lift, up: { to: 'island', at: 'lift' } }, size: 4.6, moods: MOODS, dial, deep: power.deep, fill: power.fill || [.03, .042, .048].map((f, i) => f * (power.water ? power.water[i] * .6 : 1)),
+  return { ...t, seats, ground, helmet, book, lift: { ...lift, up: { to: 'island', at: 'lift' } }, size: 4.6, moods: MOODS, dial, deep: power.deep, fill: power.fill || [.03, .042, .048].map((f, i) => f * (power.water ? power.water[i] * .6 : 1)),
     ...(sunny && { sun: { dir: SUN, color: [6.4, 6.8, 5.2], soft: .04 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) } }), shafts: { dir: SUN, at: [[-.5, -2.75, .55], [.42, -2.35, .75], [.05, -3.2, .5], [.8, -2.95, .4]] }, // sun coming in at the big window
     shine: { min: [-2.2, 0, Z0], max: [2.2, 3.5, Z1], eye: [0, 1.6, -.4] }, window: { p: [0, CY + .32, Z0 - 1.3], r: 3.4 },
     doors: [{ to: 'bar', at: 'start', name: 'The Runaway Anchor', box: [-2.2, 0, DOOR - .6, -2.0, 2.56, DOOR + .6] }, { to: 'pit', at: 'start', name: 'Own Your Media Club', box: [2.0, 0, DOOR - .6, 2.2, 2.56, DOOR + .6] }],

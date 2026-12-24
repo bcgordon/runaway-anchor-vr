@@ -16,7 +16,11 @@ import { carry } from './carry.js';
 import { deck as makeDeck } from './deck.js';
 import { computer as makeComputer } from './computer.js';
 import { otter, openOtters } from './otters.js';
-import { creak, press, wakeSound } from './sounds.js';
+import { creak, press, bell, wakeSound } from './sounds.js';
+import { meet } from './meet.js';
+import { stand as makeStand, card as makeMeetCard } from './stand.js';
+import { person, LOOKS } from './friend.js';
+import { voice } from './voice.js';
 import { canvas, texture } from './paint.js';
 
 const portraitUrl = Object.values(import.meta.glob('./portrait.svg', { query: '?inline', import: 'default', eager: true }))[0]; // the picture by the office door. Without the file, a view of the sea hangs there
@@ -200,10 +204,26 @@ export async function travel(to, at = 'start', lift = false) {
 }
 const DROP = 22.4, RIDE = 21000;
 
+// ---- a friend in the lobby
+const TOGETHER = ['landing']; // the places where you see and hear each other
+let podium = null, meetCard = null, other = null; // other: { body, voice }, while a friend is here
+const friends = meet({ look: (role, id) => (role === 'host' ? 'captain' : LOOKS.filter((l) => l !== 'captain')[parseInt(id.slice(0, 6), 16) % (LOOKS.length - 1)]), inHeadset: () => renderer.xr.isPresenting, pose: whereIAm, ring: (k) => { bell(); say(`${k.name || 'Your friend'} is at the door.`); }, changed: () => { podium?.draw(); meetCard?.draw(); },
+  async arrived(f, track, receiver) { const mine = other = { body: null, voice: voice(track, receiver) }, body = await person(LOOKS.includes(f.look) ? f.look : 'reader', places.landing?.env); if (other !== mine) { body.dispose(); return; } mine.body = body; body.group.visible = false; scene.add(body.group); say(`${f.name || 'Your friend'} is here.`); },
+  left() { other?.voice.close(); other?.body?.dispose(); other = null; } });
+const seven = (o, shut) => { o.updateWorldMatrix(true, false); o.matrixWorld.decompose(atP, atQ, atS); return [...atP.toArray(), ...atQ.toArray(), ...(shut === undefined ? [] : [shut ? 1 : 0])].map((v) => Math.round(v * 1e3) / 1e3); }, atP = new THREE.Vector3(), atQ = new THREE.Quaternion(), atS = new THREE.Vector3(), ears = { p: new THREE.Vector3(), ahead: new THREE.Vector3(), up: new THREE.Vector3() }, lips = new THREE.Vector3();
+function whereIAm() { // what a friend needs to draw you
+  if (!TOGETHER.includes(room.name)) return { p: 'away', h: [0, 0, 0, 0, 0, 0, 1] }; // nobody is told where else you go
+  const o = { p: room.name, f: Math.round(rig.position.y * 1e3) / 1e3, h: seven(camera) }; if (renderer.xr.isPresenting) for (const h of hands) { const side = { right: 'r', left: 'l' }[h.src?.handedness]; if (side && h.fist.visible) o[side] = seven(h.fist, held === h.c || !!things.of(h.c) || h.src.gamepad?.buttons.some((b, i) => i < 2 && b.pressed)); } return o;
+}
+function company(dt) { // every frame, for whoever is with you
+  const shared = TOGETHER.includes(room.name); friends.tick(dt, shared); if (!other) return; const { last } = friends, here = shared && !!last && last.p === room.name, { body } = other; if (body) { body.group.visible = here; if (here) body.env(room.env), body.follow(last, dt, { tone: room.tone(), loud: last.m ? 0 : other.voice.loud, asleep: friends.quietFor > 2500 }); }
+  camera.getWorldPosition(ears.p); camera.getWorldDirection(ears.ahead); ears.up.set(0, 1, 0).applyQuaternion(camera.getWorldQuaternion(atQ)); if (body) body.head.getWorldPosition(lips); other.voice.place(lips, ears, renderer.xr.isPresenting, here);
+}
+
 // ---- headset: controllers or bare hands (a pinch counts as the trigger)
 const hands = [0, 1].map((i) => {
   const c = renderer.xr.getController(i), line = new THREE.Mesh(new THREE.CylinderGeometry(.0016, .0016, 1, 6).rotateX(-Math.PI / 2).translate(0, 0, -.5), new THREE.MeshBasicMaterial({ color: 0xf0d396, transparent: true, opacity: .7 })), grip = new THREE.Mesh(new THREE.CapsuleGeometry(.013, .07, 4, 10).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x2b2624 })), dot = new THREE.Mesh(new THREE.SphereGeometry(.009, 12, 8), new THREE.MeshBasicMaterial({ color: 0xf0d396 }));
-  c.add(line, grip); scene.add(dot); rig.add(c); const h = { c, line, dot, grip, src: null, found: null, near: null, turned: false, arc: null, pressed: false }; c.visible = dot.visible = false;
+  c.add(line, grip); scene.add(dot); const fist = renderer.xr.getControllerGrip(i); rig.add(c, fist); const h = { c, fist, line, dot, grip, src: null, found: null, near: null, turned: false, arc: null, pressed: false }; c.visible = dot.visible = false;
   c.addEventListener('connected', (e) => { h.src = e.data; grip.visible = !e.data.hand; }); c.addEventListener('disconnected', () => { h.src = null; h.arc = null; if (held === c) putDown(); letDrop(c); });
   // The trigger does everything. The grip picks things up too, since that is what a hand expects.
   let by = null; const grab = (how) => { if (things.of(c)) return true; const t = h.near || (h.found?.kind === 'take' && h.found.u.thing); if (!t || busy || held === c) return false; by = how; return things.take(t, c); }, drop = (how) => { if (by === how) { by = null; letDrop(c); } };
@@ -239,7 +259,7 @@ el.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY,
 el.addEventListener('pointermove', (e) => { mouse = e.pointerType === 'mouse' ? NDC(e) : null; if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.far > 6) { yaw += dx * .0035; pitch = Math.max(-1.2, Math.min(1.2, pitch + dy * .0035)); } });
 el.addEventListener('pointerup', (e) => { if (drag && drag.far <= 6) { ray.setFromCamera(NDC(e), camera); act(find(ray)); } drag = null; }); el.addEventListener('pointercancel', () => { drag = null; }); el.addEventListener('pointerleave', () => { mouse = null; });
 const KEY = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr' };
-addEventListener('keydown', (e) => { if (KEY[e.code] && !e.metaKey && !e.ctrlKey && e.target.tagName !== 'BUTTON') { keys.add(KEY[e.code]); e.preventDefault(); } }); addEventListener('keyup', (e) => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
+addEventListener('keydown', (e) => { if (KEY[e.code] && !e.metaKey && !e.ctrlKey && !/BUTTON|INPUT/.test(e.target.tagName)) { keys.add(KEY[e.code]); e.preventDefault(); } }); addEventListener('keyup', (e) => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; if (sheet) putBack(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 // ---- every frame
@@ -263,7 +283,7 @@ export function frame(t) {
   if (room.secret?.open) { const q = places[room.def.secret.to], s = room.secret; if (!calm.matches) for (const f of q.tick) f(t / 1000); if (!s.moving && !busy) { camera.getWorldPosition(head); s.left = Math.hypot(head.x - s.way.position.x, head.z - s.way.position.z) > 2.6 ? s.left + dt : 0; if (s.left > 20) shutSecret(room); } } // left open and walked away from, it closes itself
   if (room === places.pit && records) { camera.getWorldPosition(head); records.tick(t, dt, head); }
   if (room === places.office) deck?.tick(dt);
-  renderer.render(scene, camera);
+  company(dt); renderer.render(scene, camera);
 }
 
 // ---- going in
@@ -299,6 +319,7 @@ function makePlace(name) {
   if (name === 'island') { // the shut door, and the branch that opens it
     const [a, b, c, d, e, f] = p.def.hatch, wallBox = put(new THREE.BoxGeometry(d - a, e - b, f - c), 'wall'); wallBox.position.set((a + d) / 2, (b + e) / 2, (c + f) / 2); wallBox.userData.solid = [a, c, d, f]; p.solids.push(wallBox.userData.solid); p.shut = wallBox; const t = p.def.branch.tip; put(new THREE.SphereGeometry(.34, 10, 8), 'branch').position.set(...t);
   }
+  if (p.def.book) podium = makeStand(p, friends);
   if (name === 'office') for (const o of p.def.otters) things.add(otter(o.name), { place: p, at: o.p, ry: o.ry, kind: 'keepsake', r: o.name === 'big' ? .075 : .045, tall: .145 });
   if (name === 'bar') {
     bar = p; p.menu.userData.kind = 'menu'; p.hits.push(p.menu, ...p.sheets); p.menu.add(glowRow); glowRow.renderOrder = 51;
@@ -318,10 +339,11 @@ async function start() {
   const load = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
   const [seal, portrait, oym] = await Promise.all([load(sealUrl), portraitUrl && load(portraitUrl), load(oymUrl), openLights(), openOtters(), ...['400 40px "Diplomata SC"', '400 40px "Special Elite"', '400 40px Lato', 'italic 400 40px Lato', '700 40px Lato', 'italic 700 40px Lato', '900 40px Lato'].map((f) => document.fonts.load(f))]); images = { seal, portrait, oym };
   await wait(30); // let the page paint before the island is put together
-  const first = document.querySelector(`#places [data-to="${location.hash.slice(1)}"]`)?.dataset.to || 'island'; arrive(first, 'start'); renderer.setAnimationLoop(frame); document.body.classList.add('ready');
+  meetCard = makeMeetCard(friends, { goToLobby: (byLift) => { wakeSound(); if (room.name !== 'landing') travel('landing', byLift ? 'lift' : 'start'); } });
+  const first = meetCard.invited ? 'landing' : /^#\w+$/.test(location.hash) && document.querySelector(`#places [data-to="${location.hash.slice(1)}"]`)?.dataset.to || 'island'; arrive(first, meetCard.invited ? 'lift' : 'start'); renderer.setAnimationLoop(frame); document.body.classList.add('ready');
   for (const name of ['ride', 'landing', 'bar', 'pit', 'office', 'island', 'berth', 'well']) if (!places[name]) { await wait(60); makePlace(name); }
-  document.querySelectorAll('#places button').forEach((b) => { b.disabled = false; b.onclick = () => travel(b.dataset.to); }); $('lights').onclick = () => light((room.mood + 1) % room.moodNames.length); $('tunes').onclick = () => records.show(); document.body.classList.add('whole'); await setupVR();
+  document.querySelectorAll('#places button').forEach((b) => { b.disabled = false; b.onclick = () => travel(b.dataset.to); }); $('lights').onclick = () => light((room.mood + 1) % room.moodNames.length); $('tunes').onclick = () => records.show(); $('meet-open').hidden = !window.RTCPeerConnection; if (meetCard.wanted) meetCard.open(true); document.body.classList.add('whole'); await setupVR();
 }
-export const app = { secretAt, useSecret, renderer, scene, camera, rig, hands, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
+export const app = { secretAt, useSecret, renderer, scene, camera, rig, hands, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, friends, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
 if (import.meta.env.DEV) window.bar = { app, frame, canStand, THREE };
 start().catch((e) => { console.error(e); $('loading').textContent = 'The island did not load. Refresh to try again.'; });
