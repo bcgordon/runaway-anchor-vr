@@ -37,12 +37,14 @@ export function rug() {
   return texture(c);
 }
 
-export function sign(text, { w = 2048, h = 300, bg = '#1e3246', fg = '#f0d396', size = 170, font = '"Diplomata SC"', weight = 400, border = true, lines } = {}) {
+export function sign(text, { w = 2048, h = 300, bg = '#1e3246', fg = '#f0d396', size = 170, font = '"Diplomata SC"', weight = 400, border = true, lines, under } = {}) {
   const [c, g] = canvas(w, h); g.fillStyle = bg; g.fillRect(0, 0, w, h);
   if (border) { g.strokeStyle = fg; g.lineWidth = h * .02; g.strokeRect(h * .07, h * .07, w - h * .14, h - h * .14); g.lineWidth = h * .008; g.strokeRect(h * .11, h * .11, w - h * .22, h - h * .22); }
   g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const ls = lines || [text];
   let s = size; do { g.font = `${weight} ${s}px ${font}, Georgia, serif`; s -= 2; } while (Math.max(...ls.map((l) => g.measureText(l).width)) > w - h * .4);
-  ls.forEach((l, i) => g.fillText(l, w / 2, h / 2 + (i - (ls.length - 1) / 2) * s * 1.35 + s * .04)); return texture(c);
+  const up = under ? h * .13 : 0; ls.forEach((l, i) => g.fillText(l, w / 2, h / 2 - up + (i - (ls.length - 1) / 2) * s * 1.35 + s * .04));
+  if (under) { const y = h * .7; g.font = `${weight} ${h * .2}px ${font}, Georgia, serif`; g.fillText(under, w / 2, y); const half = g.measureText(under).width / 2 + h * .14; for (const k of [-1, 1]) g.fillRect(w / 2 + k * (half + h * .3) - h * .3, y - h * .015, h * .6, h * .02); } // a small line beneath, between two rules
+  return texture(c);
 }
 
 export function wrap(g, text, x, y, max, lh, draw = true) {
