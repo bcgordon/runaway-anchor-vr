@@ -7,14 +7,14 @@ function shade(geo, color, lo = .55, hi = 1.15) { // darker at the bottom, so it
   for (let i = 0; i < P.count; i++) { const t = (P.getY(i) - min.y) / Math.max(1e-4, max.y - min.y), k = (lo + (hi - lo) * t) * (.85 + .25 * N.getX(i)); a.push(Math.min(1, c.r * k), Math.min(1, c.g * k), Math.min(1, c.b * k)); }
   geo.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true }));
 }
-const GLASS = {
-  coupe: { out: [[.036, 0], [.036, .003], [.005, .008], [.004, .085], [.02, .092], [.046, .112], [.052, .14]], fill: [[0, .094], [.019, .095], [.044, .113], [.049, .131], [0, .131]], top: .131, r: .049 },
-  rocks: { out: [[0, 0], [.038, 0], [.043, .095]], fill: [[0, .012], [.036, .012], [.0395, .062], [0, .062]], top: .062, r: .04 },
-  toddy: { out: [[.034, 0], [.034, .004], [.012, .012], [.012, .024], [.034, .034], [.041, .135]], fill: [[0, .036], [.033, .038], [.0385, .118], [0, .118]], top: .118, r: .038, handle: true },
-  mug: { out: [[0, 0], [.04, 0], [.043, .006], [.043, .1], [.039, .1], [.038, .088]], fill: [[0, .088], [.039, .088]], top: .088, r: .038, handle: true, solid: 0x2f7d45 },
+const GLASS = { // hold: how far up a hand takes it
+  coupe: { hold: .068, out: [[.036, 0], [.036, .003], [.005, .008], [.004, .085], [.02, .092], [.046, .112], [.052, .14]], fill: [[0, .094], [.019, .095], [.044, .113], [.049, .131], [0, .131]], top: .131, r: .049 },
+  rocks: { hold: .05, out: [[0, 0], [.038, 0], [.043, .095]], fill: [[0, .012], [.036, .012], [.0395, .062], [0, .062]], top: .062, r: .04 },
+  toddy: { hold: .086, out: [[.034, 0], [.034, .004], [.012, .012], [.012, .024], [.034, .034], [.041, .135]], fill: [[0, .036], [.033, .038], [.0385, .118], [0, .118]], top: .118, r: .038, handle: true },
+  mug: { hold: .05, out: [[0, 0], [.04, 0], [.043, .006], [.043, .1], [.039, .1], [.038, .088]], fill: [[0, .088], [.039, .088]], top: .088, r: .038, handle: true, solid: 0x2f7d45 },
 };
 export function makeDrink(d, env) {
-  const g = new THREE.Group(), s = GLASS[d.glass]; g.name = d.name;
+  const g = new THREE.Group(), s = GLASS[d.glass]; g.name = d.name; g.userData.hold = s.hold;
   if (s.solid) { const m = shade(lathe(s.out), 0xf3e8d4); m.material.side = THREE.DoubleSide; g.add(m); const band = shade(lathe([[.0436, .035], [.0436, .065]]), s.solid); g.add(band); }
   else g.add(Object.assign(new THREE.Mesh(lathe(s.out), new THREE.MeshBasicMaterial({ color: 0xe6f1f4, transparent: true, opacity: .3, side: THREE.DoubleSide, depthWrite: false, envMap: env, reflectivity: .6 })), { renderOrder: 2 }));
   g.add(shade(lathe(s.fill), d.liquid));
