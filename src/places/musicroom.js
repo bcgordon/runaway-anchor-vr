@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { K, V, W, G, BR } from './kit.js';
 import * as old from '../oldworld.js';
+import { couch as lieOn } from '../lie.js';
 
 // The Music Room: a round glass dome past double doors in the office's far window, with the piano, a couch and two chairs.
 // It is part of the office (the same place, light and sea), but its shapes are kept apart, marked `dome:`, so the headset can leave them out when you look the other way.
@@ -41,7 +42,7 @@ export function musicRoom(t, { lamp, power, shine, strip, line: glow }) {
     bar(.005, .1, .01, h); bar(wd - .1, wd, .01, h); bar(.1, wd - .1, h - .1, h); bar(.1, wd - .1, .01, .16); bar(.1, wd - .1, .7, .8); bar(.1, wd - .1, .16, .7, .02); for (const f of [0, PI]) old.panel(p, wd / 2, .43, f ? -.011 : .011, wd - .26, .46, 0x6d3822, { r: [0, f, 0] });
     p(new THREE.CylinderGeometry(.01, .01, h - .9, 7), [wd / 2, (h + .7) / 2, 0], K.brass, BR); for (const y of [1.18, 1.56]) p(new THREE.CylinderGeometry(.01, .01, wd - .2, 7).rotateZ(PI / 2), [wd / 2, y, 0], K.brass, BR); for (const f of [-1, 1]) { p(RB(.045, .24, .008, .003, 1), [wd - .05, 1.0, f * .026], K.brass, BR); p(line([V(0, 0, 0), V(0, .01, f * .05), V(-.03, .01, f * .06), V(-.11, .012, f * .055)], .009, 10, 7), [wd - .05, 1.03, f * .026], K.brass, BR); } for (const y of [.2, 1.0, 1.8]) p(new THREE.CylinderGeometry(.011, .011, .1, 8), [.0, y, .02], K.brass, BR); }
   // what stands in it: the middle stays clear, so the piano is in view all the way from the desk. The couch is on the left, the two chairs on the right
-  const seats = [], put = (x, z, ry, make, side) => { make(kit(x, 0, z, ry)); for (const k of side) seats.push({ x: x + Math.cos(ry) * k + Math.sin(ry) * .06, z: z - Math.sin(ry) * k + Math.cos(ry) * .06, y: .5, face: ry + PI }); };
+  const seats = [], put = (x, z, ry, make, side) => { make(kit(x, 0, z, ry)); const lie = side.length > 1 ? lieOn(x, z, ry + PI, 1.9, .5, .12) : null; for (const k of side) seats.push({ x: x + Math.cos(ry) * k + Math.sin(ry) * .06, z: z - Math.sin(ry) * k + Math.cos(ry) * .06, y: .5, face: ry + PI, lie }); };
   put(-1.72, zc + .42, X + .3, old.settee, [-.54, 0, .54]); put(1.42, zc + 1.42, -X - .62, old.readingChair, [0]); put(1.98, zc + .02, -X - .1, old.readingChair, [0]);
   t.rug(0, zc + .45, 2.0, 2.5);
   { const x = -1.42, z = zc + 1.92; old.readingLamp(kit(x, 0, z), power.lamps); lamp(x, 1.24, z, 0xffc98a, .9, { spread: .15 }); lamp(x, 1.62, z, 0xffc98a, .5, { spread: .15 }); }

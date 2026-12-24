@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { tools, V, K, W, G, BR } from './kit.js';
 import { moods } from '../moods.js';
+import { couch as lieOn } from '../lie.js';
 
 // Where the elevator lands: a long submarine lounge with a big window at the far end,
 // a door to the bar on the left and a door to the listening room on the right.
@@ -38,7 +39,7 @@ export function landing(mood = 'whiskey') {
   t.pics.push({ kind: 'seal', w: .5, h: .5, p: [-2.075, 1.5, DOOR], r: [0, Math.PI / 2, 0] }, { kind: 'oym', w: .5, h: .5, p: [2.075, 1.5, DOOR], r: [0, -Math.PI / 2, 0] }, { kind: 'toBar', w: 1.29, h: .26, p: [-2.03, 2.38, DOOR], r: [0, Math.PI / 2, 0] }, { kind: 'toClub', w: 1.29, h: .26, p: [2.03, 2.38, DOOR], r: [0, -Math.PI / 2, 0] });
 
   // somewhere to sit and look out
-  for (const s of [-1, 1]) { t.couch(s * 1.66, 0, -2.45, -s * Math.PI / 2, 2.6, 0x1f6f78, 0x267f88); for (const d of [-.72, 0, .72]) seats.push({ x: s * 1.5, z: -2.45 + d, y: .48, face: s * Math.PI / 2, wide: true }); }
+  for (const s of [-1, 1]) { t.couch(s * 1.66, 0, -2.45, -s * Math.PI / 2, 2.6, 0x1f6f78, 0x267f88); const lie = lieOn(s * 1.66, -2.45, s * Math.PI / 2, 2.6, .48); for (const d of [-.72, 0, .72]) seats.push({ x: s * 1.5, z: -2.45 + d, y: .48, face: s * Math.PI / 2, wide: true, lie }); }
   t.cushion(-1.68, .46, -3.2, Math.PI / 2, K.red); t.cushion(1.68, .46, -1.65, -Math.PI / 2, K.gold); t.cushion(1.68, .46, -3.25, -Math.PI / 2, K.cream);
   b.block(-2.2, 0, -3.75, -1.25, .8, -1.15); b.block(1.25, 0, -3.75, 2.2, .8, -1.15);
   t.rug(0, -2.35, 2.1, 2.7); b.lathe([[0, .38], [.42, .38], [.44, .365], [.42, .35], [.05, .34], [.05, .05], [.24, .03], [.25, 0]].reverse(), 36, K.walnut, { ...G, at: [0, 0, -2.35] }); b.block(-.36, 0, -2.71, .36, .4, -1.99);
