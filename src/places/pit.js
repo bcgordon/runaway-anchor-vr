@@ -1,22 +1,24 @@
 import * as THREE from 'three';
 import { tools, K, V, W, G, BR } from './kit.js';
+import { moods } from '../moods.js';
 
 // The Own Your Media Club listening room: a round room under the sea, a sunken couch, and a record player in the middle.
 // What moves in it (sleeves, crates, needle, reels) is worked by records.js.
 
 // How strong each kind of light is. Each mood has its own file in src/light, so after a change here run `npm run bake -- pit <mood>`.
-export const MOODS = {
-  club: { name: 'Club lights', lamps: 1, spot: .5, sea: .32, rays: .35, dim: [.84, .84, .82] },
-  sunrays: { name: 'Sun rays', lamps: .5, spot: .3, sea: 1, rays: 1, dim: [.9, .95, .96] },
-  sea: { name: 'Deep sea', lamps: .3, spot: .4, sea: .5, rays: .5, dim: [.5, .66, .78], water: [.8, 1, 1.35] },
-  needle: { name: 'Needle down', lamps: .07, spot: .85, sea: .05, rays: .1, dim: [.27, .33, .45], water: [.7, .9, 1.5] },
-};
+export const MOODS = moods({
+  evening: { lamps: 1, spot: .5, sea: .32, rays: .35, dim: [.84, .84, .82] },
+  sunrays: { lamps: .5, spot: .3, sea: 1, rays: 1, dim: [.9, .95, .96] },
+  late: { lamps: .2, spot: .2, sea: .36, rays: .3 },
+  last: { lamps: .18, spot: .02, sea: .03 },
+  needle: { name: 'Needle down', face: ['#3448b8', '#f6f1e4'], lamps: .07, spot: .85, sea: .05, rays: .1, dim: [.27, .33, .45], water: [.7, .9, 1.5] },
+});
 const R = 4.1, TAU = Math.PI * 2, SILL = .46, HEAD = 2.6;
 // Going round the room as angles, with the door at 0 and the hi-fi at half way: where the windows are, and where the records hang between them.
 const both = (list) => [...list, ...list.map((a) => TAU - a).reverse()], WINDOWS = both([.87, 1.98]), HALF = .28, COLS = both([.258, .37, .482, 1.257, 1.369, 1.481, 1.593, 2.34, 2.452, 2.564]), ROWS = [2.12, 1.68, 1.24], SLEEVE = .36, HIFI = .44, CRATE = 1.425;
 const on = (a, r, y) => V(Math.sin(a) * r, y, Math.cos(a) * r);
 
-export function pit(mood = 'club') {
+export function pit(mood = 'evening') {
   const t = tools(), { b, L, kit, RB } = t, seats = [], power = MOODS[mood], shine = .12 + 1.25 * power.lamps, ink = 0x24211f, add = (g, c, o = {}) => b.add(g, c, o);
   const lamp = (x, y, z, c, p, o) => b.lamp(x, y, z, c, p * power.lamps, o), water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1));
   const arc = (a0, a1, r, y, w, c = K.brass, o = BR) => t.tube(Array.from({ length: 9 }, (_, i) => on(a0 + (a1 - a0) * i / 8, r, y)), w, c, o, Math.max(6, Math.round((a1 - a0) * 26)), 7);
@@ -85,16 +87,16 @@ export function pit(mood = 'club') {
   for (const a of [1.13, TAU - 1.13]) { const { x, z } = on(a, 3.72, 0); b.lathe([[.16, 0], [.16, .02], [.015, .04], [.015, 1.35]], 20, K.brass, { ...BR, at: [x, 0, z] }); b.lathe([[.2, 1.3], [.13, 1.58]], 24, 0xffdca0, { emit: shine, at: [x, 0, z] }); lamp(x, 1.25, z, 0xffc98a, 1.1, { spread: .2 }); lamp(x, 1.68, z, 0xffc98a, .7, { spread: .2 }); b.block(x - .14, 0, z - .14, x + .14, 1.6, z + .14); }
 
   // ---- the lights: the same brass dial as the other rooms, by the steps
-  const [dx, dz] = [1.0, 2.68], dry = -.75, dy = 1, tip = -.62; b.lathe([[.17, 0], [.17, .025], [.06, .06], [.042, .12], [.034, .76], [.034, .9], [0, .9]], 26, K.brass, { ...BR, at: [dx, 0, dz] }); { const p = kit(dx, dy, dz, dry); p(new THREE.CylinderGeometry(.19, .19, .08, 48).rotateX(Math.PI / 2).translate(0, 0, -.045), [0, 0, 0], K.brass, BR, [tip, 0, 0]); p(new THREE.TorusGeometry(.188, .017, 9, 48), [0, 0, 0], K.brass, BR, [tip, 0, 0]); } b.block(dx - .16, 0, dz - .16, dx + .16, .84, dz + .16);
+  const dial = t.dialStand(1.0, 2.68, -.75);
 
   // ---- the way out, behind you as you come in
   b.box(0, 1.1, R - .07, 1.24, 2.24, .1, K.walnut, W); b.box(0, 1.08, R - .11, 1.06, 2.12, .08, 0x1e3f5c, { step: .2 }); for (const x of [-.6, .6]) b.box(x, 1.1, R - .13, .07, 2.24, .1, K.brass, BR); b.box(0, 2.22, R - .13, 1.27, .07, .1, K.brass, BR); add(new THREE.TorusGeometry(.2, .03, 8, 36), K.brass, { ...BR, at: [0, 1.6, R - .16] }); add(new THREE.SphereGeometry(.04, 12, 10), K.brass, { ...BR, at: [.4, 1.02, R - .18] }); t.pics.push({ kind: 'port', w: .4, h: .4, p: [0, 1.6, R - .155], r: [0, Math.PI, 0] }); lamp(0, 2.5, 3.3, 0xffcf98, .9, { spread: .15 });
 
   b.block(-.6, -.5, -.6, .6, T, .6); b.block(-1.6, -.5, -2.55, 1.6, .38, -1.62, false); for (const q of [-1, 1]) b.block(q > 0 ? 1.62 : -2.55, -.5, -1.6, q > 0 ? 2.55 : -1.62, .38, 1.6, false);
   const ground = (x, z) => { const r = Math.hypot(x, z); if (r < 1.5) return -.5; if (z > 0 && Math.abs(x) < .48 && r < 2.78) return -.5 + .5 * THREE.MathUtils.smoothstep(z, 1.75, 2.5); return r > 2.72 && r < R - .3 ? 0 : null; };
-  return { ...t, seats, ground, size: R, fill: [.03, .045, .05].map((f) => f * (mood === 'needle' ? .3 : 1)), shine: { min: [-4, 0, -4], max: [4, 3.9, 4], eye: [0, 1.7, 0] }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) },
+  return { ...t, seats, ground, size: R, deep: power.deep, fill: power.fill || [.03, .045, .05].map((f) => f * (mood === 'needle' ? .3 : 1)), shine: { min: [-4, 0, -4], max: [4, 3.9, 4], eye: [0, 1.7, 0] }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) },
     parts: { arm: { p: [.185 * S, T, -.12 * S], rest: .5, end: -.27 }, desk: { p: [0, 0, 0] }, reelA: { p: [.58, 1.03, -3.61] }, reelB: { p: [.82, 1.03, -3.61] } },
     record: { p: [-.06 * S, T + .142 * S, 0], s: S }, stand: [0, T + .024 + .158, -.475], drum: [-.61, -.5, -.61, .61, T + .03, .61], slots, crates, screen, drinks, meters: [[-.2075, .678, -3.538], [-.0525, .678, -3.538]], skylight: { y: 4.1, r: 1.5 },
     aquarium: { p: [0, .7, 0], r: 8.4, span: 1.97, near: 5.1, dir: V(.1, 1, -.05).normalize().toArray(), shafts: [[-.1, .1, .9], [-.75, -.4, .5], [.55, .5, .55], [.35, -.75, .4]] },
-    moods: MOODS, dial: { p: [dx, dy, dz], ry: dry, tip, r: .18 }, doors: [{ to: 'landing', at: 'club', name: 'Back to the lobby', box: [-.6, 0, R - .3, .6, 2.2, R] }], spots: { start: [0, 3.35, 0] } };
+    moods: MOODS, dial, doors: [{ to: 'landing', at: 'club', name: 'Back to the lobby', box: [-.6, 0, R - .3, .6, 2.2, R] }], spots: { start: [0, 3.35, 0] } };
 }

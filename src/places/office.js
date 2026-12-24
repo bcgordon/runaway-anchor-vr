@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { tools, K, V, W, G, BR } from './kit.js';
+import { moods } from '../moods.js';
 import { shipLantern, goose } from '../fixtures.js';
 import { instrument, amp, INSTRUMENTS } from '../instruments.js';
 import { typewriter as machine, MACHINES } from '../typewriters.js';
@@ -8,19 +9,20 @@ import { typewriter as machine, MACHINES } from '../typewriters.js';
 // Every picture is made up for this room (see pictures.js).
 
 // How strong each kind of light is. Each mood has its own file in src/light, so after a change here run `npm run bake -- office <mood>`.
-export const MOODS = {
-  sunrays: { name: 'Sun rays', lamps: .6, rail: .25, sea: 1, sun: 1, rays: 1, strip: 0, dim: [.88, .92, .94] },
-  lamps: { name: 'Lamps', lamps: 1, rail: 1, sea: .35, sun: .1, rays: .4, strip: 0, dim: [.7, .73, .76] },
-  sea: { name: 'Deep sea', lamps: .3, rail: .4, sea: .5, sun: .12, rays: .55, strip: 0, dim: [.5, .66, .78], water: [.8, 1, 1.35] },
-  blue: { name: 'Blue', lamps: .16, rail: 0, sea: .2, sun: 0, rays: .3, strip: 1, dim: [.42, .5, .88], water: [.7, .9, 1.6] },
-};
+export const MOODS = moods({
+  evening: { lamps: 1, rail: 1, sea: .35, sun: .1, rays: .4, strip: 0, dim: [.7, .73, .76] },
+  sunrays: { lamps: .6, rail: .25, sea: 1, sun: 1, rays: 1, strip: 0, dim: [.88, .92, .94] },
+  late: { lamps: .24, rail: .2, sea: .38, sun: .06, rays: .35, strip: 0 },
+  last: { lamps: .34, house: .02, rail: 0, sea: .03, sun: 0, strip: 0 }, // house: the ceiling lights, which go off
+  blue: { name: 'Blue', face: ['#3448b8', '#f6f1e4'], lamps: .16, rail: 0, sea: .2, sun: 0, rays: .3, strip: 1, dim: [.42, .5, .88], water: [.7, .9, 1.6] },
+});
 // Where things stand: x, z and which way they face (0 is towards the door).
 const P = { desk: [-1.66, -.55, Math.PI / 2], chair: [-.84, -.55, -Math.PI / 2], piano: [.1, -1.9, 0], dresser: [1.85, -.62, -Math.PI / 2], music: [1.86, .92, -Math.PI / 2], club: [-1.5, 1.6, Math.PI * .78], rug: [.3, .35], tower: [1.63, -1.8, -.7], dial: [1.34, .14] };
 const R = 2.45, CY = 1.15, Z0 = -2.35, Z1 = 2.35, BAYS = [[-2.2, 1.62]], LOW = -.06, TOP = 1.34; // the side glass: from and to along the room, and as angles up the wall
 
 export function office(mood = 'sunrays') {
   const t = tools(), { b, kit, RB, soft, L } = t, seats = [], otters = [], ink = 0x2f2a28, white = 0xece8df, wood = 0x5f3b26, M = { mat: 'metal' }, power = MOODS[mood], hue = 0x3f6063;
-  const lamp = (x, y, z, c, p, o) => b.lamp(x, y, z, c, p * power.lamps, o);
+  const house = power.house ?? 1, lamp = (x, y, z, c, p, o) => b.lamp(x, y, z, c, p * power.lamps * (o?.house ? house : 1), o);
   const strip = power.strip ? 0x6a7cff : 0xffb866, line = 2.4 * power.strip + 1.5 * power.rail, shine = .25 + 1.15 * power.lamps;
   const SUN = V(.42, 1, -.62).normalize().toArray(), water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1));
   // a spot in the room to build furniture around: +z is its front
@@ -45,7 +47,7 @@ export function office(mood = 'sunrays') {
   b.span(-2.36, 0, Z0 - .02, 2.36, .92, Z0 + .03, wood, { ...W, grain: 'y', step: .16 }); b.span(-2.44, .92, Z0 - .02, 2.44, .97, Z0 + .16, K.light, G); for (const x of [-.95, .95]) t.tube([V(x, .97, Z0 + .08), V(x, 2, Z0 + .08), V(x, CY + Math.sqrt((R - .02) ** 2 - x * x), Z0 + .08)], .02, K.brass, BR, 6, 7); t.tube([V(-R + .04, 1.0, Z0 + .08), V(0, 1.0, Z0 + .08), V(R - .04, 1.0, Z0 + .08)], .045, K.brass, BR, 10, 8);
 
   // ---- light: two domes overhead, a lamp on the desk and by the club chair, and a blue strip under each rail and along the ceiling
-  for (const z of [-1.2, 1.2]) { lamp(0, 3.25, z, 0xffcf98, 2.9, { spread: .2 }); b.lathe([[0, 0], [.09, .01], [.14, .06], [.14, .09]], 22, 0xffe6bc, { emit: .25 + 1.3 * power.lamps, at: [0, 3.4, z] }); b.add(new THREE.TorusGeometry(.145, .017, 8, 28).rotateX(Math.PI / 2), K.brass, { ...BR, at: [0, 3.47, z] }); }
+  for (const z of [-1.2, 1.2]) { lamp(0, 3.25, z, 0xffcf98, 2.9, { spread: .2, house: true }); b.lathe([[0, 0], [.09, .01], [.14, .06], [.14, .09]], 22, 0xffe6bc, { emit: (.25 + 1.3 * power.lamps) * house, at: [0, 3.4, z] }); b.add(new THREE.TorusGeometry(.145, .017, 8, 28).rotateX(Math.PI / 2), K.brass, { ...BR, at: [0, 3.47, z] }); }
   for (const s of [-1, 1]) { b.span(s > 0 ? 2.085 : -2.1, .885, Z0 + .1, s > 0 ? 2.1 : -2.085, .915, Z1 - .1, strip, { emit: line, step: .3 }); const q = on(s, 1.42, 0, R - .06); b.box(q.x, q.y, 0, .03, .03, Z1 - Z0 - .3, strip, { emit: line, step: .3 }); for (const z of [-1.7, -.6, .6, 1.7]) { b.lamp(s * 1.98, .82, z, 0x2a40ff, .5 * power.strip, { spread: .12 }); b.lamp(q.x * .92, q.y - .08, z, 0x2a40ff, 1.5 * power.strip, { spread: .15 }); } }
 
   for (const s of [-1, 1]) for (const z of [-1.7, -.6, .6, 1.7]) b.lamp(s * 1.98, .82, z, 0xffb45e, .3 * power.rail, { spread: .12 });
@@ -112,11 +114,10 @@ export function office(mood = 'sunrays') {
     const lx = -1.88, lz = z - .62; b.lathe([[.13, 0], [.13, .02], [.013, .04], [.013, 1.32]], 20, K.brass, { ...BR, at: [lx, 0, lz] }); b.lathe([[.17, 1.27], [.1, 1.5]], 24, 0xffdca0, { emit: .15 + 1.05 * power.lamps, at: [lx, 0, lz] }); lamp(lx, 1.22, lz, 0xffc98a, .9, { spread: .15 }); lamp(lx, 1.6, lz, 0xffc98a, .5, { spread: .15 }); b.solids.push([lx - .1, lz - .1, lx + .1, lz + .1]); }
 
   // ---- the lights: a brass ship's dial, like the one that rings the engine room
-  const [dx, dz] = P.dial, dry = .0 - Math.atan2(dx, 1.45 - dz), dy = 1.0, tip = -.62;
-  b.lathe([[.17, 0], [.17, .025], [.06, .06], [.042, .12], [.034, .76], [.034, .9], [0, .9]], 26, K.brass, { ...BR, at: [dx, 0, dz] }); { const p = kit(dx, dy, dz, dry); p(new THREE.CylinderGeometry(.19, .19, .08, 48).rotateX(Math.PI / 2).translate(0, 0, -.045), [0, 0, 0], K.brass, BR, [tip, 0, 0]); p(new THREE.TorusGeometry(.188, .017, 9, 48), [0, 0, 0], K.brass, BR, [tip, 0, 0]); } b.block(dx - .16, 0, dz - .16, dx + .16, .84, dz + .16);
+  const [dx, dz] = P.dial, dial = t.dialStand(dx, dz, -Math.atan2(dx, 1.45 - dz));
 
   const ground = (x, z) => Math.abs(x) < 1.95 && z > Z0 + .3 && z < Z1 - .25 ? 0 : null;
-  return { ...t, seats, otters, parts: { arm }, record, deck: { screen }, ground, size: R, exposure: 1.6, fill: [.026, .03, .03].map((f) => f * (mood === 'blue' ? .6 : 1)), shine: { min: [-2.3, 0, Z0], max: [2.3, 3.5, Z1], eye: [0, 1.5, .2], amount: .8 }, 
+  return { ...t, seats, otters, parts: { arm }, record, deck: { screen }, ground, size: R, exposure: 1.6, deep: power.deep, fill: power.fill || [.026, .03, .03].map((f) => f * (mood === 'blue' ? .6 : 1)), shine: { min: [-2.3, 0, Z0], max: [2.3, 3.5, Z1], eye: [0, 1.5, .2], amount: .8 }, 
     sun: { dir: SUN, color: [2.6, 2.9, 2.3].map((c) => c * power.sun), soft: .05 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) }, aquarium: { p: [0, 1.2, -.3], r: 7, dir: SUN, shafts: [[-.9, .3, .5], [.35, .9, .7], [.2, -.6, .45], [1.0, 1.3, .4], [-.3, 1.5, .55]] },
-    moods: MOODS, dial: { p: [dx, dy, dz], ry: dry, tip, r: .18 }, doors: [{ to: 'bar', at: 'office', name: 'Back to the bar', box: [-.56, 0, Z1 - .24, .56, 2.1, Z1] }], spots: { start: [0, 1.75, 0] } };
+    moods: MOODS, first: 'sunrays', dial, doors: [{ to: 'bar', at: 'office', name: 'Back to the bar', box: [-.56, 0, Z1 - .24, .56, 2.1, Z1] }], spots: { start: [0, 1.75, 0] } };
 }

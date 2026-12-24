@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Your Mac in the Runaway Anchor office</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="./ra-seal.png">
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 32px 20px; background: #1e3f5c; color: #fbf6ec; font: 20px/1.5 Lato, 'Helvetica Neue', Arial, sans-serif; }
+main { width: 100%; max-width: 560px; }
+img { width: 120px; display: block; background: #fbf6ec; border-radius: 50%; }
+h1 { font-size: 34px; line-height: 1.2; margin: 24px 0 8px; }
+label { display: block; font-weight: 700; margin: 24px 0 8px; }
+input { width: 100%; font: 900 40px Lato, sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 12px 18px; border: 2px solid #f0d396; border-radius: 6px; background: #14293b; color: #f0d396; }
+button { font: 700 22px Lato, sans-serif; min-height: 56px; margin-top: 16px; padding: 8px 28px; border: 0; border-radius: 6px; background: #f0d396; color: #1e3f5c; cursor: pointer; }
+button:disabled, input:disabled { opacity: .55; cursor: default; }
+input:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#status { min-height: 3em; margin: 20px 0; font-weight: 700; }
+.small { font-size: 17px; color: #cfd9e1; border-top: 2px solid #3d5f7d; padding-top: 16px; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <img src="./ra-seal.png" alt="The Runaway Anchor">
+  <h1>Put this Mac on the office computer</h1>
+  <p>In the headset, go to the office and press Connect my Mac. Then type the code you see there.</p>
+  <form id="form">
+    <label for="code">Code</label>
+    <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX">
+    <button id="share">Share my screen</button>
+    <button id="stop" type="button" hidden>Stop sharing</button>
+  </form>
+  <p id="status" role="status"></p>
+  <p class="small">Chrome gives the sharpest picture. Keep the Mac and the headset on the same Wi-Fi. The picture goes straight from this Mac to the headset, encrypted, and can only be watched: nobody can click or type on this Mac through it. A free public service (PeerJS) introduces the two and never sees your screen.</p>
+</main>
+<script type="module" src="./src/mac.js"></script>
+</body>
+</html>

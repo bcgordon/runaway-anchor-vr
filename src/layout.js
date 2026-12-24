@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { moods } from './moods.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Baker } from './baker.js';
 import { outside } from './outside.js';
@@ -29,12 +30,12 @@ export const PORTS = [1.5, 2.7, 3.9]; // portholes, this far either side of the 
 export const PORT = { y: 1.78, r: .36 };
 export const CABINETS = BENCH.slice(1).map((z) => ({ p: [4.888, 1.61, z - .775], w: .62, h: .84 })); // bottles behind glass, between the bench tables
 // How strong each kind of light is, each worked out ahead of time into its own file in light/: `npm run bake -- bar <mood>`.
-export const MOODS = {
-  evening: { name: 'Evening', lamps: 1, sea: 1, rays: .6, dim: [.92, .92, .92] },
-  sunrays: { name: 'Sun rays', lamps: .72, sea: 2.1, rays: 1.25, dim: [.95, .97, .97] },
-  late: { name: 'Late night', face: ['#2b4f86', '#f6f1e4'], lamps: .36, sea: .62, rays: .3, dim: [.42, .56, .78], water: [.5, .85, 1.5] },
-  last: { name: 'Last call', lamps: .07, pool: .55, house: .02, sea: .03, rays: 0, print: .24, deep: 1.3, dim: [.13, .15, .2], face: ['#2a1712', '#ffbe72'], fill: [.008, .007, .008] }, // only the small lamps are still on. print: how bright the signs and menus are. deep: over 1 makes shadows darker, and leaves the lamps alone
-};
+export const MOODS = moods({
+  evening: { lamps: 1, sea: 1, rays: .6, dim: [.92, .92, .92] },
+  sunrays: { lamps: .72, sea: 2.1, rays: 1.25, dim: [.95, .97, .97] },
+  late: { lamps: .36, sea: .62, rays: .3 },
+  last: { lamps: .07, pool: .55, house: .02, sea: .03, print: .24 }, // print: how bright the signs and menus are
+});
 export const LANTERNS = [[-2.45, 3.0, 2.95], [2.5, 3.0, 1.35]];
 
 const shape = (pts) => { const s = new THREE.Shape(); s.moveTo(...pts[0]); for (const p of pts.slice(1)) p.length === 2 ? s.lineTo(...p) : p.length === 4 ? s.quadraticCurveTo(...p) : s.bezierCurveTo(...p); return s; };
