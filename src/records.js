@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { canvas, texture } from './paint.js';
-import { picture } from './panel.js';
+import { picture, square } from './panel.js';
 import { plex, onPlex, get, page, art } from './plex.js';
 import { TUNES } from './house.js';
 
@@ -24,7 +24,6 @@ export function records(place, { music, say, calm }) {
     g.fillStyle = '#1f4550'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#f2ebd9'; g.font = '900 48px Lato'; const [a, b] = words(it); fit(g, a, 40, 230, 430); g.font = '400 38px Lato'; fit(g, b, 40, 290, 430);
     const paint = () => { const i = url && picture(url, paint); if (i) { square(g, i, 0, 0, 512); c.needsUpdate = true; } }, thumb = it.album.thumb || it.album.parentThumb, url = thumb && plex.server ? art(thumb, 512, 512) : null; paint(); return c;
   }
-  function square(g, i, x, y, s) { const m = Math.min(i.naturalWidth, i.naturalHeight); g.drawImage(i, (i.naturalWidth - m) / 2, (i.naturalHeight - m) / 2, m, m, x, y, s, s); }
   const card = new THREE.BoxGeometry(S, S, .006), face = new THREE.PlaneGeometry(S, S);
   function sleeve(it) { const g = new THREE.Group(), edge = put(card, { color: 0xd8ccb4 }, null, g), front = put(face, { map: cover(it) }, [0, 0, .0035], g), back = put(face, { map: cover(it) }, [0, 0, -.0035], g); back.rotation.y = Math.PI; g.userData = { front, back }; for (const m of [front, back]) { m.lamplit = true; place.tint(m); } edge.material.color.copy(front.material.color).multiply(new THREE.Color(0xd8ccb4)); group.add(g); return g; }
   const dress = (g, it) => { for (const m of [g.userData.front, g.userData.back]) { m.material.map = cover(it); m.material.needsUpdate = true; } };
