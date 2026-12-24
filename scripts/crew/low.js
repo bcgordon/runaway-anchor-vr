@@ -1,6 +1,8 @@
 // Low-poly kit for the people: every face is a flat plane, with its light worked out ahead of time.
 import * as THREE from 'three'; import { ConvexHull } from 'three/addons/math/ConvexHull.js'; import { MeshBVH } from 'three-mesh-bvh';
-export const V = (...a) => new THREE.Vector3(...a), col = (c) => (c.isColor ? c.clone() : new THREE.Color(c)), tone = (c, k) => col(c).multiplyScalar(k);
+export const V = (...a) => new THREE.Vector3(...a), col = (c) => { const n = c.isColor ? c.clone() : new THREE.Color(c); n.slot = c.slot || 0; return n; }, tone = (c, k) => col(c).multiplyScalar(k);
+// A color that is chosen later, by the visitor. Its light is worked out as if it were white; tone() makes it darker or lighter.
+export const SLOT = { skin: 1, lip: 2, blush: 3, hair: 4, iris: 5, cuff: 6, trim: 7, stripe: 8 }, later = (k) => { const c = new THREE.Color(1, 1, 1); c.slot = SLOT[k]; return c; };
 const v = (p) => (p.isVector3 ? p.clone() : V(...p));
 export const flipX = (T) => T.map(([a, b, c, t]) => [a, c, b].map((p) => V(-p.x, p.y, p.z)).concat([t]));
 export const both = (T) => [...T, ...flipX(T)];
@@ -12,8 +14,8 @@ export const lathe = (rows, n = 10, turn = 0, z = 0, arc = [0, 1]) => { const P 
 export const geo = (g) => { const p = (g.index ? g.toNonIndexed() : g).attributes.position, T = []; for (let i = 0; i < p.count; i += 3) T.push([0, 1, 2].map((k) => V().fromBufferAttribute(p, i + k))); return T; };
 let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
 export class Figure {
-  constructor() { this.t = []; this.part = 'head'; this.eye = null; s = 7; }
-  add(T, c, { M, gloss = .05, mat = 'plain', lit = false, jit = .035, airy = false, plane, lid = false, seam = false, still = false } = {}) { for (const [a, b, d, tag] of T) { const q = [a, b, d].map((p) => (M ? p.clone().applyMatrix4(M) : p.clone())), k = 1 + (rnd() - .5) * 2 * jit, C = col(typeof c === 'function' ? c(tag, a.clone().add(b).add(d).divideScalar(3)) : c).multiplyScalar(k); const key = plane?.(tag, a.x + b.x + d.x); this.t.push({ q, C, gloss, mat, lit, airy, plane: key, part: this.part, eye: this.eye, lid, seam, still }); } return this; }
+  constructor() { this.t = []; this.part = 'head'; this.eye = null; this.layer = '';  s = 7; }
+  add(T, c, { M, gloss = .05, mat = 'plain', lit = false, jit = .035, airy = false, plane, lid = false, seam = false, still = false } = {}) { for (const [a, b, d, tag] of T) { const q = [a, b, d].map((p) => (M ? p.clone().applyMatrix4(M) : p.clone())), k = 1 + (rnd() - .5) * 2 * jit, C = col(typeof c === 'function' ? c(tag, a.clone().add(b).add(d).divideScalar(3)) : c).multiplyScalar(k); const key = plane?.(tag, a.x + b.x + d.x); this.t.push({ q, C, gloss, mat, lit, airy, plane: key, part: this.part, layer: this.layer, eye: this.eye, lid, seam, still }); } return this; }
   bake(yaw = 0, nudge = () => [0, 0]) { // nudge(triangle, corner): how far that corner drops when the mouth opens, and when the eyes shut
     const pos = (l) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(l.flatMap((t) => t.q.flatMap((p) => p.toArray()))), 3)); return g; };
     const bvh = new MeshBVH(pos(this.t.filter((t) => !t.lit && !t.airy))), R = new THREE.Matrix4().makeRotationY(yaw), key = V(.34, .86, .62).normalize(), half = key.clone().add(V(0, 0, 1)).normalize(), lk = key.clone().applyMatrix4(R.clone().invert()), out = {}, ray = new THREE.Ray();
@@ -21,9 +23,10 @@ export class Figure {
     const J = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [.7, .7], [-.7, -.7]].map(([a, b]) => lk.clone().add(V(a * .1, 0, b * .1)).normalize());
     const face = (t) => V().crossVectors(t.q[1].clone().sub(t.q[0]), t.q[2].clone().sub(t.q[0])), planes = {}; for (const t of this.t) if (t.plane) (planes[t.plane] ||= V()).add(face(t)); // faces that share a name are lit as one flat
     for (const t of this.t) {
-      const n = (t.plane ? planes[t.plane].clone() : face(t)).normalize(), w = n.clone().transformDirection(R), mid = t.q[0].clone().add(t.q[1]).add(t.q[2]).divideScalar(3), b = (out[`${t.part} ${t.mat}`] ||= { pos: [], col: [], move: [] });
+      const n = (t.plane ? planes[t.plane].clone() : face(t)).normalize(), w = n.clone().transformDirection(R), mid = t.q[0].clone().add(t.q[1]).add(t.q[2]).divideScalar(3), b = (out[`${t.part} ${t.layer}${t.mat}`] ||= { pos: [], col: [], move: [], light: [], slot: [] });
       const kk = w.dot(key), sun = (o) => { let q = 0; for (const d of J) q += hit(o, d, 60) ? 0 : 1 / 7; return q; }, spots = kk > 0 && !t.lit ? t.q.map((p) => sun(p.clone().lerp(mid, .2).addScaledVector(n, .06))) : [0, 0, 0], mean = kk > 0 && !t.lit ? (spots[0] + spots[1] + spots[2] + sun(mid.clone().addScaledVector(n, .06)) * 2) / 5 : 0;
       const L = t.q.map((p, vi) => { if (t.lit) return [1, 1, 1, 0]; const o = p.clone().lerp(mid, .12).addScaledVector(n, .06); let a = 0, W = 0; for (const d of D) { const k = d.dot(n); if (k <= .05) continue; W += k; const h = hit(o, d, 16); a += k * (h ? Math.min(1, h / 16) ** .8 : 1); } const open = .24 + .76 * a / W, sh = mean * .8 + spots[vi] * .2, up = .5 + .5 * w.y, k = Math.max(0, kk) * sh, fill = Math.max(0, w.z * .8 - w.x * .35), rim = Math.max(0, -w.z * .85 + Math.abs(w.x) * .2) ** 1.5 * open; return [open * (.17 + .27 * up + .13 * fill) + .82 * k + .1 * rim, open * (.17 + .25 * up + .12 * fill) + .7 * k + .3 * rim, open * (.18 + .22 * up + .11 * fill) + .54 * k + .32 * rim, t.gloss * Math.max(0, w.dot(half)) ** 14 * (.3 + .7 * sh)]; });
+      b.slot.push(t.C.slot || 0); for (const l of L) b.light.push(t.C.r * l[0], t.C.g * l[1], t.C.b * l[2], l[3]);
       t.q.forEach((p, i) => { b.pos.push(...p.toArray()); b.move.push(...nudge(t, p)); b.col.push(t.C.r * L[i][0] + L[i][3], t.C.g * L[i][1] + L[i][3] * .9, t.C.b * L[i][2] + L[i][3] * .75); });
     }
     return out;
