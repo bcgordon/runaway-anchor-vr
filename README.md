@@ -10,7 +10,7 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 | Move | Push either thumbstick to 12 o'clock to aim, let go to jump there. Or point at the ground and pull the trigger (or pinch). | Click the ground. Arrow keys or WASD walk. |
 | Turn | Turn your head, or push either thumbstick left or right | Drag |
 | Doors | Point and pull the trigger | Click |
-| Find the elevator | The door is round the back of the big tree. There is no handle: the low branch beside it, the one that sways and chimes when you come near, opens it. | Click the branch |
+| Find the elevator | The door is round the back of the big tree. There is no handle: the low branch beside it, the one that sways and rustles when you come near, opens it. | Click the branch |
 | Ride the elevator | Step in and press up or down. Pull the trigger during the ride to skip it. | Click a button. Click again to skip the ride. |
 | Sit | Point at any stool, chair, couch or bench, or aim a jump at it. Your eyes end up where they would be on that seat, whether you are really sitting or standing. | Click it |
 | Order | Point at a drink on the menu. Its card goes when you press it, or when you put the drink down. | Click a drink on the menu. Click the card to put it away. |
@@ -84,7 +84,7 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 - `src/oldworld.js`: the office furniture: the buttoned leather chairs, the footstool and the bench, the grandfather clock, the desk's and the cabinet's drawers and mouldings, and the lamps. `src/grand.js` is the baby grand. Both are our own designs, with no makers' names. Studs, buttons and folds are real shapes, but kept to very few triangles.
 - The grandfather clock stands on a panel that swings open (shapes marked `flap:` in `office.js`, and `secret` at the end), for the hidden room. The office's reef is where that room stands, so while the clock is open the room is drawn only where you look through the doorway, and the reef only where you don't (`doorway` in `src/worlds/bubble.js`). `under` in `office.js` keeps the clock's shadow off the floor it swings away from.
 - `src/otters.js`: the two otters on the office piano. Their shapes are in `src/otters.bin`, made by `node scripts/otters.mjs`.
-- `src/sounds.js`: the chimes of the branch and the hidden doors, and the button's click, made on the spot. The tunes are the short lists of notes under `PIECES`.
+- `src/sounds.js`: the hidden doors (`door`), the branch's leaves, the button's click, and the little tunes of the wall over the bar's screen and the hidden room's bottles (`PIECES`), all made on the spot.
 - `src/fixtures.js`: the lamps you can see, shared by the bar and the office (ship's lanterns, glass globes, table domes, the ship's wheel). Each needs a `b.lamp()` beside it for the light it throws.
 - `src/light/`: the light and shadow, made by `scripts/bake.mjs`. Working it out ahead of time is what keeps the headset fast.
 - `src/place.js`: surfaces, reflections and where pictures go. `src/room.js` does the same for the bar.

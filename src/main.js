@@ -17,7 +17,7 @@ import { deck as makeDeck } from './deck.js';
 import { computer as makeComputer } from './computer.js';
 import { desk as makeDesk } from './desk.js';
 import { otter, openOtters } from './otters.js';
-import { press, bell, tune, wakeSound } from './sounds.js';
+import { press, bell, door, tune, wakeSound } from './sounds.js';
 import { meet } from './meet.js';
 import { stand as makeStand, card as makeMeetCard } from './stand.js';
 import { person } from './friend.js'; import { CREW } from './looks.js'; import { looks, lookCard } from './picker.js';
@@ -174,15 +174,15 @@ let busy = false, riding = null; const wait = (ms) => new Promise((ok) => setTim
 const jobs = new Set(), over = (ms, f) => new Promise((ok) => { jobs.add({ t: 0, ms, f, ok }); }); // runs f(0..1) over some time, inside the frame loop
 const fade = (to, ms = 380) => { const from = dark.material.opacity; dark.visible = true; return over(calm.matches ? 60 : ms, (t) => { dark.material.opacity = from + (to - from) * t; if (t === 1 && !to) dark.visible = false; }); };
 function openDoor(d) { travel(d.to, d.at); }
-// The island's door has no handle. The low branch beside it opens it, and it sways and chimes a little when you are near.
+// The island's door has no handle. The low branch beside it opens it, and it sways and rustles a little when you are near.
 let pulled = 0, heard = 0; // pulled: how far down the branch is
 function openHatch(at = 1) { const p = places.island, box = p.shut; if (box) { p.shut = null; p.hits.splice(p.hits.indexOf(box), 1); box.removeFromParent(); p.solids.splice(p.solids.indexOf(box.userData.solid), 1); } p.pieces.hatch.rotation.y = p.def.parts.hatch.open * at; }
 async function pull() {
-  if (pulled) return; const p = places.island, was = !p.shut; say(was ? 'The branch dips. The door is already open.' : 'The branch comes down, and something in the tree gives way.'); tune(was ? 'hint' : 'pull', .5); await over(calm.matches ? 60 : 520, (t) => { pulled = Math.max(.001, smooth(t)); });
-  const swing = was ? null : over(calm.matches ? 60 : 1700, (t) => openHatch(smooth(t))); if (!was) tune('open', .5); await over(calm.matches ? 60 : 900, (t) => { pulled = Math.max(.001, (1 - t) ** 2 * Math.cos(t * 11)); }); await swing; pulled = 0;
+  if (pulled) return; const p = places.island, was = !p.shut; say(was ? 'The branch dips. The door is already open.' : 'The branch comes down, and something in the tree gives way.'); door('branch', .5); await over(calm.matches ? 60 : 520, (t) => { pulled = Math.max(.001, smooth(t)); });
+  const swing = was ? null : over(calm.matches ? 60 : 1700, (t) => openHatch(smooth(t))); if (!was) door('open', .5, 1.7); await over(calm.matches ? 60 : 900, (t) => { pulled = Math.max(.001, (1 - t) ** 2 * Math.cos(t * 11)); }); await swing; pulled = 0;
 }
 const UP = new THREE.Vector3(0, 1, 0), bough = new THREE.Vector3(), tip = new THREE.Vector3();
-function sway(t, dt) { const { branch: d } = room.def, b = room.pieces.branch; camera.getWorldPosition(head); const near = 1 - THREE.MathUtils.smoothstep(tip.set(...d.tip).distanceTo(head), 1.6, 3.6); heard -= dt; if (near > .2 && room.shut && heard < 0 && !pulled) { tune('hint', .12 + .22 * near); heard = 5 + Math.random() * 4; } const s = calm.matches ? 0 : Math.sin(t * 1.9) * (.008 + .05 * near) + Math.sin(t * 5.3) * .009 * near; b.quaternion.setFromAxisAngle(bough.crossVectors(UP, tip.set(...d.dir)).normalize(), s + pulled * .5); }
+function sway(t, dt) { const { branch: d } = room.def, b = room.pieces.branch; camera.getWorldPosition(head); const near = 1 - THREE.MathUtils.smoothstep(tip.set(...d.tip).distanceTo(head), 1.6, 3.6); heard -= dt; if (near > .2 && room.shut && heard < 0 && !pulled) { door('near', .12 + .22 * near); heard = 5 + Math.random() * 4; } const s = calm.matches ? 0 : Math.sin(t * 1.9) * (.008 + .05 * near) + Math.sin(t * 5.3) * .009 * near; b.quaternion.setFromAxisAngle(bough.crossVectors(UP, tip.set(...d.dir)).normalize(), s + pulled * .5); }
 // The elevator's two buttons. The one that goes somewhere is lit.
 let arrows = null; const arrow = (up, lit) => { arrows ||= {}; return arrows[`${up}${lit}`] ||= (() => { const [c, g] = canvas(128, 128); g.fillStyle = lit ? '#ffe3a6' : '#8d8272'; g.fillRect(0, 0, 128, 128); g.translate(64, 64); if (!up) g.rotate(Math.PI); g.fillStyle = lit ? '#7a3410' : '#4a4238'; g.beginPath(); g.moveTo(0, -36); g.lineTo(36, 22); g.lineTo(-36, 22); g.fill(); return texture(c); })(); };
 function liftButtons(p) {
@@ -203,15 +203,15 @@ function setSecret(p, k) { // k: how far open
 }
 function stand(q, peek) { q.group.position.set(...(peek ? peek.p : [0, 0, 0])); q.group.rotation.y = peek ? peek.ry : 0; q.group.visible = q === room || !!peek; q.pieces.shut.visible = q.sea.visible = !peek; q.group.updateMatrixWorld(true); if (q.name === 'shell') hidden.peek(q); }
 async function useSecret(p) {
-  const { secret: s, def: { secret: d } } = p; if (s.moving) return; if (s.open === 1) { travel(d.to); return; } if (d.clock && !HIDDEN.every(hidden.ready)) { if (!lamps) { tune('hint', .3); say('The clock ticks. Try it again in a moment.'); return; } busy = true; await fade(1); await openHidden(); await fade(0); busy = false; }
+  const { secret: s, def: { secret: d } } = p; if (s.moving) return; if (s.open === 1) { travel(d.to); return; } if (d.clock && !HIDDEN.every(hidden.ready)) { if (!lamps) { press(.3); say('The clock ticks. Try it again in a moment.'); return; } busy = true; await fade(1); await openHidden(); await fade(0); busy = false; }
   const mine = ++s.at, still = () => mine === s.at; s.moving = true; if (!places[d.to]) makePlace(d.to); const ring = p.pieces.wheel;
-  if (ring) { tune('turn', .4, d.wheel.ms / 1000); await over(calm.matches ? 60 : d.wheel.ms, (t) => { if (still()) ring.rotation.z = -Math.PI * 2 * d.wheel.turns * smooth(t); }); if (!still()) return; }
+  if (ring) { door('turn', .5, d.wheel.ms / 1000); await over(calm.matches ? 60 : d.wheel.ms, (t) => { if (still()) ring.rotation.z = -Math.PI * 2 * d.wheel.turns * smooth(t); }); if (!still()) return; }
   if (d.clock) { // the hands go round to five
     hidden.door(p, true); const now = new Date(), h = now.getHours() % 12 + now.getMinutes() / 60, by = (17 - h) % 12 || 12; await over(calm.matches ? 60 : d.clock.ms, (t) => { if (still()) p.clocks.long(t === 1 ? 5 : h + by * smooth(t)); }); if (!still()) return;
   }
-  say(d.found); tune('open', .5); await over(calm.matches ? 60 : d.flap.ms, (t) => { if (still()) setSecret(p, smooth(t)); }); if (still()) { s.moving = false; s.left = 0; }
+  say(d.found); door('open', .5, d.flap.ms / 1000); await over(calm.matches ? 60 : d.flap.ms, (t) => { if (still()) setSecret(p, smooth(t)); }); if (still()) { s.moving = false; s.left = 0; }
 }
-async function shutSecret(p) { const { secret: s, def: { secret: d } } = p, mine = ++s.at, from = s.open, still = () => mine === s.at; s.moving = true; tune('shut', .4); await over(calm.matches ? 60 : d.flap.ms * .7, (t) => { if (still()) setSecret(p, from * (1 - smooth(t))); }); if (still()) { s.moving = false; if (p.pieces.wheel) p.pieces.wheel.rotation.z = 0; if (d.clock) { p.clocks.long(null); hidden.door(p, false); } } }
+async function shutSecret(p) { const { secret: s, def: { secret: d } } = p, mine = ++s.at, from = s.open, still = () => mine === s.at; s.moving = true; door('shut', .5, d.flap.ms * .7 / 1000); await over(calm.matches ? 60 : d.flap.ms * .7, (t) => { if (still()) setSecret(p, from * (1 - smooth(t))); }); if (still()) { s.moving = false; if (p.pieces.wheel) p.pieces.wheel.rotation.z = 0; if (d.clock) { p.clocks.long(null); hidden.door(p, false); } } }
 function secretAt(p, k) { p.secret.at++; p.secret.moving = false; p.secret.left = 0; setSecret(p, k); if (!k && p.pieces.wheel) p.pieces.wheel.rotation.z = 0; if (p.def.secret.clock) { p.clocks.long(k ? 5 : null); hidden.door(p, k > 0); } } // at once, while nobody is looking
 let lamps = false; const openHidden = async () => { for (const name of HIDDEN) if (!places[name]) { await wait(60); makePlace(name); } }; // lamps: its light has been fetched. Putting the four together takes a few seconds, in which nothing moves, so in a headset it is only ever done in the dark
 // The hidden room behind the clock. A bottle on the brass stage turns it into what is inside, and `room` with it (src/worlds/bubble.js).
