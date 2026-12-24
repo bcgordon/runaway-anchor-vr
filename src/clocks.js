@@ -2,14 +2,17 @@ import * as THREE from 'three';
 import { canvas, texture } from './paint.js';
 import { heap } from './cheer.js';
 import * as pic from './pictures.js';
+import { onRib } from './places/musicroom.js';
 
 // A clock in every room, showing the visitor's own time. They stand apart from the rooms and are not in the baked light, so one can be moved without a bake.
+// bare: there is no wall behind it to throw a shadow on.
 // p: the middle of the face. ry: which way it looks. r: how wide the face is, from the middle. off: how far the face stands from the wall.
 const NOOK = -Math.PI / 6; // the shelf on the other side of the Book Well's door from its lighting dial
 const HANG = {
   landing: { kind: 'ship', p: [0, 3.25, -4.315], ry: 0, r: .165, off: .065 }, // over the big window
   bar: { kind: 'pub', p: [4.2, 2.52, -3.935], ry: 0, r: .15, off: .065 }, // over the office door, under its lamp
   pit: { kind: 'sunburst', p: [Math.sin(.262) * 3.995, 2.08, -Math.cos(.262) * 3.995], ry: -.262, r: .15, off: .04 }, // beside the club's sign
+  office: { kind: 'ship', ...onRib(-1, 1.42), r: .15, off: .065, bare: true }, // in the Music Room, across from its lighting dial. The office itself has the grandfather clock
   berth: { kind: 'ship', p: [-.7, 1.34, 1.69], ry: Math.PI, r: .11, off: .06, shut: true }, // by the way out, across from the lighting dial. shut: gone while you look in from the next room, like the wall it hangs on
   ...Object.fromEntries(['shell', 'patio', 'lodge', 'course'].map((k) => [k, { kind: 'ship', p: [-.735, 1.42, 2.735], ry: Math.PI, r: .15, off: .065, shut: k === 'shell' }])), // the hidden room and what it turns into: across the door from the lighting dial
   well: { kind: 'library', p: [Math.sin(NOOK) * 1.615, 1.3345, Math.cos(NOOK) * 1.615], ry: NOOK + Math.PI, r: .11, off: .08 },
@@ -65,7 +68,7 @@ export function clocks(place) {
   const fit = (g, hands, r, color = BRASS) => { const pin = heap(); pin.add(new THREE.SphereGeometry(r, 12, 8).scale(1, 1, .5), color); for (const m of [...Object.values(hands), solid(pin)]) g.add(lit(m)); g.children.at(-1).position.z = .007; faces.push(hands); }; // with a pin through the middle
   if (h) {
     const g = new THREE.Group(), look = LOOK[h.kind], { r } = h; g.position.set(...h.p); g.rotation.y = h.ry; (h.shut ? place.pieces.shut : place.group).add(g);
-    const parts = box(h.kind, r, h.off).map(lit); polished = parts[0]; g.add(...parts, lit(new THREE.Mesh(new THREE.CircleGeometry(r + .002, 48), new THREE.MeshBasicMaterial({ map: dial(look) })))); if (h.kind !== 'library') g.add(shadow(r, h.off));
+    const parts = box(h.kind, r, h.off).map(lit); polished = parts[0]; g.add(...parts, lit(new THREE.Mesh(new THREE.CircleGeometry(r + .002, 48), new THREE.MeshBasicMaterial({ map: dial(look) })))); if (h.kind !== 'library' && !h.bare) g.add(shadow(r, h.off));
     const hands = { hour: hand(r * .56, r * .075, r * .14, look.hands, .003), minute: hand(r * .84, r * .055, r * .16, look.hands, .005) }; if (look.second) hands.second = hand(r * .86, r * .018, r * .24, look.second, .007);
     fit(g, hands, r * .06, look.second);
   }

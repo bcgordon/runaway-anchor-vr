@@ -109,6 +109,7 @@ function show(list) { // highlight whatever is being pointed at
     if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = room.ground(f.h.point.x, f.h.point.z) + .03; }
     if (f?.kind === 'stool') { mark.visible = true; mark.position.set(f.u.stool.x, f.u.stool.y + (f.u.stool.bed ? .06 : .02), f.u.stool.z); }
     if (f?.kind === 'door' || f?.kind === 'cover' || f?.kind === 'tee' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
+    if (f?.kind === 'gate') { frameLines.visible = true; f.h.object.matrixWorld.decompose(frameLines.position, frameLines.quaternion, frameLines.scale); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'card') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
     if (f?.kind === 'lift') f.u.button.glow = 1;
     if (f?.kind === 'bottle') hidden.point(f.h.object);
@@ -138,6 +139,7 @@ export function act(f, hand) {
   if (f.kind === 'branch') pull();
   if (f.kind === 'lift') pushButton(f.u.button);
   if (f.kind === 'secret') useSecret(room);
+  if (f.kind === 'gate') useGate(room);
   if (f.kind === 'bottle') pour(f.u.space);
   if (f.kind === 'tee') round.tee(f.u.hole);
   if (f.kind === 'ball') round.toBall();
@@ -212,6 +214,20 @@ async function useSecret(p) {
 }
 async function shutSecret(p) { const { secret: s, def: { secret: d } } = p, mine = ++s.at, from = s.open, still = () => mine === s.at; s.moving = true; door('shut', .5, d.flap.ms * .7 / 1000); await over(calm.matches ? 60 : d.flap.ms * .7, (t) => { if (still()) setSecret(p, from * (1 - smooth(t))); }); if (still()) { s.moving = false; if (p.pieces.wheel) p.pieces.wheel.rotation.z = 0; if (d.clock) { p.clocks.long(null); hidden.door(p, false); } } }
 function secretAt(p, k) { p.secret.at++; p.secret.moving = false; p.secret.left = 0; setSecret(p, k); if (!k && p.pieces.wheel) p.pieces.wheel.rotation.z = 0; if (p.def.secret.clock) { p.clocks.long(k ? 5 : null); hidden.door(p, k > 0); } } // at once, while nobody is looking
+// The Music Room's double doors, which you open and shut by pressing them. They are drawn standing open, each turning about its own hinge.
+// p.gate: { open: 0..1, at and moving: as for the hidden doors }
+function doubleDoors(p) {
+  const { w, z, h, open } = p.def.gate, g = p.gate = { open: 1, at: 0, moving: false, bar: [-w, z - .03, w, z + .03], wall: [-w, 0, z - .03, w, h, z + .03], back: [-1, 1].map((s) => [Math.min(s * (w - .02), s * (w + .2)), z - w, Math.max(s * (w - .02), s * (w + .2)), z]) };
+  for (const [name, a] of [['left', open], ['right', Math.PI - open]]) { const size = new THREE.Vector3(w - .012, h, .07), m = new THREE.Mesh(new THREE.BoxGeometry(...size), solid()); m.rotation.y = a; m.position.set(Math.cos(a) * w / 2, h / 2, -Math.sin(a) * w / 2); m.userData = { kind: 'gate', size }; p.pieces[name].add(m); p.hits.push(m); }
+  p.solids.push(...g.back); setGate(p, 0);
+}
+function setGate(p, k) { // k: how far open. Shut, they are a wall to walk into; open, there is one leaf to step round on each side
+  const g = p.gate, { open } = p.def.gate, swap = (list, q, on) => { const i = list.indexOf(q); if (on && i < 0) list.push(q); if (!on && i >= 0) list.splice(i, 1); }; g.open = k; p.pieces.left.rotation.y = -open * (1 - k); p.pieces.right.rotation.y = open * (1 - k); swap(p.solids, g.bar, k < .7); swap(p.blocks, g.wall, k < .7); for (const q of g.back) swap(p.solids, q, k >= .7);
+}
+async function useGate(p) {
+  const g = p.gate, { w, z, ms } = p.def.gate, to = g.moving ? 1 - g.to : g.open ? 0 : 1; if (!to) { camera.getWorldPosition(head); if (Math.abs(head.x) < w + .1 && Math.abs(head.z - z) < .35) { say('Step out of the doorway first.'); return; } }
+  const mine = ++g.at, from = g.open; g.moving = true; g.to = to; door(to ? 'open' : 'shut', .5, ms / 1000); if (to) say('The Music Room.'); await over(calm.matches ? 60 : ms, (t) => { if (g.at === mine) setGate(p, from + (to - from) * smooth(t)); }); if (g.at === mine) g.moving = false;
+}
 let lamps = false; const openHidden = async () => { for (const name of HIDDEN) if (!places[name]) { await wait(60); makePlace(name); } }; // lamps: its light has been fetched. Putting the four together takes a few seconds, in which nothing moves, so in a headset it is only ever done in the dark
 // The hidden room behind the clock. A bottle on the brass stage turns it into what is inside, and `room` with it (src/worlds/bubble.js).
 const WHERE = { shell: 'The room is empty again.', patio: 'The city patio.', lodge: 'The Mountain Retreat Patio.', course: 'The Runaway Nine. Nine holes of mini golf.' };
@@ -234,7 +250,7 @@ function holiday(on) { press(); remember(on); for (const p of decked()) { p.chee
 function holidayOver(now) { for (const p of decked()) if (p.cheer.check(now)) p.cheer.stale = true; fresher(); }
 function fresher() { if (room?.cheer?.stale && room.look) { room.cheer.stale = false; mine.hide(); mark.visible = frameLines.visible = glowRow.visible = false; room.look(renderer, scene); } } // the polished things in the room reflect the change
 function arrive(name, at) { // swap what is on show, while it is dark
-  const from = room; if (room) room.group.visible = false; room = places[name] || makePlace(name); if (from?.secret) secretAt(from, 0); if (room.pieces.shut) stand(room, null); room.group.visible = true; scene.background.set(name === 'ride' ? 0x124a5e : 0x07161d); if (from === places.course) round?.left(); hidden?.enter(name); if (room.secret) secretAt(room, at === room.def.secret.to ? 1 : 0); outdoors();
+  const from = room; if (room) room.group.visible = false; room = places[name] || makePlace(name); if (from?.secret) secretAt(from, 0); if (room.pieces.shut) stand(room, null); room.group.visible = true; scene.background.set(name === 'ride' ? 0x124a5e : 0x07161d); if (from === places.course) round?.left(); hidden?.enter(name); if (room.secret) secretAt(room, at === room.def.secret.to ? 1 : 0); if (room.gate) { room.gate.at++; room.gate.moving = false; setGate(room, 0); } outdoors();
   const [x, z, face] = room.spots[at] || room.spots.start; eye = EYE; if (name === 'island' && at === 'lift') openHatch(); things.moved(room); if (name !== 'bar') putCard(false); pitch = -.03; camera.position.y = renderer.xr.isPresenting ? camera.position.y : EYE; goTo(x, z, face); mark.visible = frameLines.visible = glowRow.visible = false; mouse = null;
   music?.move(name); computer?.moved(name); if (name !== 'bar') wall?.away();
   holidayOver(); $('tunes').hidden = name !== 'pit'; $('lights').hidden = !room.setMood; if (room.setMood) $('lights').textContent = `Lights: ${room.moodNames[room.mood]}`;
@@ -386,7 +402,7 @@ function seeKeyboard() {
 function makePlace(name) {
   const p = places[name] = buildPlace(name, images); p.hits = []; scene.add(p.group); hidden?.fit(p);
   const put = (geo, kind, data = {}) => { const m = new THREE.Mesh(geo, solid()); m.userData = { kind, ...data }; p.group.add(m); p.hits.push(m); return m; };
-  if (p.def.floors) for (const [a, b, d, e] of p.def.floors) put(new THREE.PlaneGeometry(d - a, e - b).rotateX(-Math.PI / 2), 'floor').position.set((a + d) / 2, .001, (b + e) / 2);
+  if (p.def.floors) { for (const [a, b, d, e] of p.def.floors) put(new THREE.PlaneGeometry(d - a, e - b).rotateX(-Math.PI / 2), 'floor').position.set((a + d) / 2, .001, (b + e) / 2); for (const [x, z, r] of p.def.rounds || []) put(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), 'floor').position.set(x, .001, z); }
   else if (p.def.size > 10) { // a big one is felt for along the ray, which is closer to the mark than a net over it
     const m = put(new THREE.BufferGeometry(), 'floor'), q = new THREE.Vector3(), under = (l, { origin, direction }) => { const y = p.ground(q.copy(origin).addScaledVector(direction, l).x, q.z); return y !== null && q.y <= y; };
     m.raycast = ({ ray: r }, out) => { for (let l = .3, was = 0; l < 30; was = l, l += Math.max(.08, l * .03)) if (under(l, r)) { let a = was, b = l; for (let i = 0; i < 8; i++) { const c = (a + b) / 2; if (under(c, r)) b = c; else a = c; } under(b, r); out.push({ distance: b, point: q.clone(), object: m }); return; } };
@@ -396,11 +412,13 @@ function makePlace(name) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); put(g, 'floor');
   }
   for (const [a, b, d, e, f, g] of p.blocks) put(new THREE.BoxGeometry(e - a, f - b, g - d), 'wall').position.set((a + e) / 2, (b + f) / 2, (d + g) / 2);
+  for (const g of p.def.walls || []) put(g, 'wall').material.side = THREE.DoubleSide;
   for (const s of p.stools) if (s.bed) for (const [a, b, c, d, e, f] of s.bed.boxes) put(new THREE.BoxGeometry(d - a, e - b, f - c), 'stool', { stool: s }).position.set((a + d) / 2, (b + e) / 2, (c + f) / 2); else put(new THREE.CylinderGeometry(s.wide ? .36 : .27, s.wide ? .36 : .24, s.tall ? .95 : .5, 12), 'stool', { stool: s }).position.set(s.x, s.y + (s.tall ? .3 : .08), s.z); // tall: a bench, so you can point at its back over the table
   for (const d of p.doors) { const [a, b, c, e, f, g] = d.box, size = new THREE.Vector3(e - a, f - b, g - c); put(new THREE.BoxGeometry(...size), 'door', { door: d, size }).position.set((a + e) / 2, (b + f) / 2, (c + g) / 2); }
-  if (p.dialBoard) { p.dialBoard.userData.kind = 'dial'; p.hits.push(p.dialBoard); }
+  for (const m of p.dialBoards || []) { m.userData.kind = 'dial'; p.hits.push(m); }
   if (p.def.lift) liftButtons(p);
   if (p.def.secret) secretDoor(p);
+  if (p.def.gate) doubleDoors(p);
   if (name === 'island') { // the shut door, and the branch that opens it
     const [a, b, c, d, e, f] = p.def.hatch, wallBox = put(new THREE.BoxGeometry(d - a, e - b, f - c), 'wall'); wallBox.position.set((a + d) / 2, (b + e) / 2, (c + f) / 2); wallBox.userData.solid = [a, c, d, f]; p.solids.push(wallBox.userData.solid); p.shut = wallBox; const t = p.def.branch.tip; put(new THREE.SphereGeometry(.34, 10, 8), 'branch').position.set(...t);
   }
@@ -438,6 +456,6 @@ async function start() {
   if (await Promise.race([far, wait(8000)])) await openHidden(); await setupVR(); far.then((ok) => { if (ok && !renderer.xr.isPresenting) openHidden(); }); // the room behind the clock comes last. On a slow line nobody is kept waiting for it
 }
 setInterval(() => { if (!busy) holidayOver(); }, 60000);
-export const app = { get hidden() { return hidden; }, get round() { return round; }, pour, yours, holiday, holidayOver, secretAt, useSecret, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, realDesk, friends, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
+export const app = { get hidden() { return hidden; }, get round() { return round; }, pour, yours, holiday, holidayOver, secretAt, useSecret, useGate, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get computer() { return computer; }, realDesk, friends, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
 if (import.meta.env.DEV) window.bar = { app, frame, canStand, THREE };
 start().catch((e) => { console.error(e); $('loading').textContent = 'The island did not load. Refresh to try again.'; });
