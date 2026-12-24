@@ -20,8 +20,12 @@ export function cover(place, picture, { say, over, calm, hide, done }) {
   const set = (k) => { wall.position.y = rise * (1 - k); for (const m of art) m.visible = k > 0; swap(front, k > 0); for (const m of [place.menu, place.strip]) swap(m, k === 0); }; // k: how far down it is. The screen can't be pressed through it
   const me = { down: kept.get() === 'down', moving: false, lamp,
     async press() {
-      if (me.moving) return; me.moving = true; me.down = !me.down; kept.set(me.down ? 'down' : ''); press(); over(700, (t) => { sconce.rotation.z = -.3 * Math.sin(Math.PI * t ** .6); }); if (me.down) hide();
-      say(me.down ? 'The wall comes down over the screen.' : 'The wall goes up, and there is the screen.'); const ms = calm.matches ? 60 : MS; tune(me.down ? 'lower' : 'raise', .4, ms / 1000); await over(ms, (t) => set(me.down ? gentle(t) : 1 - gentle(t))); me.moving = false; done();
+      if (me.moving || place.setting?.moving) return; press(); over(700, (t) => { sconce.rotation.z = -.3 * Math.sin(Math.PI * t ** .6); });
+      say(me.down ? 'The wall goes up, and there is the screen.' : 'The wall comes down over the screen.'); await me.move(!me.down); done();
+    },
+    async move(down) { // the lamp on the other side moves it too: see rearrange.js
+      if (me.moving || me.down === down) return; me.moving = true; me.down = down; kept.set(down ? 'down' : ''); if (down) hide();
+      const ms = calm.matches ? 60 : MS; tune(me.down ? 'lower' : 'raise', .4, ms / 1000); await over(ms, (t) => set(me.down ? gentle(t) : 1 - gentle(t))); me.moving = false;
     } };
   set(me.down ? 1 : 0); return me;
 }
