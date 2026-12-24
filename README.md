@@ -10,7 +10,7 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 | Move | Push either thumbstick to 12 o'clock to aim, let go to jump there. Or point at the ground and pull the trigger (or pinch). | Click the ground. Arrow keys or WASD walk. |
 | Turn | Turn your head, or push either thumbstick left or right | Drag |
 | Doors | Point and pull the trigger | Click |
-| Find the elevator | The door is round the back of the big tree. There is no handle: the low branch beside it, the one that sways and chimes when you come near, opens it. | Click the branch |
+| Find the elevator | The door is round the back of the big tree. There is no handle: the low branch beside it, the one that sways and rustles when you come near, opens it. | Click the branch |
 | Ride the elevator | Step in and press up or down. Pull the trigger during the ride to skip it. | Click a button. Click again to skip the ride. |
 | Sit | Point at any stool, chair, couch or bench, or aim a jump at it. Your eyes end up where they would be on that seat, whether you are really sitting or standing. | Click it |
 | Order | Point at a drink on the menu. Its card goes when you press it, or when you put the drink down. | Click a drink on the menu. Click the card to put it away. |
@@ -44,11 +44,10 @@ Two people can meet in the lobby and talk, one of them or both in a headset. Pre
 - **Turn on the microphone on the page before you go into VR**, the first time. A browser can't show its question inside a headset. After that the stand can do it by itself.
 - Voices and movements go straight from one to the other, encrypted (WebRTC), and nothing is recorded. The introduction works the way the office Mac's does, through the free public PeerJS server: it can read how to reach each side, but never gets the code, a name, a voice or a movement. The guest's knock and everything after it goes over their own connection, once the two have proved to each other that they know the code. **There is no account or key here.** There is also no relay yet, so two homes whose internet connections block direct calls can't reach each other. On one Wi-Fi it should usually work.
 - `src/meet.js`: the invitation, the door and the connection. `src/voice.js`: the voice, placed around you in a headset and played as an ordinary call on a screen, so the browser can cancel the echo. `src/friend.js`: the person you see. `src/stand.js`: the stand and the card on the page. `TOGETHER` in `src/main.js` lists the rooms you share.
-- The people are our own low-poly designs, in `scripts/crew/people.js`. After a change there, run `npm run crew` to shape and light them again. Until someone chooses a look, whoever invites is the captain and a guest is one of the other five.
-- **How you look:** press *How you look* on the page, or *How I look* on the stand. Choose a gender, skin, eyes, hair and its color, a beard, glasses, earrings and a top, in any mix. The stand shows them on two pages, *Head* and *Extras*. This browser remembers it, your own hands match it, and a friend who is with you sees a change at once. `src/looks.js` lists the choices, `src/picker.js` is the picker, and the parts are shaped at the end of `scripts/crew/people.js`.
+- The people are our own low-poly designs, in `scripts/crew/people.js`. After a change there, run `npm run crew` to shape and light them again. Whoever invites is the captain; a guest is one of the other five.
 
 ## Your own hands
-In a headset you see your own hands in every room, alone or not: the ones a friend sees on you, so the captain's until you choose a look. They follow the controllers, or your bare hands if the headset is tracking those, and they open and close; the fingers don't move one by one.
+In a headset you see your own hands in every room, alone or not: the ones a friend sees on you, so the captain's unless you are the guest. They follow the controllers, or your bare hands if the headset is tracking those, and they open and close; the fingers don't move one by one.
 - `src/hands.js`: the hands, and how each thing sits in them. How far up a hand takes each kind of glass is `hold` in `src/drink.js`.
 - A pointer goes when its controller has been still for four seconds, in any room. `LULL`, `NUDGE`, `WANDER` and `TWIST` in `src/main.js` say how still and for how long. With the Mac on the office computer the hand goes too, so nothing is left lying in view while you type.
 - With the Mac on and you in a chair, a bare hand well below your eyes is taken to be on a keyboard and doesn't point or press (`LOW` in `src/main.js`).
@@ -80,7 +79,7 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 - `src/oldworld.js`: the office furniture: the buttoned leather chairs, the footstool and the bench, the grandfather clock, the desk's and the cabinet's drawers and mouldings, and the lamps. `src/grand.js` is the baby grand. Both are our own designs, with no makers' names. Studs, buttons and folds are real shapes, but kept to very few triangles.
 - The grandfather clock stands on a panel that can swing open (shapes marked `flap:` in `office.js`), for a room that isn't there yet. For now it stays shut. `under` in `office.js` keeps the clock's shadow off the floor it would swing away from.
 - `src/otters.js`: the two otters on the office piano. Their shapes are in `src/otters.bin`, made by `node scripts/otters.mjs`.
-- `src/sounds.js`: the chimes of the branch and the hidden doors, and the button's click, made on the spot. The tunes are the short lists of notes under `PIECES`.
+- `src/sounds.js`: the hidden doors (`door`), the branch's leaves, the button's click, and the little tune of the wall over the bar's screen (`PIECES`), all made on the spot.
 - `src/fixtures.js`: the lamps you can see, shared by the bar and the office (ship's lanterns, glass globes, table domes, the ship's wheel). Each needs a `b.lamp()` beside it for the light it throws.
 - `src/light/`: the light and shadow, made by `scripts/bake.mjs`. Working it out ahead of time is what keeps the headset fast.
 - `src/place.js`: surfaces, reflections and where pictures go. `src/room.js` does the same for the bar.
