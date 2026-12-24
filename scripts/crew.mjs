@@ -1,6 +1,6 @@
 // Shapes the people you can meet and works out their light, then packs them into src/crew.bin. Run with: npm run crew
 import { writeFileSync } from 'node:fs'; import { gzipSync } from 'node:zlib'; import * as THREE from 'three';
-import { PEOPLE, hand, face, HAIR, BEARD, GLASSES, up, EARS, TOP, BUILD } from './crew/people.js'; import { Figure, later } from './crew/low.js';
+import { PEOPLE, hand } from './crew/people.js'; import { Figure } from './crew/low.js';
 const LIPS = -6.4, step = THREE.MathUtils.smoothstep, q = new THREE.Vector3(), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Where a corner goes when the mouth is open, and when the eyes are shut. Both are straight down, in centimetres.
 const nudge = (face) => { const back = face.clone().invert(); return (t, at) => {
@@ -18,18 +18,4 @@ for (const [name, make] of Object.entries(PEOPLE)) {
   for (const [side, s] of [['right', 1], ['left', -1]]) for (const hold of [false, true]) { const F = new Figure(); F.part = `${side} ${hold ? 'hold' : 'open'}`; hand(F, { side: s, hold, ...p.hands }); Object.assign(o, pack(F.bake())); if (!hold) n += F.t.length; }
   console.log(`${name}: ${n} triangles`);
 }
-// The parts of a look of your own. Their colors come later (src/friend.js), so what is kept is the light that falls on each, and which color goes there.
-// The face is lit once for every hair style, because hair throws a shadow on it. Everything else is lit once.
-const lit = (g) => add(Uint8Array.from(g.light, (v) => Math.round(255 * Math.sqrt(clamp(v, 0, 2) / 2)))), part = (g) => ({ pos: add(Int16Array.from(g.pos, (v) => Math.round(v * 200))), slot: add(Uint8Array.from(g.slot)), light: lit(g), ...(g.move.some((v) => v > 0) && { move: add(Uint8Array.from(g.move, (v) => Math.round(clamp(v, 0, 2.5) * 100))) }) });
-const figure = (gender, ...more) => { const F = new Figure(); F.layer = 'base '; const f = face(F, gender); for (const [layer, go] of more) { F.layer = `${layer} `; go(F, f); } return F.bake(0, nudge(F.face)); }, only = (out, layer) => Object.fromEntries(Object.entries(out).filter(([k]) => k.split(' ')[1] === layer).map(([k, g]) => [`${k.split(' ')[0]} ${layer} ${k.split(' ')[2]}`, part(g)]));
-const own = head.own = { base: {}, lights: {}, hair: {}, beard: {}, glasses: {}, up: {}, ears: {}, top: {}, hands: {} };
-for (const g of ['f', 'm']) {
-  own.lights[g] = {}; own.hair[g] = {}; own.beard[g] = {}; own.glasses[g] = {}; own.up[g] = {}; own.ears[g] = {}; own.top[g] = {};
-  for (const [k, make] of Object.entries(HAIR)) { const out = figure(g, ['hair', make]), base = out['head base plain']; own.base[g] ||= part(base); own.lights[g][k] = lit(base); own.hair[g][k] = only(out, 'hair'); own.up[g][k] = only(figure(g, ['hair', make], ['wear', up(k)]), 'wear'); }
-  for (const [k, make] of Object.entries(BEARD)) own.beard[g][k] = only(figure(g, ['beard', make]), 'beard');
-  for (const [k, make] of Object.entries(GLASSES)) own.glasses[g][k] = only(figure(g, ['hair', HAIR.bald], ['wear', make]), 'wear');
-  for (const [k, make] of Object.entries(EARS)) own.ears[g][k] = only(figure(g, ['hair', HAIR.bald], ['ears', make]), 'ears');
-  for (const [k, make] of Object.entries(TOP)) own.top[g][k] = only(figure(g, ['hair', HAIR.short], ['top', (F) => { F.part = 'chest'; make(F, ...BUILD[g]); }]), 'top');
-}
-for (const [side, s] of [['right', 1], ['left', -1]]) for (const hold of [false, true]) { const F = new Figure(), k = `${side} ${hold ? 'hold' : 'open'}`; F.part = k; hand(F, { side: s, hold, skin: later('skin'), cuff: later('cuff'), trim: later('trim'), stripe: later('stripe') }); own.hands[`${k} plain`] = part(F.bake()[`${k} plain`]); }
 const H = Buffer.from(JSON.stringify(head)), len = Buffer.alloc(4); len.writeUInt32LE(H.length); const file = gzipSync(Buffer.concat([len, H, Buffer.alloc((4 - H.length % 4) % 4), ...chunks]), { level: 9 }); writeFileSync(new URL('../src/crew.bin', import.meta.url), file); console.log(`${(file.length / 1024).toFixed(0)} KB`);
