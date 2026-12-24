@@ -33,9 +33,9 @@ export const PORT = { y: 1.78, r: .36 };
 export const CABINETS = BENCH.slice(1).map((z) => ({ p: [4.888, 1.61, z - .775], w: .62, h: .84 })); // bottles behind glass, between the bench tables
 // How strong each kind of light is, each worked out ahead of time into its own file in light/: `npm run bake -- bar <mood>`.
 export const MOODS = moods({
-  evening: { lamps: 1, sea: 1, rays: .6, dim: [.92, .92, .92] },
+  evening: { lamps: 1.05, sea: .35, rays: .2 },
   sunrays: { lamps: .72, sea: 2.1, rays: 1.25, dim: [.95, .97, .97] },
-  late: { lamps: .36, sea: .62, rays: .3 },
+  late: { lamps: .17, sea: 1.1, rays: .4 },
   last: { lamps: .07, pool: .55, house: .02, sea: .03, print: .24 }, // print: how bright the signs and menus are
 });
 export const LANTERNS = [[-2.45, 3.0, 2.95], [2.5, 3.0, 1.35]];
@@ -109,7 +109,7 @@ export function layout(mood = 'evening') {
     b.add(slab(a, .3), C.walnut, { ...W, at: [s > 0 ? 0 : -(x0 + x1), 0, -4], grain: 'y' }); b.span(s > 0 ? x0 + .04 : -x1 + .04, 1.22, -3.995, s > 0 ? x1 - .04 : -x0 - .04, 2.93, -3.97, 0xffc27c, { emit: .72, house: true, step: .2 });
     for (const y of [1.62, 2.04, 2.46]) b.box(s * mid, y, -3.84, x1 - x0 - .18, .025, .24, C.light, W);
   }
-  soft(0, 3.01, -3.78, 7.0, .07, .44, .02, C.light, W); b.span(-3.44, 3.04, -4, 3.44, 3.36, -3.62, C.walnut, W); soft(0, 3.35, -3.78, 7.1, .06, .5, .02, C.light, W); soft(0, 3.2, -3.6, 2.34, .3, .06, .015, C.brass, BR);
+  soft(0, 3.01, -3.78, 7.0, .07, .44, .02, C.light, W); b.span(-3.44, 3.04, -4, 3.44, 3.36, -3.62, C.walnut, W); soft(0, 3.35, -3.78, 7.1, .06, .5, .02, C.light, W);
   // the evening outside: lights the bottles and frame from behind, never drawn
   b.add(new THREE.PlaneGeometry(3.4, 2.4, 2, 2), 0x7fe0dc, { mat: 'ghost', emit: 1.5, at: [0, 2.1, -5] });
 
@@ -222,7 +222,7 @@ export function layout(mood = 'evening') {
       for (const x of [2.1, 3.3]) { b.lathe([[.03, 0], [.055, .03], [.07, .1], [.1, .15]], 18, 0xffdfa6, { emit: 1.5, at: [s * x, 2.4, 4.8] }); b.lathe([[0, -.04], [.024, -.03], [.034, .005]], 14, C.brass, { ...BR, at: [s * x, 2.4, 4.8] }); tube([V(s * x, 2.28, 4.95), V(s * x, 2.28, 4.87), V(s * x, 2.36, 4.8)], .01, C.brass, BR, 10); } }
     for (const s of [-1, 1]) p(RB(.22, 2.5, .3), [s * .61, 1.25, -.1], C.walnut, { ...W, grain: 'y' }); p(RB(1.44, .44, .3), [0, 2.28, -.1], C.walnut, { ...W, grain: 'y' });
     p(pierced(1.0, 2.06, 0, 1.5 - 1.03, .24, 10), [0, 1.03, .06], 0x1e3f5c); p(new THREE.CylinderGeometry(.24, .24, .2, 40, 1, true).rotateX(Math.PI / 2).scale(-1, 1, 1), [0, 1.5, -.04], 0x7a5a2c); for (const x of [-.54, .54]) p(RB(.09, 2.14, .1, .02), [x, 1.07, .08], C.brass, BR); p(RB(1.17, .09, .1, .02), [0, 2.12, .08], C.brass, BR); for (const [x, y, w, h] of [[0, .86, .74, .025], [0, .14, .74, .025], [-.37, .5, .025, .72], [.37, .5, .025, .72]]) p(RB(w, h, .02, .006), [x, y, .07], C.brass, BR);
-    p(new THREE.TorusGeometry(.03, .012, 8, 20), [-.41, 1.02, .12], C.brass, BR); p(new THREE.CylinderGeometry(.045, .045, .02, 20), [-.41, 1.02, .09], C.brass, BR, [Math.PI / 2, 0, 0]); p(new THREE.TorusGeometry(.262, .022, 8, 44), [0, 1.5, .08], C.brass, BR); p(RB(1.36, .32, .07, .02), [0, 2.38, .1], C.brass, BR); for (const x of [-.5, .5]) b.lamp(x, 2.5, 4.4, 0xffc98a, .5);
+    p(new THREE.TorusGeometry(.03, .012, 8, 20), [-.41, 1.02, .12], C.brass, BR); p(new THREE.CylinderGeometry(.045, .045, .02, 20), [-.41, 1.02, .09], C.brass, BR, [Math.PI / 2, 0, 0]); p(new THREE.TorusGeometry(.262, .022, 8, 44), [0, 1.5, .08], C.brass, BR); for (const x of [-.5, .5]) b.lamp(x, 2.5, 4.4, 0xffc98a, .5);
     b.add(new THREE.CylinderGeometry(.45, .45, .05, 48), C.brass, { ...BR, at: [0, 3.08, 4.965, Math.PI / 2] });
     const d = DIAL; b.add(new THREE.CylinderGeometry(d.r + .022, d.r + .03, .035, 44).rotateX(Math.PI / 2), C.brass, { ...BR, at: [d.p[0], d.p[1], 4.945] }); }
   outside(b, power.sea);

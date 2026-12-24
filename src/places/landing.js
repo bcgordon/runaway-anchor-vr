@@ -7,9 +7,9 @@ import { moods } from '../moods.js';
 const R = 2.45, CY = 1.15, Z0 = -4.4, Z1 = 3.9, LIFT = 2.95, DOOR = .35, SUN = V(.16, .75, -.9).normalize().toArray(); // DOOR: how far along the two doors are
 // How strong each kind of light is. Each mood has its own file in src/light, so after a change here run `npm run bake -- landing <mood>`.
 export const MOODS = moods({
-  evening: { lamps: 1, sea: 1, rays: 0, dim: [1, 1, 1] },
+  evening: { lamps: 1.1, sea: .3, rays: 0 },
   sunrays: { lamps: .34, sea: 1.5, sun: 1, rays: 1, dim: [1, 1, 1] },
-  late: { lamps: .3, sea: .4, rays: 0 },
+  late: { lamps: .12, sea: .8, rays: 0 },
   last: { lamps: .03, pool: .32, sea: .02 }, // pool: the lamps by the doors and the elevator, and the one in the helmet, which stay on
 });
 export function landing(mood = 'evening') {
@@ -54,8 +54,9 @@ export function landing(mood = 'evening') {
   { const y = 2.98, z = LIFT - .86; b.add(new THREE.CircleGeometry(.3, 30, 0, Math.PI).rotateY(Math.PI), K.cream, { emit: .25, at: [0, y - .22, z] }); b.add(new THREE.TorusGeometry(.3, .02, 8, 30, Math.PI), K.brass, { ...BR, at: [0, y - .22, z] }); b.box(0, y - .22, z, .64, .035, .04, K.brass, BR); b.add(new THREE.BoxGeometry(.018, .24, .012).translate(0, .11, 0).rotateZ(-1.2), K.red, { at: [0, y - .21, z - .015] }); }
   b.block(-2.2, 0, LIFT - .3, -.8, 2.5, Z1); b.block(.8, 0, LIFT - .3, 2.2, 2.5, Z1); b.block(-.8, 0, LIFT + .62, .8, 2.5, Z1); for (const s of [-1, 1]) b.block(s > 0 ? 2.05 : -2.4, 0, Z0, s > 0 ? 2.4 : -2.05, 3, Z1); b.block(-2.4, 0, Z0 - .1, 2.4, 3, Z0 + .05);
 
-  const dial = t.dialStand(-1.45, 1.78, Math.atan2(1.45, -.5));
-  // opposite the dial, a small screen on a brass stand, for having a friend over (src/stand.js draws it)
+  // the lights: under the porthole beside the bar's door, where the wall starts to curve over
+  const lean = Math.asin(.345 / R), dial = t.dialWall(-Math.cos(lean) * (R - .06), CY + .345, 1.68, Math.PI / 2, lean, .14);
+  // across from it, a small screen on a brass stand, for having a friend over (src/stand.js draws it)
   const book = { p: [1.45, 1.13, 1.78], ry: Math.atan2(-1.45, -.5), tip: -.5, w: .56, h: .42 };
   { const { p: [x, y, z], ry, tip, w, h } = book, p = kit(x, y, z, ry); b.lathe([[.17, 0], [.17, .025], [.06, .06], [.042, .12], [.034, .76], [.034, y - .07], [0, y - .07]], 26, K.brass, { ...BR, at: [x, 0, z] }); p(RB(w + .05, h + .05, .035, .014), [0, 0, -.026], K.walnut, G, [tip, 0, 0]); p(RB(w + .016, h + .016, .012, .005), [0, 0, -.007], K.brass, BR, [tip, 0, 0]); b.block(x - .2, 0, z - .2, x + .2, .9, z + .2); }
   const ground = (x, z) => (Math.abs(x) < 1.95 && z > Z0 + .3 && z < LIFT - .55) || (Math.abs(x) < .5 && z > 1 && z < LIFT + .35) ? 0 : null;

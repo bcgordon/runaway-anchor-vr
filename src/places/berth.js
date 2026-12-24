@@ -8,9 +8,9 @@ import { moods } from '../moods.js';
 
 // How strong each kind of light is. Each mood has its own file in src/light, so after a change here run `npm run bake -- berth <mood>`.
 export const MOODS = moods({
-  evening: { lamps: 1, sea: 1, rays: .8, dim: [.95, .97, .97] },
+  evening: { lamps: 1.05, sea: .3, rays: .2 },
   sunrays: { lamps: .3, sea: 3, rays: 1.6, dim: [1, 1, 1] },
-  late: { lamps: .15, pool: .42, sea: .4, rays: .35 },
+  late: { lamps: .08, pool: .28, sea: 1, rays: .45 },
   last: { lamps: .03, pool: .36, sea: .03 }, // pool: the reading lamp, and the little lights round the arch
 });
 export function berth(mood = 'evening') {
