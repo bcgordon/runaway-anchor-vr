@@ -37,12 +37,8 @@ export function outside(b, sea) {
   for (const [x, z, h] of [[7.2, -1.2, 6.4], [7.6, -.6, 5.2], [7.0, 3.6, 6.8], [7.7, 4.4, 5.6], [8.6, 1.4, 6.2], [5.6, 9, 6.5], [-6.2, 8.4, 6.6]]) { const p = Array.from({ length: 9 }, (_, i) => new THREE.Vector3(x + Math.sin(i * .9 + x) * .16, bump(x, z) + h * i / 8, z + Math.cos(i * .8) * .14)), path = new THREE.CatmullRomCurve3(p); far(new THREE.TubeGeometry(path, 26, .03, 5), 0x2f8a68); for (let i = 2; i < 26; i++) { const q = path.getPointAt(i / 26); far(new THREE.SphereGeometry(.2, 7, 5).scale(1, .3, .12).translate(.18, 0, 0).rotateZ(.5).rotateY(i * 2.4), i % 3 ? 0x3a9a70 : 0x4fae7a, { at: q.toArray() }); } }
 }
 
-// The far water, its sun rays and its fish: these move, so they are added when the place is built.
-export function openWater({ flat, add, tick, hung, rays, sea, beams, kinds }) {
+// The far water and its sun rays, which move, so they are added when the place is built.
+export function openWater({ flat, add, tick, hung, rays, sea, beams }) {
   const wrap = (r, h) => new THREE.CylinderGeometry(r, r, h, 72, 1, true, -1.35, 3.85), glow = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide };
   hung.push(add(flat(wrap(21, 21), sea, { side: THREE.BackSide }), 0, 6.4, 2)); const shine = add(flat(wrap(20, 19), beams, glow), 0, 6.6, 2); shine.renderOrder = 1; rays.push([shine, .3]); tick.push((t) => { beams.offset.x = Math.sin(t * .06) * .03; });
-  // [along x or z, middle, how far they go, height, how far off, size]
-  const paths = [['z', 1.4, 5, 1.7, 6.6, .5], ['z', 1.2, 5.4, 2.4, 7.4, .6], ['z', 2, 5, 2.1, 8.4, .8], ['z', 1, 6, 1.4, 6.3, .38], ['z', 1.8, 6, 2.9, 7.9, .55], ['z', .6, 5, 1.9, 9.6, .9], ['z', 1.6, 6, 2.6, 6.9, .42], ['x', 4.8, 2.9, 1.9, 7.2, .5], ['x', -4.8, 2.9, 1.7, 7.6, .55], ['x', 5, 3, 1.4, 8.8, .6], ['x', -5, 3, 2.3, 9.2, .7], ['x', 4.6, 2.6, 2.6, 6.6, .4], ['x', -4.4, 2.4, 1.4, 6.5, .36], ['b', 0, 1.15, 2.35, -5.2, .3], ['b', .1, 1.2, 1.75, -5.0, .24], ['b', -.1, 1.1, 2.0, -5.4, .34]];
-  const swim = paths.map(([way, mid, amp, y, off, size], i) => { const f = add(flat(new THREE.PlaneGeometry(1, .5), kinds[i % 4], { transparent: true, side: THREE.DoubleSide, alphaTest: .4 })); hung.push(f); return (t) => { const w = .1 + (i % 4) * .022, a = t * w + i * 1.9, s = mid + Math.sin(a) * amp, d = Math.cos(a), turn = Math.max(-1, Math.min(1, d * 7)), h = y + Math.sin(t * .5 + i) * .1; way === 'z' ? f.position.set(off, h, s) : f.position.set(s, h, off); f.rotation.y = way === 'z' ? Math.PI / 2 : 0; f.scale.set(size * (way === 'z' ? -turn : turn), size, 1); }; });
-  tick.push((t) => { for (const f of swim) f(t); }); for (const f of swim) f(0);
 }

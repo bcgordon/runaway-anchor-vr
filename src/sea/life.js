@@ -1,0 +1,81 @@
+import * as THREE from 'three';
+import { V, wet, crowd, lerp, rng } from './kit.js'; import { fish } from './fish.js'; import { turtle, ray } from './big.js'; import { whale } from './whale.js'; import { reef } from './reef.js';
+// Everything alive outside the windows. Shapes and their paint are made once and shared by all the rooms; each room has its own light on them.
+const BIG = { turtle, ray, whale }, made = {}, model = (k) => (made[k] ||= BIG[k] ? BIG[k]() : fish(k)), BEAT = { turtle: 1.5, ray: 1.3, whale: .55 }, UP = V(0, 1, 0);
+export const KINDS = ['clown', 'angel', 'snapper', 'silver'];
+
+// parent: what to add to. hung: takes whatever the room's lighting should tint. tick: called with the time, every frame. sun: which way the light comes from.
+export function waters({ parent, hung = [], tick, sun = [.3, 1, .35] }) {
+  const put = (m) => { parent.add(m); hung.push(m); return m; }, clocks = [], a = V(), b = V(), d = V(), e = V(); tick.push((t) => { for (const c of clocks) c.value = t; }); let seed = 1;
+  const tops = [], over = (o, size) => { let y = -9; for (const [x, z, w, h] of tops) y = Math.max(y, h * (1 - THREE.MathUtils.smoothstep(Math.hypot(o.x - x, o.z - z) / w, .8, 1.9)) - 1); o.y += .12 * Math.log(1 + Math.exp((y + size * .4 - o.y) / .12)); return o; }; // what lives in a reef swims over it, not through it
+  const alive = (mat) => { clocks.push(mat.uniforms.t); return mat; };
+  // ways, one for each: [where it is at a time, how long it is, how far it leans into a turn]. gone: how much of it to leave out, from where it is; 0 for none
+  const school = (kind, ways, { fog = .035, gone } = {}) => {
+    const { geo, ...m } = model(kind), c = put(crowd(geo, alive(wet({ flap: 1, ...m, sun, fog })), ways.length, ++seed)); c.name = `sea ${kind}`; c.ways = ways; if (BEAT[kind]) ways.forEach((_, i) => c.beat(i, BEAT[kind]));
+    const slow = BIG[kind] ? 2.2 : 1, f = (t) => ways.forEach(([path, size, lean = 1], i) => { const way = (t, o) => over(path(t, o), size); way(t - .12 * slow, a); way(t + .12 * slow, b); d.subVectors(b, a); way(t + .9 * slow, e); const turn = Math.atan2(e.x - b.x, e.z - b.z) - Math.atan2(d.x, d.z), k = Math.atan2(Math.sin(turn), Math.cos(turn)); const flat = Math.hypot(d.x, d.z) * .55; d.y = flat * Math.tanh(d.y * .6 / (flat || 1)); if (d.lengthSq() < 1e-9) d.set(1, 0, 0); way(t, a); c.set(i, a, d, size * (1 - (gone?.(a, size) || 0)), THREE.MathUtils.clamp(k, -1, 1) * .8, THREE.MathUtils.clamp(-k * .35 * lean, -.5, .5)); }); tick.push(f); f(0); return c; };
+  // a tight shoal that follows a leader, each fish a moment ahead of or behind it. mid: what they go round
+  const shoal = (n, lead, mid, { size = .26, long = 5.2, wide = 1.05, tall = .62, ...o } = {}) => { const rnd = rng(9 * 7919 + n); return school('silver', Array.from({ length: n }, (_, i) => { const t = rnd() * 6.28, q = Math.sqrt(rnd()), lag = (rnd() - .5) * long, out = Math.cos(t) * q * wide, up = Math.sin(t) * q * tall, ph = rnd() * 6.28; return [(t, p) => { lead(t + lag, p); const A = Math.atan2(p.x - mid[0], p.z - mid[2]), r = out + wide * .1 * Math.sin(t * .8 + ph); p.x += Math.sin(A) * r; p.z += Math.cos(A) * r; p.y += up + tall * .1 * Math.sin(t * 1.1 + ph); return p; }, size * (1 + (i % 5) * .08), .3]; }), o); };
+  const bed = (o, at = [0, 0, 0], fog = .05) => { const m = put(new THREE.Mesh(reef(o).geo, alive(wet({ sun, inst: false, fog, lace: .7 })))); m.position.set(...at); m.name = 'sea bed'; for (const [a, r, h, w] of o.spots) tops.push([at[0] + Math.sin(a) * r, at[2] - Math.cos(a) * r, w, o.sand.y + h + 1.5]); return m; };
+  const bubbles = (cols, y0, y1, n = 66) => { // up in wobbling columns
+    const m = put(new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { tone: { value: new THREE.Color(1, 1, 1) } }, vertexShader: 'varying vec3 n, e; void main() { vec4 q = modelMatrix * instanceMatrix * vec4(position, 1.); n = normalize(mat3(instanceMatrix) * normal); e = normalize(cameraPosition - q.xyz); gl_Position = projectionMatrix * viewMatrix * q; }', fragmentShader: 'uniform vec3 tone; varying vec3 n, e; void main() { float f = 1. - abs(dot(normalize(n), normalize(e))), s = pow(max(0., dot(normalize(n), normalize(vec3(.3, .9, .3) + e))), 40.); gl_FragColor = vec4(vec3(.8, 1., .97) * tone, .1 + .65 * f * f + s);\n#include <colorspace_fragment>\n}' }), n)), M = new THREE.Matrix4(); m.material.color = m.material.uniforms.tone.value; m.frustumCulled = false; m.renderOrder = 2; m.name = 'sea bubbles';
+    const rnd = rng(31), u = Array.from({ length: n }, (_, i) => [cols[i % cols.length], rnd(), .012 + rnd() ** 2 * .035, rnd() * 6.28]), f = (t) => { u.forEach(([[x, z], o, r, ph], i) => { const k = (o + t * (.05 + r * .7)) % 1, w = .1 + k * .22; M.makeScale(r * (.7 + k * .6), r * (.62 + k * .5), r * (.7 + k * .6)).setPosition(x + Math.sin(ph + k * 14) * w, y0 + k * (y1 - y0), z + Math.cos(ph * 2 + k * 11) * w); m.setMatrixAt(i, M); }); m.instanceMatrix.needsUpdate = true; }; tick.push(f); f(0); };
+  return { school, shoal, bed, bubbles, put };
+}
+// Ways to swim: round a middle, now nearer and now further. a0: where it starts (0 is ahead, -z). v: how fast. r0 and wob: how far out.
+export const round = ([x, , z], a0, v, r0, wob, y0, ph, bob = .22) => (t, o) => { const A = a0 + v * t + .16 * Math.sin(t * .21 + ph), R = r0 + wob * Math.sin(t * .17 + ph * 1.7) + wob * .4 * Math.sin(t * .39 + ph); return o.set(x + Math.sin(A) * R, y0 + bob * Math.sin(t * .27 + ph * 2.3), z - Math.cos(A) * R); };
+const slow = (mid, a0, v, r0, wob, y0, rise) => (t, o) => { const A = a0 + v * t, R = r0 + wob * Math.sin(t * .043 + 1); return o.set(mid[0] + Math.sin(A) * R, y0 + rise * Math.sin(t * .061 + a0), mid[2] - Math.cos(A) * R); }; // the whale, in no hurry
+
+// ---- the rooms with glass all round: the office, the listening room and the berth
+const REEFS = {
+  office: { life: 1, near: 4.0, far: 6.0, low: 1.35, y: -.55, sand: [3, 14], spots: [[-2.35, 6.2, 2.0, 1.1, 'bfsdk'], [-1.75, 5.6, 1.9, 1.0, 'tbdsf'], [-1.2, 6.9, 2.5, 1.4, 'fbtsdkd'], [-.62, 5.7, 1.75, .9, 'sbdt'], [-.12, 7.3, 2.2, 1.3, 'bfdtsk'], [.42, 5.9, 1.9, 1.0, 'tfbsd'], [.95, 7.0, 2.6, 1.3, 'kbfsdt'], [1.42, 5.5, 1.85, .95, 'btdsf'], [1.95, 6.6, 2.3, 1.3, 'fksbtd'], [2.5, 5.8, 1.9, 1, 'bdsf']], bubbles: [[-1.45, 5.0], [.18, 5.2], [1.15, 5.1]] },
+  pit: { life: 1, near: 5.4, far: 7.6, low: 1.0, y: -.7, sand: [4.3, 16], seed: 23, spots: [[-2.5, 7.6, 1.9, 1.2, 'bfsdk'], [-1.7, 7.0, 1.6, 1.1, 'tbdsf'], [-1.15, 8.2, 2.3, 1.4, 'fbtsdk'], [1.15, 7.2, 1.8, 1.1, 'kbfsdt'], [1.75, 8.0, 2.2, 1.3, 'btdsf'], [2.45, 7.2, 1.7, 1.2, 'fsbtd'], [-2.1, 9.4, 2.2, 1.3, 'tfbkd'], [-1.42, 6.9, 1.1, .8, 'sdbt'], [1.45, 9.2, 2.3, 1.2, 'dfbst'], [2.1, 6.9, 1.2, .8, 'tbds'], [.75, 7.6, 1.5, 1, 'sbtf'], [-.75, 7.6, 1.6, 1, 'btfd']], bubbles: [[-1.4, 6.2], [1.5, 6.4]] },
+  berth: { life: .7, near: 3.9, far: 5.6, low: .7, y: -1.5, sand: [2.4, 14], seed: 41, spots: [[-1.2, 5.2, 2.0, 1.1, 'bfsdk'], [-.55, 4.8, 1.6, 1.0, 'tbdsf'], [0, 6.2, 2.2, 1.3, 'fbtsdk'], [.6, 4.9, 1.7, 1.0, 'dbfst'], [1.25, 5.5, 2.1, 1.2, 'kbtds']], bubbles: [[-.3, 4.2], [.75, 4.4]] },
+};
+export function allRound(name, ctx, { p, dir, clear }) {
+  const w = waters({ ...ctx, sun: dir }), q = REEFS[name], rnd = rng(77), gone = clear && ((o, size) => 1 - THREE.MathUtils.smoothstep(Math.acos(Math.cos(Math.atan2(o.x - p[0], o.z - p[2]) - clear[0])) - size * .07, clear[1], clear[1] + .1)); // clear: a stretch of the way round where another room is, so nothing swims through it
+  w.bed({ seed: q.seed, spots: q.spots, sand: { r0: q.sand[0], r1: q.sand[1], y: q.y } }, [p[0], 0, p[2]]); // first, so that the fish know where it is
+  [['clown', 6, .5], ['angel', 6, .6], ['snapper', 7, .68], ['tang', 6, .56]].forEach(([k, m, s], j) => { const n = Math.round(m * q.life); w.school(k, Array.from({ length: n }, (_, i) => [round(p, i / n * 6.28 + j * 1.1 + rnd(), ((i + j) % 3 ? 1 : -1) * (.035 + rnd() * .03) * 5.4 / ((q.near + q.far) / 2 + .4), lerp(q.near + .4, q.far, rnd()), .55, q.low + (i * 5 % n) / n * 2.1 + rnd() * .3, rnd() * 6.28), s * (.8 + rnd() * .45)]), { gone }); });
+  w.shoal(Math.round(56 * q.life), round(p, -.9, .05, q.far - .1, .8, q.low + 1.15, 1.2), p, { gone }); w.school('turtle', [[round(p, .62, -.03, q.near + 1, .4, q.low + 1.2, .4), 1.35, 1.6]], { gone }); w.school('ray', [[round(p, -.62, .038, q.far - .3, .7, q.low + 1.95, 3.2), 1.7, 1.8]], { gone });
+  w.school('whale', [[slow(p, -1.9, .045, 14.8, 1.8, q.low + 4.2, 1.2), 11.5, .8]], { fog: .026 });
+  w.bubbles(q.bubbles.map(([A, R]) => [p[0] + Math.sin(A) * R, p[2] - Math.cos(A) * R]), q.y + .2, 5.5);
+}
+
+// ---- the lobby's big round window
+export function throughWindow(ctx, { p }, sun) {
+  const w = waters({ ...ctx, sun }), mid = [p[0], p[1], p[2] - 2.1], way = (i, x, y, z, v, far = 1.7) => (t, o) => { const a = t * v + i * 1.7; return o.set(mid[0] + x + Math.sin(a) * far, y + Math.sin(t * .5 + i) * .08, mid[2] + z + Math.cos(a) * .75 + .2 * Math.sin(a * .37 + i)); };
+  w.bed({ seed: 5, spots: [[-.85, 2.9, 1.15, .7, 'bfsd'], [-.3, 3.3, 1.0, .75, 'tbdf'], [.18, 2.6, .8, .55, 'sdb'], [.62, 3.4, 1.25, .8, 'fbtsk'], [1.15, 3.0, 1.3, .7, 'kbds'], [-1.3, 3.3, 1.5, .8, 'kfb']], sand: { r0: .4, r1: 15, y: -.55 } }, [p[0], 0, p[2] + .9], .06);
+  w.school('clown', [[way(0, -.4, 1.75, .8, .13), .3], [way(3, .5, 1.05, .9, .16, 1.3), .27]]); w.school('angel', [[way(1, .3, 1.3, .1, -.11), .36], [way(5, -.6, 2.1, -.6, .1), .38]]); w.school('snapper', [[way(2, .2, 1.6, -.4, .12), .42], [way(4, -.3, .95, .2, -.14), .38]]); w.school('tang', [[way(6, .1, 2.2, .3, .12), .36], [way(7, .6, 1.45, -.7, -.1), .4]]);
+  w.shoal(34, (t, o) => o.set(mid[0] + Math.sin(t * .09) * 2.6, 2.15 + .25 * Math.sin(t * .17), mid[2] - 1.4 + Math.cos(t * .09) * 1.2), [mid[0], 0, mid[2] - 1.4], { size: .15, long: 6, wide: .55, tall: .42 });
+  w.school('turtle', [[(t, o) => o.set(mid[0] - .3 + Math.sin(t * .1) * 1.7, 2.3 + .12 * Math.sin(t * .3), mid[2] - .3 + Math.cos(t * .1) * .9), .95, 1.4]]); w.school('ray', [[(t, o) => o.set(mid[0] + Math.sin(t * .07 + 2) * 3.4, 2.9 + .2 * Math.sin(t * .2), mid[2] - 2.4 + Math.cos(t * .07 + 2) * 1.5), 1.3, 1.5]]);
+  w.school('whale', [[(t, o) => o.set(mid[0] + Math.sin(t * .045 - .6) * 8, 3.3 + .7 * Math.sin(t * .061), mid[2] - 7.4 - Math.cos(t * .045 - .6) * 3), 9, .8]], { fog: .03 });
+  w.bubbles([[-1.1, p[2] - 1.2], [1.0, p[2] - 1.6]], -.3, 4.4, 40);
+}
+
+// ---- the bar. Out past the front wall the fish go by the portholes, and behind the anchor there is a small sea of its own.
+export function pastPortholes(ctx, sun) {
+  const w = waters({ ...ctx, sun }), paths = [['z', 1.4, 5, 1.7, 6.6, .5], ['z', 1.2, 5.4, 2.4, 7.4, .6], ['z', 2, 5, 2.8, 8.4, .8], ['z', 1, 6, 1.4, 6.3, .38], ['z', 1.8, 6, 2.9, 7.9, .55], ['z', .6, 5, 2.8, 9.6, .9], ['z', 1.6, 6, 2.6, 6.9, .42], ['x', 4.8, 2.9, 1.9, 7.2, .5], ['x', -4.8, 2.9, 1.7, 7.6, .55], ['x', 5, 3, 1.4, 8.8, .6], ['x', -5, 3, 2.3, 9.2, .7], ['x', 4.6, 2.6, 2.6, 6.6, .4], ['x', -4.4, 2.4, 1.4, 6.5, .36]]; // [along x or z, middle, how far they go, height, how far off, size]
+  const by = ['clown', 'angel', 'snapper', 'silver', 'tang'].map((k) => [k, []]); paths.forEach(([way, mid, amp, y, off, size], i) => { const v = .1 + (i % 4) * .022; by[i % 5][1].push([(t, o) => { const a = t * v + i * 1.9, s = mid + Math.sin(a) * amp, side = off + .32 * Math.cos(a), h = y + Math.sin(t * .5 + i) * .1; return way === 'z' ? o.set(side, h, s) : o.set(s, h, side); }, size]); }); for (const [k, l] of by) w.school(k, l);
+  w.school('turtle', [[(t, o) => o.set(6.4 + .2 * Math.cos(t * .075), 2.2 + .15 * Math.sin(t * .21), 1.2 + Math.sin(t * .075) * 5.5), .95, 1.4]]); w.school('whale', [[(t, o) => o.set(13.8 + 3.6 * Math.cos(t * .045 - .6), 4.4 - 1 * Math.cos(t * .045 - .6), 1 + Math.sin(t * .045 - .6) * 9), 9.5, .8]], { fog: .03 });
+}
+export function behindAnchor(ctx) {
+  const w = waters({ ...ctx, sun: [.1, 1, .5] }), way = (i, amp, y, z, v) => (t, o) => { const a = t * v + i * 1.9; return o.set(Math.sin(a) * amp, y + Math.sin(t * .5 + i) * .05, z + Math.cos(a) * .16); };
+  w.school('clown', [[way(0, 1.15, 2.35, -5.1, .1), .27], [way(5, .9, 1.62, -5.3, .13), .2]]); w.school('angel', [[way(1, 1.2, 1.78, -5.05, -.12), .24]]); w.school('snapper', [[way(2, 1.1, 2.05, -5.3, .14), .3], [way(4, 1.0, 1.5, -5.0, -.1), .22]]); w.school('tang', [[way(3, 1.05, 2.6, -5.3, -.11), .22]]);
+  w.shoal(26, (t, o) => o.set(.35 + Math.sin(t * .12) * .75, 2.5 + .08 * Math.sin(t * .3), -5.3 + Math.cos(t * .12) * .12), [.35, 0, -4], { size: .09, long: 3.4, wide: .16, tall: .2 }); w.school('turtle', [[way(6, .95, 2.78, -5.25, .055), .44, 1.2]]);
+}
+
+// ---- the ride down: fish all round the cage on the way, and the whale going by. It starts its pass over each time you set off.
+export function ridePast(ctx) {
+  const w = waters({ ...ctx, sun: [.25, 1, .2] }), l = {}; let from = 0, last = -9; ctx.tick.unshift((t) => { if (t - last > 1 || t < last) from = t; last = t; });
+  for (let i = 0; i < 52; i++) { const r = 3.2 + (i * 7 % 10) * .55, y = -9.5 - (i * 13 % 46) / 46 * 14, a = i * 2.4, v = (i % 2 ? 1 : -1) * (.05 + i % 5 * .015); (l[['clown', 'angel', 'snapper', 'tang'][i % 4]] ||= []).push([round([0, 0, 0], a, v, r, .4, y, i, .15), .62]); } for (const k in l) w.school(k, l[k]);
+  w.shoal(60, round([0, 0, 0], .4, .09, 5.2, .5, -15, 2), [0, 0, 0], { long: 6 }); w.school('turtle', [[round([0, 0, 0], .2, .07, 4.6, .3, -13, .4), 1.7, 1.5]]); w.school('ray', [[round([0, 0, 0], 2.2, -.06, 5.4, .4, -16.2, 1), 2, 1.6]]);
+  w.school('whale', [[(t, o) => { const a = -1.15 + (t - from) * .11; return o.set(Math.sin(a) * 12.5, -13.8 + 1.2 * Math.sin(a), -Math.cos(a) * 12.5); }, 12, .8]], { fog: .022 });
+}
+
+// ---- small ones: four fish in the diving helmet, and what goes over a skylight
+export function inHelmet(ctx, p) {
+  const w = waters(ctx); [['clown', .1, .035, .52, 0], ['angel', .085, -.012, -.44, 2.2], ['tang', .115, .068, .36, 4.1], ['snapper', .07, .02, -.6, 5.2]].forEach(([k, R, y, v, a0]) => w.school(k, [[(t, o) => { const a = a0 + t * v; return o.set(p[0] + Math.sin(a) * R, p[1] + y + Math.sin(t * 1.3 + a0) * .008, p[2] + Math.cos(a) * R); }, .055]]));
+}
+export function overhead(ctx, y, big) {
+  const w = waters({ ...ctx, sun: [.1, 1, .1] }), mid = [0, 0, 0]; w.school('clown', [[round(mid, 0, .16, .7, .3, y + .7, 0, .08), .4], [round(mid, 2.4, .13, 1.1, .3, y + 1.3, 2, .08), .44]]); w.school('snapper', [[round(mid, 4, -.14, .9, .4, y + 1, 1, .08), .46]]); w.shoal(24, round(mid, 1, .12, 1.4, .4, y + 1.9, 3), mid, { size: .2, long: 4, wide: .5, tall: .2 });
+  w.school('turtle', [[round(mid, 3, .08, 1.5, .5, y + 2.5, 2), 1.1, 1.4]]); if (big) w.school('whale', [[(t, o) => o.set(-9 * Math.cos(t * .05), y + 6 + .5 * Math.sin(t * .07), 7 * Math.sin(t * .05) - 5.5), 10.5, .8]], { fog: .02 });
+}

@@ -108,6 +108,6 @@ export function pit(mood = 'evening') {
     secret: { to: 'berth', flap: { open: -1.95, ms: 1500 }, peek: { p: on(SECRET, 5.95, 0).toArray(), ry: face }, way: { p: on(SECRET, 3.5 - DOOR - .02, HI / 2).toArray(), ry: face, size: [WI + .02, HI, .08] }, found: 'The speaker swings open. There is a way through.' },
     parts: { flap: hinge, arm: { p: [.185 * S, T, -.12 * S], rest: .5, end: -.27 }, desk: { p: [0, 0, 0] }, reelA: { p: [.58, 1.03, -3.61] }, reelB: { p: [.82, 1.03, -3.61] } },
     record: { p: [-.06 * S, T + .142 * S, 0], s: S }, stand: [0, T + .024 + .158, -.475], drum: [-.61, -.5, -.61, .61, T + .03, .61], slots, crates, screen, drinks, meters: [[-.2075, .678, -3.538], [-.0525, .678, -3.538]], skylight: { y: 4.1, r: 1.5 },
-    aquarium: { p: [0, .7, 0], r: 8.9, clear: [SECRET, .34], span: 1.97, near: 5.1, dir: V(.1, 1, -.05).normalize().toArray(), shafts: [[-.1, .1, .9], [-.75, -.4, .5], [.55, .5, .55], [.35, -.75, .4]] },
+    aquarium: { p: [0, .7, 0], r: 8.9, clear: [SECRET, .34], span: 1.97, dir: V(.1, 1, -.05).normalize().toArray(), shafts: [[-.1, .1, .9], [-.75, -.4, .5], [.55, .5, .55], [.35, -.75, .4]] },
     moods: MOODS, dial, doors: [{ to: 'landing', at: 'club', name: 'Back to the lobby', box: [-.6, 0, R - .3, .6, 2.2, R] }], spots: { start: [0, 3.35, 0], berth: [Math.sin(SECRET) * 2.8 + Math.cos(face) * .25, Math.cos(SECRET) * 2.8 - Math.sin(face) * .25, SECRET] } };
 }

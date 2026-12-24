@@ -33,9 +33,6 @@ export function above() {
   for (let i = 0; i < 120; i++) { const x = rnd() * 1024, y = rnd() * 1024, a = rnd() * 6.28, l = 40 + rnd() * 90; g.strokeStyle = `rgba(240,255,250,${.12 + rnd() * .3})`; g.lineWidth = 2 + rnd() * 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * .6 - Math.sin(a) * 28, y + Math.sin(a) * l * .6 + Math.cos(a) * 28, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
   return texture(c);
 }
-// one fish, or the turtle, on its own
-export function fish(a, b) { const [c, g] = canvas(256, 128); g.translate(140, 64); g.scale(1.9, 1.9); g.fillStyle = a; g.beginPath(); g.moveTo(-32, 0); g.lineTo(-60, -22); g.lineTo(-53, 0); g.lineTo(-60, 22); g.fill(); g.beginPath(); g.moveTo(-14, -13); g.quadraticCurveTo(2, -33, 18, -12); g.fill(); g.beginPath(); g.ellipse(0, 0, 40, 19, 0, 0, 7); g.fill(); g.fillStyle = b; g.beginPath(); g.ellipse(-4, 0, 8, 18, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(16, 0, 5, 16, 0, 0, 7); g.fill(); g.fillStyle = '#12303a'; g.beginPath(); g.arc(28, -4, 3.4, 0, 7); g.fill(); return texture(c); }
-export function turtle() { const [c, g] = canvas(512, 300); g.translate(240, 150); g.scale(2, 2); g.fillStyle = '#2f8078'; for (const [x, y, a, l] of [[34, -22, -.75, 60], [30, 26, .6, 46], [-44, -14, 2.7, 28], [-44, 16, -2.6, 28]]) { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.ellipse(l * .45, 0, l * .8, 12, 0, 0, 7); g.fill(); g.restore(); } g.beginPath(); g.ellipse(70, -2, 20, 14, 0, 0, 7); g.fill(); g.fillStyle = '#4a8a52'; g.beginPath(); g.ellipse(0, 0, 58, 38, 0, 0, 7); g.fill(); g.fillStyle = '#7db36a'; for (const [x, y] of [[0, -14], [-26, -4], [26, -4], [-12, 15], [14, 15]]) { g.beginPath(); g.ellipse(x, y, 11, 9, 0, 0, 7); g.fill(); } return texture(c); }
 
 // the evening sky, the sea and the foam round the island
 export function evening() {
