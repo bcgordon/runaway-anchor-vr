@@ -7,7 +7,7 @@ import { moods } from '../moods.js';
 
 // How strong each kind of light is. Each mood has its own file in src/light, so after a change here run `npm run bake -- pit <mood>`.
 export const MOODS = moods({
-  evening: { lamps: 1.05, spot: .5, sea: .1, rays: .15 },
+  whiskey: { lamps: .16, spot: .1, sea: .42, rays: .4 },
   sunrays: { lamps: .5, spot: .3, sea: 1, rays: 1, dim: [.9, .95, .96] },
   late: { lamps: .1, spot: .12, sea: .6, rays: .4 },
   last: { lamps: .18, spot: .02, sea: .03 },
@@ -19,7 +19,7 @@ const both = (list) => [...list, ...list.map((a) => TAU - a).reverse()], WINDOWS
 const SECRET = Math.PI + .425, GAP = .0725, gap = (a, y) => Math.abs(a - SECRET) < GAP && y < 1.4; // where the wall is open behind the left speaker
 const on = (a, r, y) => V(Math.sin(a) * r, y, Math.cos(a) * r);
 
-export function pit(mood = 'evening') {
+export function pit(mood = 'whiskey') {
   const t = tools(), { b, L, kit, RB } = t, seats = [], power = MOODS[mood], shine = .12 + 1.25 * power.lamps, ink = 0x24211f, add = (g, c, o = {}) => b.add(g, c, o);
   const lamp = (x, y, z, c, p, o) => b.lamp(x, y, z, c, p * power.lamps, o), water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1));
   const arc = (a0, a1, r, y, w, c = K.brass, o = BR) => t.tube(Array.from({ length: 9 }, (_, i) => on(a0 + (a1 - a0) * i / 8, r, y)), w, c, o, Math.max(6, Math.round((a1 - a0) * 26)), 7);
