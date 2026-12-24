@@ -26,10 +26,9 @@ import { myHands } from './hands.js';
 import { cheer, remember } from './cheer.js';
 import { clocks } from './clocks.js';
 import { cover as makeCover } from './cover.js';
-import godfatherUrl from './godfather.svg?inline';
+import posterUrl from './night-shift.svg?inline';
 import { canvas, texture } from './paint.js';
 
-const portraitUrl = Object.values(import.meta.glob('./portrait.svg', { query: '?inline', import: 'default', eager: true }))[0]; // the picture by the office door. Without the file, a view of the sea hangs there
 const $ = (id) => document.getElementById(id);
 const say = (t) => { $('status').textContent = t; };
 
@@ -386,7 +385,7 @@ function makePlace(name) {
 
 async function start() {
   const load = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
-  const [seal, portrait, oym, poster] = await Promise.all([load(sealUrl), portraitUrl && load(portraitUrl), load(oymUrl), load(godfatherUrl), openLights(), openOtters(), ...['400 40px "Diplomata SC"', '400 40px "Special Elite"', '400 40px Lato', 'italic 400 40px Lato', '700 40px Lato', 'italic 700 40px Lato', '900 40px Lato'].map((f) => document.fonts.load(f))]); images = { seal, portrait, oym, poster };
+  const [seal, oym, poster] = await Promise.all([load(sealUrl), load(oymUrl), load(posterUrl), openLights(), openOtters(), ...['400 40px "Diplomata SC"', '400 40px "Special Elite"', '400 40px Lato', 'italic 400 40px Lato', '700 40px Lato', 'italic 700 40px Lato', '900 40px Lato'].map((f) => document.fonts.load(f))]); images = { seal, oym, poster };
   await wait(30); // let the page paint before the island is put together
   meetCard = makeMeetCard(friends, { goToLobby: (byLift) => { wakeSound(); if (room.name !== 'landing') travel('landing', byLift ? 'lift' : 'start'); } });
   const first = meetCard.invited ? 'landing' : /^#\w+$/.test(location.hash) && document.querySelector(`#places [data-to="${location.hash.slice(1)}"]`)?.dataset.to || 'island'; arrive(first, meetCard.invited ? 'lift' : 'start'); renderer.setAnimationLoop(frame); document.body.classList.add('ready');
