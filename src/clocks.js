@@ -60,12 +60,15 @@ function shadow(r, off) { // what the clock takes from the light on the wall beh
 export function clocks(place) {
   const faces = [], desk = place.group.getObjectByName('pic:clock'), h = HANG[place.name]; let was = 0, said = '', polished = null; // faces: the hands of each clock with a dial. desk: the one with figures, on the office desk
   const lit = (m) => { m.lamplit = true; place.tint?.(m); return m; };
+  const fit = (g, hands, r, color = BRASS) => { const pin = heap(); pin.add(new THREE.SphereGeometry(r, 12, 8).scale(1, 1, .5), color); for (const m of [...Object.values(hands), solid(pin)]) g.add(lit(m)); g.children.at(-1).position.z = .007; faces.push(hands); }; // with a pin through the middle
   if (h) {
     const g = new THREE.Group(), look = LOOK[h.kind], { r } = h; g.position.set(...h.p); g.rotation.y = h.ry; (h.shut ? place.pieces.shut : place.group).add(g);
     const parts = box(h.kind, r, h.off).map(lit); polished = parts[0]; g.add(...parts, lit(new THREE.Mesh(new THREE.CircleGeometry(r + .002, 48), new THREE.MeshBasicMaterial({ map: dial(look) })))); if (h.kind !== 'library') g.add(shadow(r, h.off));
     const hands = { hour: hand(r * .56, r * .075, r * .14, look.hands, .003), minute: hand(r * .84, r * .055, r * .16, look.hands, .005) }; if (look.second) hands.second = hand(r * .86, r * .018, r * .24, look.second, .007);
-    for (const m of Object.values(hands)) g.add(lit(m)); { const k = heap(); k.add(new THREE.SphereGeometry(r * .06, 12, 8).scale(1, 1, .5), look.second || BRASS); const pin = solid(k); pin.position.z = .007; g.add(lit(pin)); }
-    faces.push(hands);
+    fit(g, hands, r * .06, look.second);
+  }
+  const tall = place.group.getObjectByName('pic:longcase'); if (tall) { // the grandfather clock in the office. Its face is a picture, 600 by 780, with the middle of the dial at 300, 490
+    const s = tall.geometry.parameters.width / 600, hands = { hour: hand(138 * s, 14 * s, 24 * s, 0x17120f, .002), minute: hand(208 * s, 11 * s, 26 * s, 0x17120f, .004) }; const middle = new THREE.Group(); middle.position.y = -100 * s; tall.add(middle); fit(middle, hands, 13 * s);
   }
   const me = { faces, held: false, get text() { return said; }, // held: the time stands still, so something else can move the hands with show()
     show(now) {
