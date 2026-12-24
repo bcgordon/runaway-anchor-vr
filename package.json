@@ -1,13 +1,14 @@
 {
   "name": "runaway-anchor-vr",
   "private": true,
-  "version": "0.14.1",
+  "version": "0.16.1",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
     "build": "vite build",
     "preview": "vite preview",
     "bake": "node scripts/bake.mjs",
+    "crew": "node scripts/crew.mjs",
     "check": "node scripts/check.mjs"
   },
   "dependencies": {

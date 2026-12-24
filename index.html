@@ -20,9 +20,34 @@
   </nav>
   <button id="tunes" hidden>Music</button>
   <button id="lights" hidden>Lights</button>
+  <button id="meet-open" aria-expanded="false" aria-controls="meet" hidden>Meet a friend</button>
   <button id="enter" hidden>Enter VR</button>
   <span id="novr" hidden>VR needs a headset browser.</span>
 </div>
+<section id="meet" aria-labelledby="meet-title" hidden>
+  <button id="meet-shut" aria-label="Close this card">✕</button>
+  <h2 id="meet-title" aria-live="polite">Meet a friend</h2>
+  <p id="meet-say" aria-live="polite"></p>
+  <label id="meet-who">Your name <input id="meet-name" maxlength="24" autocomplete="nickname"></label>
+  <button id="meet-invite">Invite a friend</button>
+  <form id="meet-form">
+    <label id="meet-type">Got a code? <input id="meet-code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <button id="meet-join">Knock</button>
+  </form>
+  <div id="meet-out" hidden>
+    <input id="meet-link" readonly aria-label="The link to send">
+    <button id="meet-copy">Copy the link</button>
+    <p>Code: <strong id="meet-big"></strong></p>
+  </div>
+  <p id="meet-micnote"></p>
+  <div id="meet-do">
+    <button id="meet-in" hidden>Let them in</button>
+    <button id="meet-no" class="plain" hidden>Not now</button>
+    <button id="meet-mic" hidden>Turn on my microphone</button>
+    <button id="meet-mute" hidden>Mute me</button>
+    <button id="meet-leave" class="plain" hidden>Never mind</button>
+  </div>
+</section>
 <div id="status" role="status"></div>
 <div id="loading"><img src="./ra-seal.png" alt="">Finding the island…</div>
 <script type="module" src="./src/main.js"></script>

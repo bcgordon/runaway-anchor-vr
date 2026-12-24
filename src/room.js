@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import * as paint from './paint.js';
-import { PLAYER, CABINETS, WALL_MENU, MENUS, ANCHOR, LANTERNS, PORTRAIT } from './layout.js';
+import { PLAYER, CABINETS, WALL_MENU, MENUS, ANCHOR, LANTERNS, PORTRAIT, SECRET } from './layout.js';
 export { BAR, SPOT } from './layout.js';
 
 // The bar's signs, pictures, menu board and the view from its window.
@@ -19,7 +19,7 @@ export function hangPictures(group, { seal, portrait }, views, hung) {
   { const [c, g] = paint.canvas(1024, 1024); g.fillStyle = '#f3ead8'; g.beginPath(); g.arc(512, 512, 510, 0, 7); g.fill(); g.drawImage(seal, 6, 6, 1012, 1012); round(paint.texture(c), .415, 0, 3.08, 4.935); }
 
   { const m = new THREE.Mesh(new THREE.CircleGeometry(.2, 40), new THREE.MeshBasicMaterial({ map: night })); m.position.set(4.2, 1.56, -4.022); group.add(dims(m)); }
-  { const m = new THREE.Mesh(new THREE.CircleGeometry(.32, 48), new THREE.MeshBasicMaterial({ map: night })); m.position.set(-4.12, 2.0, -3.965); group.add(dims(m)); }
+  { const m = new THREE.Mesh(new THREE.CircleGeometry(.32, 48), new THREE.MeshBasicMaterial({ map: night })); m.position.set(SECRET.port[0], SECRET.port[1], -3.965); m.name = 'port'; group.add(dims(m)); } // this one is a door: see main.js
   { const [c, g] = paint.canvas(256, 256), q = g.createLinearGradient(0, 0, 256, 200); for (const [t, a] of [[0, .05], [.3, .08], [.36, .3], [.5, .24], [.54, .06], [.62, .2], [.68, .06], [1, .05]]) q.addColorStop(t, `rgba(255,246,226,${a})`); g.fillStyle = q; g.fillRect(0, 0, 256, 256); const glass = paint.texture(c); for (const { p, w, h } of CABINETS) for (const s of [-1, 1]) { const m = picture(glass, w / 2 - .03, h - .05, p[0] - .008, p[1], p[2] + s * w / 4, -Math.PI / 2, 0, 1); m.material.transparent = true; m.material.depthWrite = false; } } // cabinet doors
   const menuOn = (m, { rows }, size) => { Object.assign(m.userData, { rows, size }); return m; }, wall = paint.wallMenu(seal), page = paint.menuBoard(seal);
   const { w, h, strip: low, p: [mx, my, mz], ry } = WALL_MENU, top = h - low, menu = menuOn(picture(wall.map, w, top, mx, my + low / 2, mz, ry, 0, .94), wall, [w, top]); // the drinks, or videos: see wall.js

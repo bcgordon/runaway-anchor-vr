@@ -1,7 +1,7 @@
-// How the office computer and a Mac find each other. Both know a short code; everything else comes from it.
+// How two computers find each other: the office computer and a Mac, or you and a friend in the lobby. Both know a short code; everything else comes from it.
 // To start, the two swap one offer and one answer. A free public service, PeerJS, passes those along, in its own standard form:
 // its server hangs up on anything else. It can read them (how to reach each side, not the code), so once connected the two
-// prove to each other that they know the code, over their own encrypted connection. No picture is sent before that.
+// prove to each other that they know the code, over their own encrypted connection. Nothing private is sent before that.
 const HOST = import.meta.env.VITE_LINK || 'wss://0.peerjs.com/peerjs', LETTERS = '23456789ABCDEFGHJKMNPQRSTVWXYZ', utf = (s) => new TextEncoder().encode(s);
 export const newCode = (long = 8) => { let s = ''; while (s.length < long) { const [n] = crypto.getRandomValues(new Uint8Array(1)); if (n < 240) s += LETTERS[n % 30]; } return s; };
 export const tidy = (s, long = 8) => s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, long), pretty = (s, long = 8) => `${s.slice(0, long / 2)}-${s.slice(long / 2)}`, whole = (s, long = 8) => s.length === long && [...s].every((c) => LETTERS.includes(c));

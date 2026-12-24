@@ -1,0 +1,49 @@
+import * as THREE from 'three';
+import data from './crew.bin?inline';
+import { canvas, texture } from './paint.js';
+
+// Somebody else in the room with you: a head, a chest and two hands that go where theirs go. Low-poly people of our own, shaped by scripts/crew.mjs.
+let file = null; const read = () => (file ||= new Response(new Blob([Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+export const LOOKS = ['reader', 'captain', 'sailor', 'keeper', 'swimmer', 'diver'];
+
+let soft = null; const shadow = () => { if (soft) return soft; const [c, g] = canvas(256, 256), q = g.createRadialGradient(128, 128, 4, 128, 128, 128); q.addColorStop(0, 'rgba(14,6,2,.5)'); q.addColorStop(.5, 'rgba(14,6,2,.24)'); q.addColorStop(1, 'rgba(14,6,2,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); return (soft = texture(c)); };
+const pane = () => { const [c, g] = canvas(128, 128), l = g.createLinearGradient(0, 0, 128, 110); for (const [a, o] of [[0, .05], [.2, .05], [.24, .26], [.32, .2], [.36, .03], [.42, .1], [.46, .02], [1, .04]]) l.addColorStop(a, `rgba(240,255,252,${o})`); g.fillStyle = l; g.fillRect(0, 0, 128, 128); return texture(c); };
+
+const V = (...a) => new THREE.Vector3(...a), HALF = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI);
+const EYES = V(0, .007, .088), NECK = V(0, -.15, -.03); // from the middle of the head: where its eyes are, and where it turns on the neck
+// How a hand sits on a controller. The headset gives the middle of the fist, the way the thumb points, and the way the palm faces.
+const GRIP = [1, -1].map((s) => new THREE.Matrix4().makeBasis(V(0, 0, -s), V(0, -1, 0), V(-s, 0, 0)).multiply(new THREE.Matrix4().makeTranslation(0, -.012, -.036)));
+const REST = [1, -1].map((s) => ({ p: V(-s * .23, -.45, .13), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(2.15, s * .2, 0, 'YXZ')) })); // hands with nothing to follow hang at the sides, as on a laptop
+
+export async function person(look, env) {
+  const f = await read(), n = new DataView(f).getUint32(0, true), all = JSON.parse(new TextDecoder().decode(new Uint8Array(f, 4, n))), at = 4 + n + (4 - n % 4) % 4, kit = all[look], get = (T, [o, l]) => new T(f, at + o, l);
+  const group = new THREE.Group(), head = new THREE.Group(), chest = new THREE.Group(), hands = [new THREE.Group(), new THREE.Group()], move = { value: new THREE.Vector2() }, mats = [], own = []; group.name = `person ${look}`; group.add(head, chest, ...hands);
+  const made = {}; for (const k of Object.keys(kit)) {
+    if (k === 'window') continue; const [part, a, b] = k.split(' '), brass = (b || a) === 'brass', side = { right: 0, left: 1 }[part], { pos, col, move: shift } = kit[k], g = new THREE.BufferGeometry(); own.push(g);
+    g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(get(Int16Array, pos), (v) => v / 2e4), 3)); g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(get(Uint8Array, col), (v) => (v / 255) ** 2.2), 3)); if (brass) g.computeVertexNormals();
+    const m = new THREE.MeshBasicMaterial({ vertexColors: true, ...(brass && env && { envMap: env, combine: THREE.MixOperation, reflectivity: .2 }) }); mats.push(m);
+    if (shift) { g.setAttribute('shift', new THREE.BufferAttribute(Float32Array.from(get(Uint8Array, shift), (v) => v / 1e4), 2)); m.onBeforeCompile = (s) => { s.uniforms.uMove = move; s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec2 shift;\nuniform vec2 uMove;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.y -= dot(shift, uMove);'); }; m.customProgramCacheKey = () => 'person'; } // the mouth and the eyelids
+    const mesh = new THREE.Mesh(g, m); made[k] = mesh; (part === 'head' ? head : part === 'chest' ? chest : hands[side]).add(mesh);
+  }
+  if (kit.window) { const { r, z } = kit.window, m = new THREE.Mesh(new THREE.CircleGeometry(r / 100, 40), new THREE.MeshBasicMaterial({ map: pane(), transparent: true, depthWrite: false })); m.position.set(0, .002, z / 100); m.renderOrder = 3; head.add(m); own.push(m.geometry); mats.push(m.material); }
+  const dark = new THREE.Mesh(new THREE.PlaneGeometry(.75, .6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: shadow(), transparent: true, depthWrite: false })); dark.renderOrder = 1; group.add(dark); own.push(dark.geometry);
+
+  const now = { p: V(), q: new THREE.Quaternion() }, held = [0, 1].map(() => ({ p: V(), q: new THREE.Quaternion(), on: false })), a = V(), b = V(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), one = V(1, 1, 1), color = new THREE.Color(1, 1, 1); let body = 0, fresh = true, mouth = 0, blink = 3, t = 0;
+  const facing = (q) => { a.set(0, 0, 1).applyQuaternion(q); b.set(0, 1, 0).applyQuaternion(q); if (Math.hypot(a.x, a.z) < .35) a.copy(b).multiplyScalar(a.y > 0 ? -1 : 1); return Math.atan2(a.x, a.z); }; // still right when they look straight up or down
+  // pose: { h: where the eyes are, r, l: the hands, if there are any (seven numbers each: a place and a turn; then 1 for a closed hand), f: the floor }
+  function follow(pose, dt, { tone, loud = 0, asleep = false }) {
+    t += dt; const near = fresh ? 1 : 1 - Math.exp(-dt * 14); a.fromArray(pose.h); q.fromArray(pose.h, 3).normalize().multiply(HALF); if (now.p.distanceTo(a) > .9) fresh = true; const k = fresh ? 1 : near; now.q.slerp(q, k); now.p.lerp(a, k);
+    head.quaternion.copy(now.q); head.position.copy(now.p).sub(b.copy(EYES).applyQuaternion(now.q));
+    const want = facing(now.q); let off = Math.atan2(Math.sin(want - body), Math.cos(want - body)); if (fresh) body = want; else body += off * Math.min(1, dt * (Math.abs(off) > .6 ? 5 : 1.2)); // the shoulders follow the head, a little late
+    chest.rotation.y = body; chest.position.copy(head.position).add(b.copy(NECK).applyQuaternion(now.q)).sub(b.copy(NECK).applyAxisAngle(V(0, 1, 0), body));
+    ['r', 'l'].forEach((k, i) => {
+      const h = hands[i], g = held[i], P = pose[k], shut = !!P?.[7]; for (const [name, mesh] of Object.entries(made)) if (name.startsWith(i ? 'left' : 'right')) mesh.visible = name.includes(shut ? 'hold' : 'open');
+      if (P) { a.fromArray(P); q.fromArray(P, 3).normalize(); const w = g.on && !fresh ? near : 1; g.p.lerp(a, w); g.q.slerp(q, w); m.compose(g.p, g.q, one).multiply(GRIP[i]).decompose(h.position, h.quaternion, h.scale); }
+      else { h.position.copy(REST[i].p); h.position.y += Math.sin(t * 1.3 + i) * .004; h.position.applyQuaternion(chest.quaternion).add(chest.position); h.quaternion.copy(chest.quaternion).multiply(REST[i].q); } g.on = !!P;
+    });
+    dark.position.set(chest.position.x, pose.f + .013, chest.position.z); dark.rotation.y = body;
+    mouth += (Math.min(1, loud) - mouth) * Math.min(1, dt * (loud > mouth ? 28 : 12)); blink -= dt; if (blink < -.16) blink = 2 + Math.random() * 4; move.value.set(mouth, asleep ? 1 : blink < 0 ? Math.sin(-blink / .16 * Math.PI) : 0);
+    if (tone) { color.lerp(tone, fresh ? 1 : Math.min(1, dt * 3)); for (const x of mats) x.color.copy(color); } fresh = false;
+  }
+  return { group, head, chest, hands, move, follow, env(e) { for (const x of mats) if (x.envMap) x.envMap = e; }, get mouth() { return mouth; }, dispose() { group.removeFromParent(); own.forEach((g) => g.dispose()); mats.forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); }); dark.material.dispose(); } };
+}

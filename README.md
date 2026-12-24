@@ -1,6 +1,6 @@
 # The Runaway Anchor VR
 
-A walk-in version of the Runaway Anchor Cocktail and Mocktail Bar for Meta Quest 3. Not a game: a place to sit down and have a look at the menu. You land on a desert island, find the door hidden in the big tree, and ride the elevator down through the sea to a submarine lounge. One door leads to the bar, with the office behind it. The other leads to the Own Your Media Club listening room.
+A walk-in version of the Runaway Anchor Cocktail and Mocktail Bar for Meta Quest 3. Not a game: a place to sit down and have a look at the menu. You land on a desert island, find the door hidden in the big tree, and ride the elevator down through the sea to a submarine lounge. One door leads to the bar, with the office behind it. The other leads to the Own Your Media Club listening room. There are also two hidden reading nooks, which are not on the list of places.
 
 It runs in the Quest's own browser, so there is nothing to install. It also opens in any ordinary browser.
 
@@ -18,10 +18,12 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 | Videos | Press Videos under the big menu on the wall | Same |
 | Music | Go behind the bar, or press the back of the little screen on it to be taken there | Same |
 | Records in the listening room | Hold the trigger on a sleeve and let go over the turntable, or just press it. Press a crate's arrows to flip through it. | Click a sleeve, or a crate's arrows |
+| The hidden reading nooks | One is behind the bar's back wall: turn the little porthole by the bottles. The other is behind the left speaker in the listening room: pull it open. Then point at the way through. They close behind you. | Click the porthole or the speaker, then the way through |
 | Little menus on the tables | Point at one and hold the trigger. Point your other hand at a drink to order it to that table. | Click one to read it, then click a drink |
 | Pick things up | Reach for any drink, or the two otters in the office, and hold the grip or the trigger; from further off, point and hold the trigger. Let go to put it down. Drinks come with you from room to room. | Click an otter to look at it up close |
 | Music in the office | Press play on the little screen by the record player | Same |
 | Your Mac on the office computer | Press Connect my Mac on its screen, then follow the two lines it shows | Same |
+| Have a friend over | Press *Invite a friend* on the small stand in the lobby, across from the lighting dial | The Meet a friend button |
 | Music controls in the listening room | A or X opens and closes them | The Music button, or click the turntable |
 
 ## Videos and music
@@ -29,10 +31,19 @@ The wall and the music player play from the visitor's own Plex, the same library
 - `src/plex.js`: signing in, finding the server, and asking it for things. `src/wall.js`: the wall screen. `src/music.js`: the player. `src/panel.js`: buttons and lists drawn on a screen.
 - Files a browser can't play are converted by the Plex server on the way.
 
+## A friend in the lobby
+Two people can meet in the lobby and talk, one of them or both in a headset. Press *Invite a friend* on the stand, or *Meet a friend* on the page. You get a link and a ten-letter code, made fresh each time. Your friend opens the link, or types the code under *Meet a friend* on the page, and knocks. A bell rings, and they come in only if you let them.
+- You see each other's head, chest and hands. Someone on a laptop walks with the keyboard, and their hands hang at their sides. The mouth moves with the voice.
+- You see and hear each other in the lobby only. In any other room your voice and your movements are not sent, and your friend isn't told where you are.
+- **Turn on the microphone on the page before you go into VR**, the first time. A browser can't show its question inside a headset. After that the stand can do it by itself.
+- Voices and movements go straight from one to the other, encrypted (WebRTC), and nothing is recorded. The introduction works the way the office Mac's does, through the free public PeerJS server and locked with a key made from the code. **There is no account or key here.** There is also no relay yet, so two homes whose internet connections block direct calls can't reach each other. On one Wi-Fi it should always work.
+- `src/meet.js`: the invitation, the door and the connection. `src/voice.js`: the voice, placed around you in a headset and played as an ordinary call on a screen, so the browser can cancel the echo. `src/friend.js`: the person you see. `src/stand.js`: the stand and the card on the page. `TOGETHER` in `src/main.js` lists the rooms you share.
+- The people are our own low-poly designs, in `scripts/crew/people.js`. After a change there, run `npm run crew` to shape and light them again. Whoever invites is the captain; a guest is one of the other five.
+
 ## A Mac on the office computer
 The office computer can show a Mac's screen, live. In the office, press *Connect my Mac*: it shows an address and a code. On the Mac, open that address (`/mac` on this site) in Chrome, type the code, press *Share my screen* and pick a screen. The first time, macOS asks to let Chrome record the screen. After that the office remembers the code, so only the button on the Mac is needed. Keep both on the same Wi-Fi.
 - It can only be watched. Nobody can click or type on the Mac through it, and the Mac's sound stays on the Mac.
-- The picture is encrypted from the Mac to the headset (WebRTC) and goes straight there if it can. The free public [PeerJS](https://peerjs.com) server passes the two introductions along; they are locked with a key made from the code, so it can't read or change them. A public Google STUN server tells each side its own address. When the network keeps the two apart, PeerJS's public relay (TURN) passes the locked picture along; its name and password are printed in the PeerJS library for everyone, and are not a secret of ours.
+- The picture goes straight from the Mac to the headset, encrypted (WebRTC). The free public [PeerJS](https://peerjs.com) server passes the two introductions along. **It only accepts real offers and answers in its own standard form, and hangs up on anything else**, so it can read how to reach each side, but never gets the code. Once connected, the two prove to each other that they know the code (`prove` in `src/link.js`), and no picture is sent before that. A public Google STUN server tells each side its own address. There is no relay for networks that keep the two apart; PeerJS's public one no longer exists.
 - If it doesn't connect, the Mac page says which step failed and what to try. The usual cause is macOS: Chrome needs to be on under System Settings, Privacy & Security, Local Network. Nothing is contacted until someone presses *Connect my Mac*. **There is no account or key here either.**
 - `src/computer.js`: the screen in the office. `mac.html` and `src/mac.js`: the page on the Mac. `src/link.js`: the code, the lock and the introduction. Set `VITE_LINK` when building to use a PeerJS server of your own, and `VITE_ICE` (a JSON list) for your own STUN and TURN servers.
 
@@ -41,9 +52,11 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 
 ## Changing things
 - `src/menu.js`: the drinks. The wall menu, the little menus, the card and the glass all follow it.
-- `src/places/`: one file for each place (`island`, `ride`, `landing`, `bar`, `pit`, `office`), in metres, with its doors and seats. `kit.js` has the parts they share. The bar's own furniture is in `src/layout.js`. **After any change here, run `npm run bake -- landing evening`** (or whichever place you changed; up to two minutes) so the light matches.
-- Every room has the same four kinds of lighting: `evening`, `sunrays`, `late` and `last`. `src/moods.js` has their names and what they share; each room adds how bright its own lamps are (`MOODS`, at the top of `landing.js`, `pit.js` and `office.js` in `src/places/`, and in `src/layout.js` for the bar). The office also has `blue` and the listening room `needle`. Each has its own light file, so after a change run the bake once for each, such as `npm run bake -- office last`. The island is outdoors, so it has just the one.
+- `src/places/`: one file for each place (`island`, `ride`, `landing`, `bar`, `pit`, `office`, and the nooks `berth` and `well`), in metres, with its doors and seats. `kit.js` has the parts they share. The bar's own furniture is in `src/layout.js`. **After any change here, run `npm run bake -- landing evening`** (or whichever place you changed; up to two minutes) so the light matches.
+- Every room has the same four kinds of lighting: `evening`, `sunrays`, `late` and `last`. `src/moods.js` has their names and what they share; each room adds how bright its own lamps are (`MOODS`, at the top of `landing.js`, `pit.js`, `office.js`, `berth.js` and `well.js` in `src/places/`, and in `src/layout.js` for the bar). The office also has `blue` and the listening room `needle`. Each has its own light file, so after a change run the bake once for each, such as `npm run bake -- office last`. The island is outdoors, so it has just the one.
 - `src/records.js`: the listening room's records, crates, needle and controls. Signed in to Plex, the wall holds the visitor's 60 most played albums and the crates hold the rest. Until then the sleeves are made up and play the house tunes. The bar, the listening room and the office share one music player (`src/music.js`), which plays from the room it was started in and is quieter through the walls. `src/deck.js` is the office's record player and its screen.
+- `src/places/nookkit.js`: what the two nooks share, such as books, curtains and the reading lamp. `src/nookpics.js` paints the backs of the books; the titles are in a list at the top, all old enough to belong to everybody.
+- The hidden doors: `secret` at the end of `pit.js` and `bar.js` in `src/places/` says where each one is and how it opens, and `src/main.js` works them. Shapes marked `flap:` and `wheel:` move. While a door is open the nook itself is stood behind it, so what you see is what you walk into; shapes marked `shut:` in a nook are left out of that view.
 - `src/carry.js`: picking things up, carrying them and putting them down on whatever is underneath.
 - `src/otters.js`: the two otters on the office piano. Their shapes are in `src/otters.bin`, made by `node scripts/otters.mjs`.
 - `src/sounds.js`: the branch's creak and the button's click, made on the spot.
@@ -59,4 +72,4 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 `npm install`, then `npm run dev`. A headset only allows VR on an https address, so test there from the published page. Add `#bar`, `#pit`, `#landing` or `#office` to the address to start there.
 
 ## Checking it
-`npm run check` puts on a pretend Quest 3 (iwer, Meta's emulator) and goes through every room with the controllers: seat heights, thumbsticks, the branch and the elevator, drinks, every room's lights, music, and a pretend Mac on the office computer. Add a word from a heading to run just that part: `npm run check -- lights`. It needs [Playwright](https://playwright.dev) with Chromium, which is not installed with the rest. It does not replace a look in a real headset.
+`npm run check` puts on a pretend Quest 3 (iwer, Meta's emulator) and goes through every room with the controllers: seat heights, thumbsticks, the branch and the elevator, drinks, every room's lights, the hidden nooks, music, a pretend Mac on the office computer, and a friend on a pretend laptop. Add a word from a heading to run just that part: `npm run check -- lights`. It needs [Playwright](https://playwright.dev) with Chromium, which is not installed with the rest. It does not replace a look in a real headset.
