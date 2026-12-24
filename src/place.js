@@ -8,7 +8,8 @@ import { PLACES } from './places/index.js';
 import { hangPictures } from './room.js';
 import { playerTop } from './playertops.js';
 import { openWater } from './outside.js';
-import { allRound, throughWindow, pastPortholes, behindAnchor, ridePast, inHelmet, overhead } from './sea/life.js';
+import { allRound, throughWindow, pastPortholes, behindAnchor, ridePast, slidePast, inHelmet, overhead } from './sea/life.js';
+import { MENU } from './menu.js'; import { makeDrink } from './drink.js';
 import { honeyed } from './sea/honey.js';
 import * as slabs from './worlds/surfaces.js';
 import { lookout } from './sea/lookout.js';
@@ -58,6 +59,11 @@ void main() {`).replace('#include <envmap_fragment>', THREE.ShaderChunk.envmap_f
 function pierce(m, holes) {
   const n = new THREE.Vector3(), cuts = holes.map(({ p, r, w }) => { n.set(0, 0, 1).applyEuler(new THREE.Euler(...r, 'YXZ')); return `p = vAt - ${vec3(p)}; a = dot(p, ${vec3(n.toArray())}); if (a < 0. && a > -.4 && dot(p, p) - a * a < ${((w / 2) ** 2).toFixed(4)}) discard;`; });
   m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vAt;\nvoid main() {\n  vAt = position;'); sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec3 vAt;\nvoid main() {\n  vec3 p; float a;\n  ${cuts.join('\n  ')}`); }; m.customProgramCacheKey = () => `pierce${cuts.length}`;
+}
+// Fades a surface into the water the further off it is, the way src/sea/kit.js does it for what lives there.
+const SEA = 0x1f8c9c;
+function misty(m, thick) {
+  const c = new THREE.Color(SEA); m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vAt;\nvoid main() {\n  vAt = (modelMatrix * vec4(position, 1.)).xyz;'); sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'varying vec3 vAt;\nvoid main() {').replace('#include <opaque_fragment>', `#include <opaque_fragment>\n  gl_FragColor.rgb = mix(gl_FragColor.rgb, ${vec3(c.toArray())}, 1. - exp(-max(0., distance(cameraPosition, vAt) - 3.) * ${thick.toFixed(4)}));`); }; m.customProgramCacheKey = () => `misty${thick}`;
 }
 const vec3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(', ')})`;
 
@@ -128,6 +134,16 @@ export function buildPlace(name, images) {
   if (def.kind === 'ride') {
     const water = add(flat(new THREE.CylinderGeometry(33, 33, 60, 40, 1, true), (() => { const [c, g] = paint.canvas(16, 1024), q = g.createLinearGradient(0, 0, 0, 1024); [[0, '#c8fff0'], [.34, '#7fe0d8'], [.6, '#2f9fae'], [.85, '#17586c'], [1, '#124a5e']].forEach(([t, k]) => q.addColorStop(t, k)); g.fillStyle = q; g.fillRect(0, 0, 16, 1024); return paint.texture(c); })(), { side: THREE.BackSide }), 0, 2, 0); pieces.sea.attach(water);
     ridePast({ parent: pieces.sea, tick });
+  }
+  if (def.kind === 'burrow') { // the rabbit hole and the slide. All that is outside goes in pieces.deep, which main.js only shows when you are nearly out
+    const { deep: out, chair } = pieces, put = (m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); out.add(m); return m; }, [ex, , ez] = def.end, top = -.45, low = def.bed - 3; for (const m of out.children) misty(m.material, .034);
+    { const [c, g] = paint.canvas(16, 512), q = g.createLinearGradient(0, 0, 0, 512); [[0, '#a8efe6'], [.22, '#5cc4c4'], [.5, '#2f9fae'], [.78, '#1f8c9c'], [1, '#1a7484']].forEach(([t, k]) => q.addColorStop(t, k)); g.fillStyle = q; g.fillRect(0, 0, 16, 512); put(flat(new THREE.CylinderGeometry(46, 46, top - low, 48, 1, true), paint.texture(c), { side: THREE.BackSide }), 0, (top + low) / 2, -8); }
+    put(flat(new THREE.RingGeometry(5, 46, 56, 1).rotateX(Math.PI / 2), pic.above()), 0, top, -8); // the sea from underneath. The hole in it is inside the island, where the way down goes through
+    { const [c, g] = paint.canvas(256, 4); g.clearRect(0, 0, 256, 4); for (const [x, w, a] of [[34, 26, .2], [62, 7, .34], [208, 20, .16], [230, 5, .26]]) { const q = g.createLinearGradient(x - w, 0, x + w, 0); q.addColorStop(0, 'rgba(235,255,252,0)'); q.addColorStop(.5, `rgba(235,255,252,${a})`); q.addColorStop(1, 'rgba(235,255,252,0)'); g.fillStyle = q; g.fillRect(x - w, 0, w * 2, 4); } // light sliding along the glass
+      const n = 41, u = new Float32Array(n * n * 2); for (let i = 0; i < n * n; i++) { u[i * 2] = (i % n) / 40; u[i * 2 + 1] = .5; } def.tube.setAttribute('uv', new THREE.BufferAttribute(u, 2)); const glass = put(flat(def.tube, paint.texture(c), { transparent: true, depthWrite: false })); glass.renderOrder = 4; glass.name = 'glass'; }
+    slidePast({ parent: out, tick }, def);
+    def.floats.forEach((k, i) => { const p = pieces[k], y = p.position.y; tick.push((t) => { p.position.y = y + .035 * Math.sin(t * .9 + i * 2); p.rotation.set(.1 * Math.sin(t * .7 + i), .22 * Math.sin(t * .5 + i * 1.7), .08 * Math.cos(t * .6 + i)); }); });
+    const all = MENU.sections.flatMap((s) => s.drinks); ['coupe', 'rocks'].forEach((g, i) => { const d = makeDrink(all.find((q) => q.glass === g) || all[i], null); d.position.set(...def.drinks[i]); group.add(d); }); out.traverse((o) => { o.frustumCulled = false; }); out.visible = false; chair.name = 'chair';
   }
   const place = { name, def, group, sea, turning, monitor: screen, hung, sleeves: group.getObjectByName('sleeves'), pieces, tick, stools: def.seats, solids: def.b.solids, blocks: def.b.blocks, doors: def.doors, spots: def.spots, ground: def.ground, env: null, tone: () => new THREE.Color(name === 'island' ? 0xffe6cc : 0xffffff) }; // tone(p): the light on anything carried to that spot
   if (name === 'bar') Object.assign(place, hangPictures(group, images, { reef: TEX.reef() }, hung));

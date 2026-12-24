@@ -17,7 +17,7 @@ import { deck as makeDeck } from './deck.js';
 import { computer as makeComputer } from './computer.js';
 import { desk as makeDesk } from './desk.js';
 import { otter, openOtters } from './otters.js';
-import { press, bell, door, tune, wakeSound } from './sounds.js';
+import { press, bell, door, tune, rush, wakeSound } from './sounds.js';
 import { meet } from './meet.js';
 import { stand as makeStand, card as makeMeetCard } from './stand.js';
 import { person } from './friend.js'; import { CREW } from './looks.js'; import { looks, lookCard } from './picker.js';
@@ -26,6 +26,7 @@ import { myHands } from './hands.js';
 import { cheer, remember } from './cheer.js';
 import { clocks } from './clocks.js';
 import { thanks } from './thanks.js';
+import { ways } from './ways.js';
 import { cover as makeCover } from './cover.js';
 import { rearrange } from './rearrange.js';
 import { LAID, best } from './lie.js';
@@ -185,7 +186,7 @@ function letDrop(hand, leaving = false) { const t = things.drop(hand, leaving); 
 
 // ---- going from place to place
 let busy = false, riding = null; const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), smooth = (t) => t * t * (3 - 2 * t);
-const jobs = new Set(), over = (ms, f) => new Promise((ok) => { jobs.add({ t: 0, ms, f, ok }); }); // runs f(0..1) over some time, inside the frame loop
+const jobs = new Set(), over = (ms, f, ride = false) => new Promise((ok) => { jobs.add({ t: 0, ms, f, ok, ride }); }); // runs f(0..1) over some time, inside the frame loop
 const fade = (to, ms = 380) => { const from = dark.material.opacity; dark.visible = true; return over(calm.matches ? 60 : ms, (t) => { dark.material.opacity = from + (to - from) * t; if (t === 1 && !to) dark.visible = false; }); };
 function openDoor(d) { travel(d.to, d.at); }
 // The island's door has no handle. The low branch beside it opens it, and it sways and rustles a little when you are near.
@@ -204,7 +205,7 @@ function liftButtons(p) {
   for (const way of ['up', 'down']) { const go = p.def.lift[way], b = new THREE.Group(); b.position.set(0, way === 'up' ? .072 : -.072, 0); g.add(b); b.add(new THREE.Mesh(new THREE.CylinderGeometry(.04, .042, .02, 30, 1, true).rotateX(Math.PI / 2).translate(0, 0, .008), new THREE.MeshBasicMaterial({ color: 0x9a7430 }))); const face = new THREE.Mesh(new THREE.CircleGeometry(.04, 30).translate(0, 0, .018), new THREE.MeshBasicMaterial({ map: arrow(way === 'up', !!go) })); b.add(face);
     const button = p.buttons[way] = { way, go, b, face, glow: 0, light(on) { face.material.map = arrow(way === 'up', on); } }, m = new THREE.Mesh(new THREE.BoxGeometry(.15, .14, .07), solid()); m.position.set(0, b.position.y, .02); m.userData = { kind: 'lift', button }; g.add(m); p.hits.push(m); }
 }
-function pushButton(q) { press(); over(260, (t) => { q.b.position.z = -.013 * Math.sin(Math.min(1, t) * Math.PI); }); if (!q.go) { say(q.way === 'up' ? 'This is as high as it goes.' : 'This is as low as it goes.'); return; } wait(160).then(() => travel(q.go.to, q.go.at, true)); }
+function pushButton(q) { press(); over(260, (t) => { q.b.position.z = -.013 * Math.sin(Math.min(1, t) * Math.PI); }); if (!q.go) { say(q.way === 'up' ? 'This is as high as it goes.' : 'This is as low as it goes.'); return; } wait(160).then(() => travel(q.go.to, q.go.at, room === places.island ? 'slide' : 'lift')); }
 // The two hidden doors: the porthole in the bar's back wall, and the left speaker in the listening room. Open, you see the nook itself through them, standing where it really is.
 // p.secret: { open: 0..1, at: which turn of events this is, so an old one stops when a new one starts }
 function secretDoor(p) {
@@ -273,23 +274,34 @@ function holiday(on) { press(); remember(on); for (const p of decked()) { p.chee
 function holidayOver(now) { for (const p of decked()) if (p.cheer.check(now)) p.cheer.stale = true; fresher(); }
 function fresher() { if (room?.cheer?.stale && room.look) { room.cheer.stale = false; mine.hide(); mark.visible = frameLines.visible = glowRow.visible = false; room.look(renderer, scene); } } // the polished things in the room reflect the change
 function arrive(name, at) { // swap what is on show, while it is dark
-  const from = room; if (room) room.group.visible = false; room = places[name] || makePlace(name); if (from?.secret) secretAt(from, 0); if (room.pieces.shut) stand(room, null); room.group.visible = true; scene.background.set(name === 'ride' ? 0x124a5e : 0x07161d); if (from === places.course) round?.left(); hidden?.enter(name); if (room.secret) secretAt(room, at === room.def.secret.to ? 1 : 0); if (room.gate) { room.gate.at++; room.gate.moving = false; setGate(room, 0); } outdoors();
+  const from = room; if (room) room.group.visible = false; room = places[name] || makePlace(name); if (from?.secret) secretAt(from, 0); if (room.pieces.shut) stand(room, null); room.group.visible = true; scene.background.set({ ride: 0x124a5e, burrow: 0x140c07 }[name] ?? 0x07161d); if (from === places.course) round?.left(); hidden?.enter(name); if (room.secret) secretAt(room, at === room.def.secret.to ? 1 : 0); if (room.gate) { room.gate.at++; room.gate.moving = false; setGate(room, 0); } outdoors();
   const [x, z, face] = room.spots[at] || room.spots.start; eye = EYE; if (name === 'island' && at === 'lift') openHatch(); things.moved(room); if (name !== 'bar') putCard(false); pitch = -.03; camera.position.y = renderer.xr.isPresenting ? camera.position.y : EYE; goTo(x, z, face); mark.visible = frameLines.visible = glowRow.visible = false; mouse = null;
   music?.move(name); computer?.moved(name); if (name !== 'bar') wall?.away();
   holidayOver(); $('tunes').hidden = name !== 'pit'; $('lights').hidden = !room.setMood; if (room.setMood) $('lights').textContent = `Lights: ${room.moodNames[room.mood]}`;
   document.querySelectorAll('#places button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.to === name));
 }
-export async function travel(to, at = 'start', lift = false) {
+// how: '' goes straight there, 'lift' takes the elevator, 'slide' the rabbit hole. With less motion asked for on this computer or headset, it is always straight there
+export async function travel(to, at = 'start', how = '') {
   if (busy) return; busy = true; if (close) putAway(); if (held) putDown(true); if (sheet) putBack();
   await fade(1); await wait(20);
-  if (lift && !calm.matches) {
+  if (how === 'slide' && !calm.matches) await tumble();
+  if (how === 'lift' && !calm.matches) {
     const down = to !== 'island', sea = places.ride.pieces.sea; sea.position.y = down ? 0 : DROP; arrive('ride', 'start'); places.ride.buttons.up.light(!down); places.ride.buttons.down.light(down); say(down ? 'Going down.' : 'Going up.'); riding = { skip: false }; fade(0);
-    let leaving; await over(RIDE, (t) => { sea.position.y = DROP * (down ? smooth(t) : 1 - smooth(t)); if (t > .955 && !leaving) leaving = fade(1); }); if (dark.material.opacity < 1) await fade(1); riding = null;
+    let leaving; await over(RIDE, (t) => { sea.position.y = DROP * (down ? smooth(t) : 1 - smooth(t)); if (t > .955 && !leaving) leaving = fade(1); }, true); if (dark.material.opacity < 1) await fade(1); riding = null;
   }
   arrive(to, at); say({ island: 'The island.', landing: 'The lobby. The bar is on one side and the listening room on the other.', bar: 'The Runaway Anchor.', pit: 'The Own Your Media Club listening room. Pick a record off the wall.', office: 'The office.', berth: 'The Berth. Climb in and read a while.', well: 'The Book Well. Sit down, lean back and look up.', ...WHERE, shell: 'The Mind Palace. A round, empty room, like the inside of a shell. Three bottles stand on a console.' }[to]); await fade(0); busy = false;
   if (room.secret?.open === 1) { const p = room; await wait(500); if (room === p && p.secret.open === 1 && !p.secret.moving) shutSecret(p); } // it closes behind you
 }
 const DROP = 22.4, RIDE = 21000;
+// Down the rabbit hole, sitting in a chair. It starts and ends in the dark. Only where you are changes, never which way you face, and the chair goes with you so that something near you keeps still.
+const setOff = new THREE.Vector3(), here = new THREE.Vector3(), HOLE = new THREE.Color(1, .93, .82), ROCK = new THREE.Color(.72, .74, .74), WATER = new THREE.Color(.66, .98, .98);
+async function tumble() {
+  arrive('burrow', 'start'); const p = room, { chair, deep } = p.pieces, { way, long, out } = p.def, glow = p.light ||= new THREE.Color(); sit(p.def.seat); seat = null; setOff.copy(rig.position); p.tone = () => glow.clone();
+  const go = (t) => { way(t, here); rig.position.copy(setOff).add(here); rig.updateMatrixWorld(true); chair.position.copy(here); deep.visible = t > out - 2.6; glow.copy(HOLE).lerp(ROCK, smooth(THREE.MathUtils.clamp((t - 2.6) / 1.6, 0, 1))).lerp(WATER, smooth(THREE.MathUtils.clamp((t - out + .3) / .7, 0, 1))); for (const m of chair.children) m.material.color.copy(glow); };
+  go(0); deep.visible = true; await wait(90); deep.visible = false; say('Down the rabbit hole.'); // everything is drawn once in the dark, or the headset would stumble over the sea when it first came into view
+  riding = { skip: false }; const hush = rush(long, out); fade(0); let leaving;
+  await over(long * 1000, (t) => { go(t * long); if (t * long > long - .38 && !leaving) leaving = fade(1); }, true); if (dark.material.opacity < 1) await fade(1); hush(); riding = null; eye = EYE;
+}
 
 // ---- a friend in the lobby
 const TOGETHER = ['landing']; // the places where you see and hear each other
@@ -375,7 +387,7 @@ addEventListener('resize', () => { if (renderer.xr.isPresenting) return; if (she
 const calm = matchMedia('(prefers-reduced-motion: reduce)'); let last = 0;
 export function frame(t) {
   const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t; if (!room) return;
-  for (const j of jobs) { j.t = riding?.skip && j.ms === RIDE ? 1 : Math.min(1, j.t + dt * 1000 / j.ms); j.f(j.t); if (j.t === 1) { jobs.delete(j); j.ok(); } }
+  for (const j of jobs) { j.t = riding?.skip && j.ride ? 1 : Math.min(1, j.t + dt * 1000 / j.ms); j.f(j.t); if (j.t === 1) { jobs.delete(j); j.ok(); } }
   if (renderer.xr.isPresenting) {
     if (fresh && camera.position.y > .3) { fresh = false; if (seat?.end) lie(seat.lie, seat.end); else if (seat) sit(seat); if (realDesk.on) realDesk.settled(); } realDesk.tick(); sticks(); stay(dt); for (const h of hands) { lull(h, dt); aim(h); dress(h, dt); } show(hands.map((h) => h.found)); const to = hands.find((h) => h.arc)?.arc.to; if (to) { mark.visible = true; mark.position.set(to.x, to.y, to.z); }
   }
@@ -441,7 +453,7 @@ function makePlace(name) {
   for (const L of new Set(p.stools.map((s) => s.lie).filter(Boolean))) for (const end of L.ends) { const { p: at, size, ry } = end.hit, m = put(new THREE.BoxGeometry(...size), 'lie', { lie: L, end, set: p.stools.find((s) => s.lie === L).set }); m.position.set(...at); m.rotation.y = ry; }
   for (const d of p.doors) { const [a, b, c, e, f, g] = d.box, size = new THREE.Vector3(e - a, f - b, g - c); put(new THREE.BoxGeometry(...size), 'door', { door: d, size }).position.set((a + e) / 2, (b + f) / 2, (c + g) / 2); }
   for (const m of p.dialBoards || []) { m.userData.kind = 'dial'; p.hits.push(m); }
-  if (p.def.lift) liftButtons(p);
+  if (p.def.lift) { liftButtons(p); const { up, down } = p.def.lift, go = up || down; if (go) ways(p, [down ? 'slide' : 'lift', ''].map((how) => () => { press(); travel(go.to, go.at, how); })); }
   if (p.def.secret) secretDoor(p);
   if (p.def.gate) doubleDoors(p);
   if (name === 'island') { // the shut door, and the branch that opens it
@@ -478,7 +490,7 @@ async function start() {
   await wait(30); // let the page paint before the island is put together
   lookCard(yours, $('look')); meetCard = makeMeetCard(friends, { goToLobby: (byLift) => { wakeSound(); if (room.name !== 'landing') travel('landing', byLift ? 'lift' : 'start'); } });
   const first = meetCard.invited ? 'landing' : /^#\w+$/.test(location.hash) && document.querySelector(`#places [data-to="${location.hash.slice(1)}"]`)?.dataset.to || 'island'; arrive(first, meetCard.invited ? 'lift' : 'start'); renderer.setAnimationLoop(frame); document.body.classList.add('ready'); far = fetchLights().then(() => (lamps = true), (e) => { console.warn(e); return false; });
-  for (const name of ['ride', 'landing', 'bar', 'pit', 'office', 'island', 'berth', 'well']) if (!places[name]) { await wait(60); makePlace(name); }
+  for (const name of ['burrow', 'ride', 'landing', 'bar', 'pit', 'office', 'island', 'berth', 'well']) if (!places[name]) { await wait(60); makePlace(name); }
   document.querySelectorAll('#places button').forEach((b) => { b.disabled = false; b.onclick = () => travel(b.dataset.to); }); $('lights').onclick = () => light((room.mood + 1) % room.moodNames.length); $('tunes').onclick = () => { music.deaf(); records.show(); }; $('meet-open').hidden = !window.RTCPeerConnection; if (meetCard.wanted) meetCard.open(true); $('golf').onclick = () => round.show(); document.body.classList.add('whole');
   if (await Promise.race([far, wait(8000)])) await openHidden(); await setupVR(); far.then((ok) => { if (ok && !renderer.xr.isPresenting) openHidden(); }); // the room behind the clock comes last. On a slow line nobody is kept waiting for it
 }
