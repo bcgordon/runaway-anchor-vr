@@ -35,7 +35,7 @@ export const CABINETS = BENCH.slice(1).map((z) => ({ p: [4.888, 1.61, z - .775],
 export const MOODS = moods({
   evening: { lamps: 1.05, sea: .35, rays: .2 },
   sunrays: { lamps: .72, sea: 2.1, rays: 1.25, dim: [.95, .97, .97] },
-  late: { lamps: .17, sea: 1.1, rays: .4 },
+  late: { lamps: .12, sea: .95, rays: .4 },
   last: { lamps: .07, pool: .55, house: .02, sea: .03, print: .24 }, // print: how bright the signs and menus are
 });
 export const LANTERNS = [[-2.45, 3.0, 2.95], [2.5, 3.0, 1.35]];

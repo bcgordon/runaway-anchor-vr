@@ -9,7 +9,7 @@ const R = 2.45, CY = 1.15, Z0 = -4.4, Z1 = 3.9, LIFT = 2.95, DOOR = .35, SUN = V
 export const MOODS = moods({
   evening: { lamps: 1.1, sea: .3, rays: 0 },
   sunrays: { lamps: .34, sea: 1.5, sun: 1, rays: 1, dim: [1, 1, 1] },
-  late: { lamps: .12, sea: .8, rays: 0 },
+  late: { lamps: .17, sea: 1, rays: 0 },
   last: { lamps: .03, pool: .32, sea: .02 }, // pool: the lamps by the doors and the elevator, and the one in the helmet, which stay on
 });
 export function landing(mood = 'evening') {

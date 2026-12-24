@@ -79,7 +79,7 @@ function glide(fx, fz, dist) { // fx: right, fz: forward
 // ---- pointing
 function find(rc) {
   const all = rc.intersectObjects(room.hits, false).filter((q) => q.object.userData.kind !== 'tray' || realDesk.open); let h = all[0]; if (!h) return null;
-  if (h.object.userData.kind === 'wall') h = all.find((q) => q.object.userData.kind === 'stool' && q.distance - h.distance < .5) || h; // a couch is solid, but you can still point at its seats
+  if (h.object.userData.kind === 'wall') h = all.find((q) => ['stool', 'dial'].includes(q.object.userData.kind) && q.distance - h.distance < .5) || h; // a couch is solid, but you can still point at its seats, and at a dial on a curved wall
   const u = h.object.userData, out = { kind: u.kind, h, u };
   if (u.kind === 'menu' || u.kind === 'panel') { const t = 1 - h.uv.y; out.row = u.rows.find((r) => t >= r.top && t <= r.bottom && h.uv.x >= (r.left || 0) && h.uv.x <= (r.right || 1)); if (!out.row) out.kind = null; }
   if (u.kind === 'floor' && !canStand(h.point.x, h.point.z)) out.kind = 'blocked';
