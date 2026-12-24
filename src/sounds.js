@@ -8,6 +8,8 @@ const PIECES = {
   pull: () => [0, 4, 7, 12].map((n, i) => [i * .1, n + 12, .6 + i * .1]),
   turn: (long) => [12, 14, 16, 19, 21, 24].map((n, i) => [i / 6 * long, n, .5 + i * .05]), // climbing as the porthole turns
   open: () => [[0, 0, .5, true], [.08, 7, .4, true], ...[12, 16, 19, 24, 28, 31].map((n, i) => [i * .15, n, .8 - i * .05]), [1.05, 24, .4], [1.05, 36, .45]],
+  lower: (long) => [...[28, 24, 21, 19, 16, 14].map((n, i) => [i / 6 * long, n, .5 + i * .04]), [long, 12, .7], [long, 0, .5, true]], // stepping down as the wall over the bar's screen does, and landing with it
+  raise: (long) => [[0, 0, .35, true], ...[12, 14, 16, 19, 21, 24].map((n, i) => [i / 6 * long, n, .5 + i * .04]), [long, 28, .55]],
   shut: () => [[0, 24, .6], [.17, 19, .6], [.36, 16, .6], [.6, 12, .7], [.6, 0, .4, true]],
 };
 export function tune(name, loud = .5, long = 1) { const c = on(); if (c?.state === 'running') score(c, name, loud, long); }

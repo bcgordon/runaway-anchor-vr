@@ -8,7 +8,8 @@ export class Baker {
   constructor() { this.bins = {}; this.lamps = []; this.blocks = []; this.solids = []; }
 
   // spread: how soft its shadows are. down: 0 shines all round, 1 is a downlight.
-  lamp(x, y, z, color, power, { spread = .12, down = 0 } = {}) { this.lamps.push({ p: [x, y, z], c: new THREE.Color(color).multiplyScalar(power).toArray(), spread, down }); }
+  // only: shines on the shapes with this prefix and nothing else, for a lamp that is not always there.
+  lamp(x, y, z, color, power, { spread = .12, down = 0, only = '' } = {}) { this.lamps.push({ p: [x, y, z], c: new THREE.Color(color).multiplyScalar(power).toArray(), spread, down, only }); }
 
   // Something you can't point through. solid: you can't walk through it either.
   block(x0, y0, z0, x1, y1, z1, solid = true) { this.blocks.push([x0, y0, z0, x1, y1, z1]); if (solid) this.solids.push([x0, z0, x1, z1]); }

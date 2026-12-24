@@ -23,6 +23,8 @@ import { stand as makeStand, card as makeMeetCard } from './stand.js';
 import { person, LOOKS } from './friend.js';
 import { voice } from './voice.js';
 import { cheer, remember } from './cheer.js';
+import { cover as makeCover } from './cover.js';
+import godfatherUrl from './godfather.svg?inline';
 import { canvas, texture } from './paint.js';
 
 const portraitUrl = Object.values(import.meta.glob('./portrait.svg', { query: '?inline', import: 'default', eager: true }))[0]; // the picture by the office door. Without the file, a view of the sea hangs there
@@ -96,7 +98,7 @@ function show(list) { // highlight whatever is being pointed at
   for (const f of list) {
     if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = room.ground(f.h.point.x, f.h.point.z) + .03; }
     if (f?.kind === 'stool') { mark.visible = true; mark.position.set(f.u.stool.x, f.u.stool.y + (f.u.stool.bed ? .06 : .02), f.u.stool.z); }
-    if (f?.kind === 'door' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
+    if (f?.kind === 'door' || f?.kind === 'cover' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'card') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
     if (f?.kind === 'lift') f.u.button.glow = 1;
     if (f?.kind === 'cheer') { f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(.22, .11, 1); glowRow.position.set(0, 0, .002); }
@@ -115,6 +117,7 @@ export function act(f, hand) {
   if (f.kind === 'record' && records.take(f.u.spot, hand)) held = hand;
   if (f.kind === 'post') { eye = EYE; const [x, , z] = PLAYER.p; goTo(x, z - .56, Math.PI); pitch = -.42; say('Behind the bar. Pick some music.'); }
   if (f.kind === 'dial') light(room.moodAt(f.h.uv));
+  if (f.kind === 'cover') room.cover.press();
   if (f.kind === 'cheer') holiday(!room.cheer.on);
   if (f.kind === 'menu') { const at = f.u.drink, reading = f.h.object === sheet && !held; if (reading) putBack(); serve(f.row.drink, at ? new THREE.Vector3(...at) : SPOT, f.u.ry); if (reading) lookAtDrink(); }
   if (f.kind === 'floor') { eye = EYE; goTo(f.h.point.x, f.h.point.z); }
@@ -349,7 +352,7 @@ function makePlace(name) {
   if (name === 'office') for (const o of p.def.otters) things.add(otter(o.name), { place: p, at: o.p, ry: o.ry, kind: 'keepsake', r: o.name === 'big' ? .075 : .045, tall: .145 });
   if (name === 'bar') {
     bar = p; p.menu.userData.kind = 'menu'; p.hits.push(p.menu, ...p.sheets); p.menu.add(glowRow); glowRow.renderOrder = 51;
-    music = makeMusic(p.player, { say, hushVideo: () => wall?.hush() }); wall = makeWall(p, { say, quietMusic: () => music.quiet() }); p.hits.push(p.strip, p.player);
+    music = makeMusic(p.player, { say, hushVideo: () => wall?.hush() }); wall = makeWall(p, { say, quietMusic: () => music.quiet() }); p.hits.push(p.strip, p.player); p.cover = makeCover(p, images.poster, { say, over, calm, hide: () => wall.away(), done: () => { if (room !== p) return; mark.visible = frameLines.visible = glowRow.visible = false; p.look?.(); } });
     { const [x, y, z] = PLAYER.p; put(new THREE.BoxGeometry(PLAYER.w + .06, PLAYER.h + .1, .05), 'post', {}).position.set(x, y - .02, z + .09); } // the back of the music player: press it to go round behind the bar
     const c = makeCard(); card = { ...c, mesh: new THREE.Mesh(new THREE.PlaneGeometry(.64, .48), new THREE.MeshBasicMaterial({ map: c.map })) }; card.mesh.position.set(.56, 1.36, -2.3); card.mesh.visible = false; card.mesh.userData = { kind: 'card', size: [.64, .48] }; p.group.add(card.mesh);
   }
@@ -364,7 +367,7 @@ function makePlace(name) {
 
 async function start() {
   const load = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; };
-  const [seal, portrait, oym] = await Promise.all([load(sealUrl), portraitUrl && load(portraitUrl), load(oymUrl), openLights(), openOtters(), ...['400 40px "Diplomata SC"', '400 40px "Special Elite"', '400 40px Lato', 'italic 400 40px Lato', '700 40px Lato', 'italic 700 40px Lato', '900 40px Lato'].map((f) => document.fonts.load(f))]); images = { seal, portrait, oym };
+  const [seal, portrait, oym, poster] = await Promise.all([load(sealUrl), portraitUrl && load(portraitUrl), load(oymUrl), load(godfatherUrl), openLights(), openOtters(), ...['400 40px "Diplomata SC"', '400 40px "Special Elite"', '400 40px Lato', 'italic 400 40px Lato', '700 40px Lato', 'italic 700 40px Lato', '900 40px Lato'].map((f) => document.fonts.load(f))]); images = { seal, portrait, oym, poster };
   await wait(30); // let the page paint before the island is put together
   meetCard = makeMeetCard(friends, { goToLobby: (byLift) => { wakeSound(); if (room.name !== 'landing') travel('landing', byLift ? 'lift' : 'start'); } });
   const first = meetCard.invited ? 'landing' : /^#\w+$/.test(location.hash) && document.querySelector(`#places [data-to="${location.hash.slice(1)}"]`)?.dataset.to || 'island'; arrive(first, meetCard.invited ? 'lift' : 'start'); renderer.setAnimationLoop(frame); document.body.classList.add('ready');
