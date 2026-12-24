@@ -14,7 +14,6 @@ function art(g, n, s) {
   f(b); if (n % 3) { r(.07, .045, .3 + (n % 4) * .1, .035); r(.07, .095, .22, .02); } g.fillStyle = 'rgba(0,0,0,.12)'; r(0, 0, .02, 1);
 }
 export const sleeves = () => { const [c, g] = canvas(2048, 2048); for (let i = 0; i < 64; i++) { g.save(); g.translate((i % 8) * 256, Math.floor(i / 8) * 256); g.beginPath(); g.rect(0, 0, 256, 256); g.clip(); art(g, i, 256); g.restore(); } return texture(c); };
-export const spines = () => { const [c, g] = canvas(2048, 256); for (let x = 0; x < 2048;) { const w = 4 + rnd() * 6; g.fillStyle = ['#e9dcc0', '#c8442b', '#2f6a72', '#d9a441', '#1e3246', '#f2ebd9', '#5a2a3c', '#3a3632', '#7f9a62', '#b9ad95'][Math.floor(rnd() * 10)]; const top = rnd() * 7; g.fillRect(x, top, w, 256); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x + w - 1.2, 0, 1.2, 256); g.fillStyle = rnd() < .5 ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.4)'; g.fillRect(x + w * .35, 40 + rnd() * 40, w * .3, 40 + rnd() * 90); x += w; } return texture(c, true); };
 // the round rug in the listening room
 export function clubRug() { const [c, g] = canvas(1024, 1024); g.fillStyle = '#34302c'; g.fillRect(0, 0, 1024, 1024); ['#2f6a72', '#f2ebd9', '#2f6a72', '#d9a441', '#1f4550', '#f2ebd9', '#c8442b'].forEach((k, i) => { g.fillStyle = k; g.beginPath(); g.arc(512, 512, 470 - i * 34 - (i > 3 ? 24 : 0), 0, 7); g.fill(); }); return texture(c); }
 // The office rug: a made-up Persian pattern, drawn once in a corner and mirrored.

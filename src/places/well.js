@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { K, V, W, G, BR } from './kit.js';
 import { nookTools } from './nookkit.js';
+import { SHEETS } from '../shelving.js';
 import { moods } from '../moods.js';
 
 // The Book Well: a hidden reading nook. A round tower of books with one chair at the bottom and the sea at the top.
@@ -17,11 +18,13 @@ export function well(mood = 'whiskey') {
   const power = MOODS[mood], t = nookTools(power), { b, kit, RB, L, on, mat } = t, water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1)), R = 1.72, H = 7.2, TAU = Math.PI * 2, BAYS = 12, step = .345, shelves = 19, y0 = .14, circle = (a, r, y = 0) => V(Math.sin(a) * r, y, Math.cos(a) * r);
   b.add(new THREE.CircleGeometry(R + .2, 64).rotateX(-Math.PI / 2), 0x4a2e1e, W); b.add(new THREE.RingGeometry(.02, R, 72, 26).rotateX(-Math.PI / 2), 0x7a5338, { mat: 'floor', at: [0, .004, 0] });
   { const r = R + .24, D = .27; b.lathe([[r, H], [r, H * .8], [r, H * .55], [r, 2.12]], 72, 0x3b2417, W); b.lathe([[r, 2.12], [r, 1], [r, 0]], 72, 0x3b2417, { ...W, from: D, sweep: TAU - D * 2 }); }
-  // bays of shelves all the way round. The one behind you is the door
+  // bays of shelves all the way round. The one behind you is the door. The three shelves at eye level (EYE) hold the visitor's own books, bay by bay, starting to the left of the door as you come in. Not the few behind the dial and the clock
+  const EYE = [5, 4, 3], own = [];
   for (let k = 0; k < BAYS; k++) { const a = k / BAYS * TAU, door = k === 0, w = 2 * R * Math.tan(Math.PI / BAYS), c = circle(a, R), p = on(mat(c.x, 0, c.z, 0, a + Math.PI));
     const e = circle(a + Math.PI / BAYS, R / Math.cos(Math.PI / BAYS)), q = on(mat(e.x, 0, e.z, 0, a + Math.PI / BAYS + Math.PI)); q(new THREE.BoxGeometry(.05, H, .05, 1, 60, 1), [0, H / 2, .012], 0x8a5a36, { ...W, grain: 'y' }); q(new THREE.BoxGeometry(.03, H, .24, 1, 30, 2), [0, H / 2, -.12], 0x5a3420, { ...W, grain: 'y' });
-    for (let i = 0; i <= shelves; i++) { const y = y0 + i * step; if (door && y < 2.1) continue; p(new THREE.BoxGeometry(w, .026, .25, 7, 1, 2), [0, y - .013, -.1], 0x9a6237, G); if (i < shelves) t.row(p, -w / 2 + .03, w / 2 - .03, y, step - .035, { z: -.085, d: .15, flat: i < 5 ? .09 : .03 }); if (i && i % 1 === 0) p(new THREE.BoxGeometry(w - .08, .007, .01, 5, 1, 1), [0, y - .031, -.005], 0xffcf90, { emit: i < 8 ? .8 : .45 }); }
+    for (let i = 0; i <= shelves; i++) { const y = y0 + i * step; if (door && y < 2.1) continue; p(new THREE.BoxGeometry(w, .026, .25, 7, 1, 2), [0, y - .013, -.1], 0x9a6237, G); if (i < shelves) { const books = t.row(p, -w / 2 + .03, w / 2 - .03, y, step - .035, { z: -.085, d: .15, flat: i < 5 ? .09 : .03 }); if (EYE.includes(i)) (own[(BAYS - k) * 3 + EYE.indexOf(i)] = books.filter((f) => !((k === 1 || k === BAYS - 1) && i === 3 && Math.abs(f.x) < .26))); } if (i && i % 1 === 0) p(new THREE.BoxGeometry(w - .08, .007, .01, 5, 1, 1), [0, y - .031, -.005], 0xffcf90, { emit: i < 8 ? .8 : .45 }); }
     if (!door) p(new THREE.BoxGeometry(w, y0 - .02, .06, 5, 1, 1), [0, (y0 - .02) / 2, .0], 0x5a3420, W); for (const y of [.95, 2.3, 4.0, 5.7]) { const l = circle(a, R - .16, y); b.lamp(l.x, l.y, l.z, 0xffb866, y < 3 ? .17 : .11, { spread: .1 }); } }
+  own.flat().slice(0, SHEETS.books.own).forEach(t.title);
   // the way out: the back of the door you came through, with its wheel
   { const p = on(mat(0, 0, R + .08, 0, Math.PI)), X = (m) => ({ mat: `shut:${m}` }); for (let i = 0; i < 6; i++) p(RB(.158, 2.06, .05, .008, 1), [-.4 + i * .16, 1.035, 0], i % 2 ? 0x7d4f2e : 0x86563a, { ...X('wood'), grain: 'y' }); for (const y of [.32, 1.0]) p(RB(.94, .1, .03, .01, 1), [0, y, .035], 0x5a3420, X('wood'));
     p(new THREE.TorusGeometry(.2, .032, 10, 44), [0, 1.52, .045], K.brass, X('brass')); p(new THREE.CircleGeometry(.19, 36), [0, 1.52, .032], 0xffc27a, { ...X('plain'), emit: .9 }); for (let i = 0; i < 4; i++) p(new THREE.CylinderGeometry(.011, .011, .4, 8).rotateZ(i * Math.PI / 4), [0, 1.52, .055], K.brass, X('brass')); p(new THREE.SphereGeometry(.035, 14, 10), [0, 1.52, .065], K.brass, X('brass')); }

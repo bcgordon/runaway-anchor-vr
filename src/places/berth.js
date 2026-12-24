@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { K, V, W, G, BR } from './kit.js';
 import { nookTools } from './nookkit.js';
+import { SHEETS } from '../shelving.js';
 import { moods } from '../moods.js';
 
 // The Berth: a hidden reading nook. A box bed in the end of a barrel, with one big round window.
@@ -39,10 +40,11 @@ export function berth(mood = 'whiskey') {
   const P = on(mat(0, 0, 0)), left = on(mat(-1.1, 0, -1.28, 0, Math.PI / 2)), right = on(mat(1.1, 0, -1.28, 0, -Math.PI / 2));
   t.pillow(left, .42, BED + .37, .06, .56, .46, 0xb23a26, [-.3, 0, .05], .2); t.pillow(left, -.1, BED + .36, .05, .52, .44, 0xd9a441, [-.3, 0, -.06], .2); t.pillow(left, .22, BED + .29, .25, .4, .32, 0xf2e6cc, [-.42, .1, .1], .15); t.pillow(right, -.5, BED + .33, .05, .46, .4, 0x2f6a72, [-.3, 0, .08], .18);
   t.open(.22, BED + .185, -.98, .35, 1.25); t.stack(P, .86, BED + .165, -.78, 3);
-  // shelves: two over the pillows on each side, and full bookcases either side of the way in
+  // shelves: two over the pillows on each side, and full bookcases either side of the way in. At eye level those hold cases: films on one side, tapes and CDs on the other
+  const CASES = { '1 1.36 left': 'film', '1 1.36 right': 'film', '1 1.04 left': 'film', '-1 1.36 left': 'tape', '-1 1.36 right': 'cd' }, stood = { film: 0, tape: 0, cd: 0 };
   for (const s of [-1, 1]) { const at = (z0, x) => on(mat(s * x, 0, z0, 0, -s * Math.PI / 2)), bed = at(-1.25, 1.33), hall = at(.66, 1.27);
     for (const [y, d, x] of [[1.17, .17, 1.32], [1.49, .16, 1.27]]) { if (s < 0 && y < 1.3) continue; const p = at(-1.25, x); p(new THREE.BoxGeometry(1.54, .025, d + .06, 20, 1, 2), [0, y, .02], 0x9a6237, G); t.row(p, -.74, .74, y + .0125, .285, { z: .02, d: .14 }); p(new THREE.CylinderGeometry(.006, .006, 1.52, 8, 12).rotateZ(Math.PI / 2), [0, y + .07, .125], K.brass, BR); }
-    const ys = [.06, .4, .72, 1.04, 1.36]; for (const y of [...ys, 1.68]) hall(new THREE.BoxGeometry(1.96, .028, .24, 24, 1, 2), [0, y, .03], 0x9a6237, G); for (const x of [-.97, 0, .97]) hall(new THREE.BoxGeometry(.03, 1.68, .24, 1, 16, 2), [x, .85, .03], 0x7d4f2e, { ...W, grain: 'y' }); hall(new THREE.BoxGeometry(1.96, 1.7, .02, 14, 14, 1), [0, .85, -.09], 0x4a2e1e, W); for (const y of ys) for (const [a, c] of [[-.95, -.02], [.02, .95]]) t.row(hall, a, c, y + .014, .3, { z: .06, d: .15 });
+    const ys = [.06, .4, .72, 1.04, 1.36]; for (const y of [...ys, 1.68]) hall(new THREE.BoxGeometry(1.96, .028, .24, 24, 1, 2), [0, y, .03], 0x9a6237, G); for (const x of [-.97, 0, .97]) hall(new THREE.BoxGeometry(.03, 1.68, .24, 1, 16, 2), [x, .85, .03], 0x7d4f2e, { ...W, grain: 'y' }); hall(new THREE.BoxGeometry(1.96, 1.7, .02, 14, 14, 1), [0, .85, -.09], 0x4a2e1e, W); for (const y of [...ys].reverse()) for (const [a, c] of [[-.95, -.02], [.02, .95]]) { const what = CASES[`${s} ${y} ${a < 0 ? 'left' : 'right'}`]; if (!what) { t.row(hall, a, c, y + .014, .3, { z: .06, d: .15 }); continue; } const [first, room] = SHEETS.cases[what]; for (const f of t.cases(hall, a, c, y + .014, what, room - stood[what], { z: .06 })) t.title(f, first + stood[what]++); }
     for (const y of ys.slice(1).concat(1.68)) hall(new THREE.BoxGeometry(1.9, .008, .012, 16, 1, 1), [0, y - .018, .13], 0xffcf90, { emit: .75 }); for (const z of [-.6, 0, .6]) b.lamp(s * 1.02, 1.5, .66 + z, 0xffb866, .22, { spread: .1 }); hall(new THREE.BoxGeometry(1.98, .03, .3, 24, 1, 3), [0, 1.7, .03], 0xb27a47, G); t.row(hall, -.9, .3, 1.716, .24, { z: .04, d: .15, flat: .2 }); }
   // curtains, drawn back
   for (const s of [-1, 1]) { t.curtain(P, s * 1.2, s * .8, BED + .165, 1.9, FRONT + .0, 0xb8862f, 5, .5); }

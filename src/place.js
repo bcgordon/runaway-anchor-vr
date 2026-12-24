@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import * as paint from './paint.js';
 import * as pic from './pictures.js';
 import * as posters from './posters.js';
-import * as nk from './nookpics.js';
+import * as nk from './nookpics.js'; import { sheet } from './spines.js';
 import { deep } from './deep.js';
 import { PLACES } from './places/index.js';
 import { hangPictures } from './room.js';
@@ -27,14 +27,14 @@ const once = (f) => { let v; return () => (v ??= f()); };
 const TEX = {
   paver: once(slabs.paver), brick: once(slabs.brick), plaid: once(slabs.plaid),
   top_oym: once(() => playerTop('oym')), top_type: once(() => playerTop('type')),
-  books: once(nk.books), quilt: once(nk.quilt), print: once(nk.print),
-  wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), rug: once(paint.rug), clubRug: once(pic.clubRug), persian: once(pic.persian), sleeves: once(pic.sleeves), spines: once(pic.spines),
+  books: once(() => sheet('books')), cases: once(() => sheet('cases')), spines: once(() => sheet('spines')), quilt: once(nk.quilt), print: once(nk.print),
+  wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), rug: once(paint.rug), clubRug: once(pic.clubRug), persian: once(pic.persian), sleeves: once(pic.sleeves),
   sand: once(() => pic.speck(.16, 5000, 2.2)), bark: once(() => paint.wood(16, .3)), reef: once(() => deep({ mirror: true, sun: .5 })), open: once(() => deep({ mirror: true, sun: .5, reef: false })), beams: once(pic.beams),
   wide: once(() => deep({ W: 2048, H: 586, reef: false, sun: [.56, .2, .84, .37, .72, .05, .95] })),
 };
 const SURFACES = { // map: texture. shine: how much of the room it reflects. blur: how soft that reflection is
   wood: { map: 'wood' }, floor: { map: 'floor' }, gloss: { map: 'wood', shine: .16, blur: 2.5 }, velvet: { map: 'velvet' }, leather: { shine: .07 }, hide: { shine: .1, blur: 3 }, plain: {}, glass: { shine: .22 }, brass: { shine: .42 }, metal: { shine: .35 }, anchor: { shine: .1 },
-  vinyl: { shine: .16 }, rug: { map: 'rug' }, sleeves: { map: 'sleeves' }, spines: { map: 'spines' }, sand: { map: 'sand' }, bark: { map: 'bark' }, leaf: { both: true }, books: { map: 'books' }, quilt: { map: 'quilt' }, print: { map: 'print' }, drape: { map: 'velvet', both: true },
+  vinyl: { shine: .16 }, rug: { map: 'rug' }, sleeves: { map: 'sleeves' }, spines: { map: 'spines' }, sand: { map: 'sand' }, bark: { map: 'bark' }, leaf: { both: true }, books: { map: 'books' }, cases: { map: 'cases', shine: .03, blur: 4 }, quilt: { map: 'quilt' }, print: { map: 'print' }, drape: { map: 'velvet', both: true },
   pearl: { shine: .025, blur: 5 }, pale: { shine: .16, blur: 3 }, inlay: { shine: .3, blur: 3 }, paver: { map: 'paver' }, brick: { map: 'brick' }, plaid: { map: 'plaid', both: true }, // the hidden room and its spaces
   enamel: { shine: .08 }, chrome: { shine: .5, blur: 1.2 }, top_oym: { map: 'top_oym', shine: .025, blur: 1.5 }, top_type: { map: 'top_type', shine: .025, blur: 1.5 }, // the record players
 };
