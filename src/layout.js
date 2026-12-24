@@ -39,6 +39,7 @@ export const MOODS = moods({
   sunrays: { lamps: .72, sea: 2.1, rays: 1.25, dim: [.95, .97, .97] },
   late: { lamps: .12, sea: .95, rays: .4 },
   last: { lamps: .07, pool: .55, house: .02, sea: .03, print: .24 }, // print: how bright the signs and menus are
+  amber: { lamps: .3, pool: .8, house: .04, sea: .03, print: .42 }, whiskey: { lamps: .17, pool: .55, house: .03, sea: .45, rays: .4, print: .4 }, candle: { lamps: .12, pool: 1.3, house: .02, sea: .02, print: .3 },
 });
 export const LANTERNS = [[-2.45, 3.0, 2.95], [2.5, 3.0, 1.35]];
 

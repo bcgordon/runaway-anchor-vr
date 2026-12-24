@@ -14,10 +14,12 @@ const MOOD = process.argv[3], MOODS = Object.keys(PLACES[SCENE]().moods || {}); 
 const PLACE = PLACES[SCENE](MOOD);
 
 const EXPOSURE = PLACE.exposure || 2, SHADOW = 6, FILL = PLACE.fill || [.035, .03, .032], DEEP = PLACE.deep || 1, RAYS = Number(process.env.RAYS || 72);
+const TONE = PLACES[SCENE]().moods?.[MOOD]?.tone; if (TONE) for (const l of PLACE.b.lamps) l.c = l.c.map((v, i) => v * TONE[i]);
 const { b, sun, sky, selfLit: skip } = PLACE, parts = b.merge(), names = Object.keys(parts);
 let NV = 0; const start = {}; for (const n of names) { start[n] = NV; NV += parts[n].pos.length / 3; }
 const pos = new Float32Array(NV * 3), nor = new Float32Array(NV * 3), mix = new Float32Array(NV * 4), idxs = [];
 for (const n of names) { const p = parts[n], s = start[n]; pos.set(p.pos, s * 3); nor.set(p.nor, s * 3); mix.set(p.mix, s * 4); if (!n.startsWith('cover:')) for (const i of p.idx) idxs.push(i + s); } // the wall that comes down over the screen is lit where it ends up, but throws no shadow, since it is not always there
+if (TONE) for (let v = 0; v < NV; v++) { const [r, g, c] = [mix[v * 4], mix[v * 4 + 1], mix[v * 4 + 2]]; if (Math.max(g, c) <= r) continue; const l = .35 * r + .45 * g + .2 * c, k = .8; mix[v * 4] = r + (l * 1.25 - r) * k; mix[v * 4 + 1] = g + (l - g) * k; mix[v * 4 + 2] = c + (l * .8 - c) * k; }
 // the colour of these lives in their pictures, so give the bounce a fair average
 const AVG = { rug: [.3, .1, .05], books: [.2, .11, .07], quilt: [.5, .3, .18] }; for (const [k, c] of Object.entries(AVG)) if (parts[k]) for (let i = start[k]; i < start[k] + parts[k].pos.length / 3; i++) mix.set(c, i * 4);
 

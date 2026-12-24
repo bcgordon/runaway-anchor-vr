@@ -11,6 +11,7 @@ export const MOODS = moods({
   sunrays: { lamps: .5, spot: .3, sea: 1, rays: 1, dim: [.9, .95, .96] },
   late: { lamps: .1, spot: .12, sea: .6, rays: .4 },
   last: { lamps: .18, spot: .02, sea: .03 },
+  amber: { lamps: .5, spot: .3, sea: .03 }, whiskey: { lamps: .16, spot: .1, sea: .42, rays: .4 }, candle: { lamps: .3, spot: .06, sea: .015 },
   needle: { name: 'Needle down', face: ['#3448b8', '#f6f1e4'], lamps: .07, spot: .85, sea: .05, rays: .1, dim: [.27, .33, .45], water: [.7, .9, 1.5] },
 });
 const R = 4.1, TAU = Math.PI * 2, SILL = .46, HEAD = 2.6;
