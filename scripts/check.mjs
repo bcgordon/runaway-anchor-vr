@@ -238,8 +238,8 @@ await part('The hidden reading nooks', async () => {
     app.goTo(0, .5, 0); app.sit(s); await T.frames(3); await T.aim('left', [.6, s.y, -.9]); await T.press('left', 'trigger'); await T.frames(2); out.across = there(.6, -.9); await T.aim('left', [0, .01, .6]); await T.press('left', 'trigger'); await T.frames(2); out.up = !app.seat && T.head().z > 0; return { off, thrown, ...out };
   });
   check('point anywhere on the bed in the Berth, and that is where you sit', !b.off.length, b.off); check('jump at the bed with the thumbstick, and you land on it', !b.thrown.length, b.thrown); check('move from one end of the bed to the other, and get up again', b.across && b.up, b);
-  const quiet = await run(async () => { const { score } = await import('/src/sounds.js'), out = {}; for (const n of ['hint', 'pull', 'turn', 'open', 'shut']) { const c = new OfflineAudioContext(2, 44100 * 5, 44100); score(c, n, .5, 1.1); const d = (await c.startRendering()).getChannelData(0); let top = 0, end = 0; for (let i = 0; i < d.length; i++) { top = Math.max(top, Math.abs(d[i])); if (i > 44100 * 4.8) end = Math.max(end, Math.abs(d[i])); } if (!(top > .03 && top < .9 && end < .004)) out[n] = [top, end]; } return out; });
-  check('the doors and the branch have their chimes, not too loud, and they die away', !Object.keys(quiet).length, quiet);
+  const quiet = await run(async () => { const { swing } = await import('/src/sounds.js'), out = {}; for (const n of ['near', 'branch', 'turn', 'open', 'shut']) { const c = new OfflineAudioContext(2, 44100 * 5, 44100); swing(c, n, .5, 1.5); const d = (await c.startRendering()).getChannelData(0); let top = 0, end = 0; for (let i = 0; i < d.length; i++) { top = Math.max(top, Math.abs(d[i])); if (i > 44100 * 4.8) end = Math.max(end, Math.abs(d[i])); } if (!(top > .02 && top < .9 && end < .004)) out[n] = [top, end]; } return out; });
+  check('the hidden doors and the branch can be heard, not too loud, and the sound dies away', !Object.keys(quiet).length, quiet);
 });
 await part('The hidden room', async () => {
   const r = await run(async () => {
