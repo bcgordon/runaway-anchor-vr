@@ -14,7 +14,7 @@ const kept = memory('runaway-anchor-cheer'), BULBS = [0xff5a3c, 0x4fd070, 0xffc6
 const V = (x, y, z) => new THREE.Vector3(x, y, z), UP = V(0, 1, 0), LAMP = V(-.35, .85, .4).normalize();
 
 // Collects painted shapes into one mesh. Each corner is lit once, here: brighter on top, darker wherever `dark` says it is tucked in.
-function heap() {
+export function heap() {
   const all = [];
   return {
     add(geo, color, at = new THREE.Matrix4(), dark = null) {

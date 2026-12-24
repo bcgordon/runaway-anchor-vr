@@ -24,6 +24,7 @@ import { person, LOOKS } from './friend.js';
 import { voice } from './voice.js';
 import { myHands } from './hands.js';
 import { cheer, remember } from './cheer.js';
+import { clocks } from './clocks.js';
 import { cover as makeCover } from './cover.js';
 import godfatherUrl from './godfather.svg?inline';
 import { canvas, texture } from './paint.js';
@@ -312,6 +313,7 @@ export function frame(t) {
     if (mouse && !drag) { ray.setFromCamera(mouse, camera); const f = find(ray); show([f]); el.style.cursor = f && f.kind && f.kind !== 'blocked' && f.kind !== 'wall' ? 'pointer' : 'grab'; } else show([]);
   }
   if (!calm.matches) { if (room === bar) bar.anchor.rotation.z = Math.sin(t / 2600) * .022; for (const f of room.tick) f(t / 1000); }
+  for (const p of Object.values(places)) if (p.group.visible) p.clocks.tell();
   things.tick(dt); if (close && !calm.matches) close.g.rotation.y = Math.sin(t / 1400) * .7;
   if (room === places.island) sway(t / 1000, dt); if (room.buttons) for (const b of Object.values(room.buttons)) { b.b.scale.setScalar(1 + .1 * b.glow); b.glow = Math.max(0, b.glow - dt * 6); }
   if (card?.mesh.visible) { camera.getWorldPosition(head); card.mesh.rotation.y = Math.atan2(head.x - card.mesh.position.x, head.z - card.mesh.position.z); }
@@ -373,8 +375,8 @@ function makePlace(name) {
     { const [x, y, z] = PLAYER.p; put(new THREE.BoxGeometry(PLAYER.w + .06, PLAYER.h + .1, .05), 'post', {}).position.set(x, y - .02, z + .09); } // the back of the music player: press it to go round behind the bar
     const c = makeCard(); card = { ...c, mesh: new THREE.Mesh(new THREE.PlaneGeometry(.64, .48), new THREE.MeshBasicMaterial({ map: c.map })) }; card.mesh.position.set(.56, 1.36, -2.3); card.mesh.visible = false; card.mesh.userData = { kind: 'card', size: [.64, .48] }; p.group.add(card.mesh);
   }
-  p.cheer = cheer(p);
-  const shown = room?.group.visible; if (room) room.group.visible = false; p.group.visible = true; scene.updateMatrixWorld(true); p.shine(renderer, scene); p.group.visible = false; if (room) room.group.visible = shown;
+  p.cheer = cheer(p); p.clocks = clocks(p);
+  const shown = room?.group.visible; if (room) room.group.visible = false; p.group.visible = true; scene.updateMatrixWorld(true); p.shine(renderer, scene); p.clocks.polish(); p.group.visible = false; if (room) room.group.visible = shown;
   if (!records && music && places.pit) records = makeRecords(places.pit, { music, say, calm });
   if (name === 'pit') { const menu = MENU.sections.flatMap((s) => s.drinks); [[0, 'coupe'], [2, 'rocks']].forEach(([i, glass]) => things.add(makeDrink(menu.find((q) => q.glass === glass) || menu[0], p.env), { place: p, at: p.def.drinks[i], r: .042, tall: .15 })); } // a drink left on two of the tables
   if (name === 'office') { computer = makeComputer(p, { say, keyboard: { get can() { return mixed && renderer.xr.isPresenting; }, get open() { return realDesk.open; }, press: seeKeyboard, shut: () => realDesk.shut() } }); realDesk.fit(p, p.monitor); if (room === p) computer.moved(name); }
