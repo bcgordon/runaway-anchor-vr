@@ -38,6 +38,7 @@ export function carry({ here, floorNear, inHand, palm }) {
 
   return { things, add, remove, take, drop, goHome, surface, of: (hand) => hands.get(hand), tone(place) { for (const t of things) if (t.place === place && ![...hands.values()].includes(t)) tone(t); },
     near(hand) { if (!palm?.(hand, v)) hand.getWorldPosition(v); const place = here(); let best = null, d = REACH; for (const t of things) { if (t.place !== place || [...hands.values()].includes(t)) continue; t.g.getWorldPosition(w).y += t.tall / 2; const q = w.distanceTo(v); if (q < d) { d = q; best = t; } } return best; },
+    follow(from, to) { for (const t of [...things]) { if (t.place !== from || [...hands.values()].includes(t) || Math.hypot(t.g.position.x, t.g.position.z) > 3) continue; const s = surface(to, t.g.position, t.r); if (!s || Math.abs(s.y - (t.to ?? t.g.position.y)) > .03) continue; hits(t, false); t.place = to; to.group.add(t.g); hits(t, true); tone(t); } }, // the room has turned into another: what stands on something they both have stays put
     moved(place) { for (const [h, t] of [...hands]) if (t.kind === 'keepsake') drop(h, true); else { t.place = place; tone(t); } }, // you have gone to another room with something in your hand
     tick(dt) { for (const t of things) { if (t.grow < 1) { t.grow = Math.min(1, t.grow + dt * 2.5); t.g.scale.setScalar(1 - (1 - t.grow) ** 3 * .6); } if (t.to !== null) { t.g.position.y += (t.to - t.g.position.y) * Math.min(1, dt * 14); if (t.g.position.y - t.to < .0008) { t.g.position.y = t.to; t.to = null; } } } } };
 }

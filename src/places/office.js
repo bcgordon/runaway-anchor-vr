@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { tools, K, V, W, G, BR } from './kit.js';
+import { FACE } from './shellkit.js';
 import { moods } from '../moods.js';
 import { recordPlayer } from '../players.js';
 import { shipLantern, goose } from '../fixtures.js';
@@ -137,5 +138,7 @@ export function office(mood = 'sunrays') {
   const ground = (x, z) => Math.abs(x) < 2.15 && z > Z0 + .3 && z < Z1 - .25 ? 0 : null;
   return { ...t, seats, otters, parts: { arm, flap: { p: [P.clock[0], 0, P.clock[1] + DOOR.w / 2] } }, record, deck: { screen }, under: [P.clock[0] - .27, P.clock[1] - .3, 2.4, P.clock[1] + .3], ground, size: R, exposure: 1.6, deep: power.deep, fill: power.fill || [.026, .03, .03].map((f) => f * (mood === 'blue' ? .6 : 1)), shine: { min: [-2.5, 0, Z0], max: [2.5, 3.7, Z1], eye: [0, 1.5, .1], amount: .8 }, 
     sun: { dir: SUN, color: [2.6, 2.9, 2.3].map((c) => c * power.sun), soft: .05 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) }, aquarium: { p: [0, 1.2, -.6], r: 7.3, dir: SUN, shafts: [[-1.2, -1.3, .6], [.9, -1.5, .5], [-.9, .3, .5], [.35, .9, .7], [.2, -.6, .45], [1.0, 1.3, .4], [-.3, 1.5, .55]] },
-    moods: MOODS, first: 'sunrays', dial, doors: [{ to: 'bar', at: 'office', name: 'Back to the bar', box: [-.56, 0, Z1 - .24, .56, 2.1, Z1] }], spots: { start: [0, 1.75, 0] } };
+    // the grandfather clock opens: press it and its hands go to five. way: the opening. peek: where the room behind stands, seen from here
+    secret: { to: 'shell', clock: { ms: 2600 }, flap: { open: 1.85, ms: 2400 }, way: { p: [P.clock[0] - .02, DOOR.h / 2, P.clock[1]], ry: P.clock[2], size: [DOOR.w, DOOR.h, .5] }, peek: { p: [P.clock[0] + .3 + FACE + .3, 0, P.clock[1]], ry: -Math.PI / 2 }, found: 'The hands go round to five, and the clock swings open.' },
+    moods: MOODS, first: 'sunrays', dial, doors: [{ to: 'bar', at: 'office', name: 'Back to the bar', box: [-.56, 0, Z1 - .24, .56, 2.1, Z1] }], spots: { start: [0, 1.75, 0], shell: [1.35, 1.35, 1] } };
 }

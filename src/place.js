@@ -10,13 +10,18 @@ import { playerTop } from './playertops.js';
 import { openWater } from './outside.js';
 import { allRound, throughWindow, pastPortholes, behindAnchor, ridePast, inHelmet, overhead } from './sea/life.js';
 import { honeyed } from './sea/honey.js';
+import * as slabs from './worlds/surfaces.js';
 
 // Puts a place on screen: shapes from places/, light from light/, pictures from paint.js and pictures.js.
-const packed = import.meta.glob('./light/*.bin', { query: '?inline', import: 'default', eager: true }), lights = {};
+const packed = import.meta.glob(['./light/*.bin', '!./light/{shell,patio,lodge,course}@*.bin'], { query: '?inline', import: 'default', eager: true }), lights = {};
+const apart = import.meta.glob('./light/{shell,patio,lodge,course}@*.bin', { query: '?url', import: 'default', eager: true }); // the hidden room's, fetched after the rest so the island isn't kept waiting
 // The light files are gzipped, which more than halves the download. Open them all before building anything.
-export const openLights = () => Promise.all(Object.entries(packed).map(async ([k, data]) => { const raw = Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0)); lights[k] = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }));
+const unzip = async (stream) => new Uint8Array(await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+export const openLights = () => Promise.all(Object.entries(packed).map(async ([k, data]) => { lights[k] = await unzip(new Blob([Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0))]).stream()); }));
+export const fetchLights = () => Promise.all(Object.entries(apart).map(async ([k, url]) => { const r = await fetch(url); if (!r.ok) throw new Error(`${k}: ${r.status}`); lights[k] = await unzip(r.body); }));
 const once = (f) => { let v; return () => (v ??= f()); };
 const TEX = {
+  paver: once(slabs.paver), brick: once(slabs.brick), plaid: once(slabs.plaid),
   top_oym: once(() => playerTop('oym')), top_type: once(() => playerTop('type')),
   books: once(nk.books), quilt: once(nk.quilt), print: once(nk.print),
   wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), rug: once(paint.rug), clubRug: once(pic.clubRug), persian: once(pic.persian), sleeves: once(pic.sleeves), spines: once(pic.spines),
@@ -26,6 +31,7 @@ const TEX = {
 const SURFACES = { // map: texture. shine: how much of the room it reflects. blur: how soft that reflection is
   wood: { map: 'wood' }, floor: { map: 'floor' }, gloss: { map: 'wood', shine: .16, blur: 2.5 }, velvet: { map: 'velvet' }, leather: { shine: .07 }, hide: { shine: .1, blur: 3 }, plain: {}, glass: { shine: .22 }, brass: { shine: .42 }, metal: { shine: .35 }, anchor: { shine: .1 },
   vinyl: { shine: .16 }, rug: { map: 'rug' }, sleeves: { map: 'sleeves' }, spines: { map: 'spines' }, sand: { map: 'sand' }, bark: { map: 'bark' }, leaf: { both: true }, books: { map: 'books' }, quilt: { map: 'quilt' }, print: { map: 'print' }, drape: { map: 'velvet', both: true },
+  pearl: { shine: .025, blur: 5 }, pale: { shine: .16, blur: 3 }, inlay: { shine: .3, blur: 3 }, paver: { map: 'paver' }, brick: { map: 'brick' }, plaid: { map: 'plaid', both: true }, // the hidden room and its spaces
   enamel: { shine: .08 }, chrome: { shine: .5, blur: 1.2 }, top_oym: { map: 'top_oym', shine: .025, blur: 1.5 }, top_type: { map: 'top_type', shine: .025, blur: 1.5 }, // the record players
 };
 const linear = Float32Array.from({ length: 256 }, (_, i) => 65535 * (i / 255) ** 2.2), vec = (a) => `vec3(${a.map((n) => n.toFixed(2)).join(', ')})`;
@@ -68,8 +74,8 @@ export function buildPlace(name, images) {
   for (const key of Object.keys(parts)) {
     if (key === 'ghost') continue; // only there to throw light
     const p = parts[key], g = new THREE.BufferGeometry(), col = new Uint16Array(p.pos.length), piece = key.includes(':') ? key.split(':')[0] : null, surface = key.split(':').at(-1), s = SURFACES[surface];
-    for (let i = 0; i < col.length; i++) col[i] = linear[light[at + i]]; lit.push([col, at]); at += col.length;
-    g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3, true)); if (s.map) g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); if (s.shine) g.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1));
+    for (let i = 0; i < col.length; i++) col[i] = linear[light[at + i]]; const tones = new THREE.BufferAttribute(col, 3, true); lit.push([col, at, tones]); at += col.length;
+    g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('color', tones); if (s.map) g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); if (s.shine) g.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1));
     const map = surface === 'rug' ? { pit: 'clubRug', office: 'persian' }[name] || 'rug' : s.map, m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, map: map ? TEX[map]() : null, side: s.both ? THREE.DoubleSide : THREE.FrontSide })); m.name = key; if (key === 'plain' && def.pics?.some((q) => q.view)) pierce(m.material, def.pics.filter((q) => q.view)); if (s.shine) shiny.push([m.material, s.shine * (def.shine.amount || 1), s.blur || 3.5, ['flap', 'wheel'].includes(piece) ? { eye: def.shine.eye } : def.shine]); // a hidden door swings out of the room, so its reflections don't look for the walls
     if (piece) { const P = def.parts[piece].p; pieces[piece] ||= new THREE.Group(); pieces[piece].position.set(...P); g.translate(-P[0], -P[1], -P[2]); pieces[piece].add(m); group.add(pieces[piece]); } else group.add(m);
   }
@@ -139,7 +145,7 @@ export function buildPlace(name, images) {
       for (const [m, o] of rays) { m.material.opacity = o * shine; m.visible = shine > .001; m.material.color.lerpColors(white, gold, honey.value); }
       for (const [m, k] of place.prints || []) { m.userData.lit = k * mix('print'); if (m.parent === group) m.material.color.setScalar(m.userData.lit); } };
     { const now = look(moods[first]); dress(now, now, 1); }
-    place.setMood = (i) => { const a = look(moods[place.mood]), b = look(moods[i]), from = lit.map(([c]) => c.slice()), to = files[moods[i]] ||= read(moods[i]), h0 = hand.rotation.z, h1 = turnTo(i); place.mood = i; return (t) => { lit.forEach(([c, at], k) => { const f = from[k]; for (let j = 0; j < c.length; j++) c[j] = f[j] + (linear[to[at + j]] - f[j]) * t; }); group.traverse((o) => { if (o.geometry?.attributes.color) o.geometry.attributes.color.needsUpdate = true; }); dress(a, b, t); hand.rotation.z = h0 + (h1 - h0) * t; if (t === 1) place.look?.(); }; };
+    place.setMood = (i) => { const a = look(moods[place.mood]), b = look(moods[i]), from = lit.map(([c]) => c.slice()), to = files[moods[i]] ||= read(moods[i]), h0 = hand.rotation.z, h1 = turnTo(i); place.mood = i; return (t) => { lit.forEach(([c, at, tones], k) => { const f = from[k]; tones.needsUpdate = true; for (let j = 0; j < c.length; j++) c[j] = f[j] + (linear[to[at + j]] - f[j]) * t; }); dress(a, b, t); hand.rotation.z = h0 + (h1 - h0) * t; if (t === 1) place.look?.(); }; };
   }
   return place;
 }

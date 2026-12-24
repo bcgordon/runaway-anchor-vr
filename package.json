@@ -1,7 +1,7 @@
 {
   "name": "runaway-anchor-vr",
   "private": true,
-  "version": "0.22.0",
+  "version": "0.24.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "bake": "node scripts/bake.mjs",
     "crew": "node scripts/crew.mjs",
-    "check": "node scripts/check.mjs"
+    "check": "node scripts/check.mjs",
+    "golf": "node scripts/golf.mjs"
   },
   "dependencies": {
     "@fontsource/diplomata-sc": "^5.3.1",

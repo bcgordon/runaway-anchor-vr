@@ -11,6 +11,7 @@ const HANG = {
   bar: { kind: 'pub', p: [4.2, 2.52, -3.935], ry: 0, r: .15, off: .065 }, // over the office door, under its lamp
   pit: { kind: 'sunburst', p: [Math.sin(.262) * 3.995, 2.08, -Math.cos(.262) * 3.995], ry: -.262, r: .15, off: .04 }, // beside the club's sign
   berth: { kind: 'ship', p: [-.7, 1.34, 1.69], ry: Math.PI, r: .11, off: .06, shut: true }, // by the way out, across from the lighting dial. shut: gone while you look in from the next room, like the wall it hangs on
+  ...Object.fromEntries(['shell', 'patio', 'lodge', 'course'].map((k) => [k, { kind: 'ship', p: [-.735, 1.42, 2.735], ry: Math.PI, r: .15, off: .065, shut: k === 'shell' }])), // the hidden room and what it turns into: across the door from the lighting dial
   well: { kind: 'library', p: [Math.sin(NOOK) * 1.615, 1.3345, Math.cos(NOOK) * 1.615], ry: NOOK + Math.PI, r: .11, off: .08 },
 };
 const ROMAN = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'], TAU = Math.PI * 2;
@@ -71,9 +72,12 @@ export function clocks(place) {
   const tall = drawn('longcase'); if (tall) { // the grandfather clock in the office. Its face is a picture, 600 by 780, with the middle of the dial at 300, 490
     const s = tall.geometry.parameters.width / 600, hands = { hour: hand(138 * s, 14 * s, 24 * s, 0x17120f, .002), minute: hand(208 * s, 11 * s, 26 * s, 0x17120f, .004) }; const middle = new THREE.Group(); middle.position.y = -100 * s; tall.add(middle); fit(middle, hands, 13 * s);
   }
+  const long = tall && faces.at(-1), point = (f, h) => { f.hour.rotation.z = -h / 12 * TAU; f.minute.rotation.z = -(h % 1) * TAU; };
   const me = { faces, held: false, get text() { return said; }, // held: the time stands still, so something else can move the hands with show()
+    // The grandfather clock by itself, for the door behind it: a time in hours (17 or 5 is five o'clock), or null to go back to the right time
+    long(h) { if (long) { long.held = h !== null; if (long.held) point(long, h); else { was = 0; me.tell(); } } },
     show(now) {
-      const s = now.getSeconds(), m = now.getMinutes() + s / 60, h = now.getHours() % 12 + m / 60; for (const f of faces) { f.hour.rotation.z = -h / 12 * TAU; f.minute.rotation.z = -m / 60 * TAU; if (f.second) f.second.rotation.z = -s / 60 * TAU; }
+      const s = now.getSeconds(), m = now.getMinutes() + s / 60, h = now.getHours() % 12 + m / 60; for (const f of faces) { if (f.held) continue; f.hour.rotation.z = -h / 12 * TAU; f.minute.rotation.z = -m / 60 * TAU; if (f.second) f.second.rotation.z = -s / 60 * TAU; }
       const text = `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, '0')}`; if (desk && text !== said) pic.clock(said = text, desk.material.map);
     },
     tell(now = new Date()) { const s = Math.floor(now / 1000); if (me.held || s === was) return; was = s; me.show(now); },
