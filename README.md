@@ -72,7 +72,7 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 - `src/instruments.js`: BC's guitars, ukuleles and amp. Fronts are painted, the rest is built. No makers' names on them either.
 - `src/typewriters.js`: the typewriters in the office, built from one function with different settings. No makers' names on them.
 - `src/posters.js`: the four office posters, for the letters at lettersfrombc.com. Titles and lines are BC's own published words; keep unpublished work off this wall.
-- `src/sea/`: everything alive outside the windows. `kit.js` has the shapes and the water's light, `fish.js`, `big.js` (turtle and ray), `whale.js` and `reef.js` make the creatures and the coral, and `life.js` says what swims where in each room. None of it is baked, so you can move a fish without working out the light again.
+- `src/sea/`: everything alive outside the windows. `kit.js` has the shapes and the water's light, `fish.js`, `big.js` (turtle and ray), `whale.js` and `reef.js` make the creatures and the coral, `life.js` says what swims where in each room, and `neighbors.js` is the bar and the listening room as you see them from the lobby's portholes. None of it is baked, so you can move a fish without working out the light again.
 - `src/paint.js`, `src/pictures.js`, `src/deep.js`: everything drawn in 2D, such as signs, record sleeves, the menu and the sea. `src/portrait.svg`, if it is there, is the picture by the office door (4 by 3); without it a view of the sea hangs in its place.
 - `src/main.js`: moving, pointing, doors, the elevator, picking up, going into VR.
 
