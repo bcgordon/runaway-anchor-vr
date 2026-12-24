@@ -16,7 +16,9 @@ export class Baker {
 
   // mat: which surface (see SURFACES in place.js). emit: how brightly it glows. grain: the way wood runs.
   // ownUV keeps the shape's own texture layout.
+  // within: while it is set, everything added is kept apart under that name, as if marked `name:`, unless it has a mark already.
   add(geo, color, { at, mat = 'plain', emit = 0, grain = 'x', ownUV = false } = {}) {
+    if (this.within && !mat.includes(':')) mat = `${this.within}:${mat}`;
     let m = at instanceof THREE.Matrix4 ? at : new THREE.Matrix4();
     if (Array.isArray(at)) m = m.compose(new THREE.Vector3(at[0], at[1], at[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(at[3] || 0, at[4] || 0, at[5] || 0)), new THREE.Vector3(1, 1, 1));
     const g = geo.clone().applyMatrix4(m), P = g.attributes.position, N = g.attributes.normal;
