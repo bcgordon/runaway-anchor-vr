@@ -1,10 +1,9 @@
 import * as THREE from 'three';
 import data from './crew.bin?inline';
-import { canvas, texture } from './paint.js';
+import { canvas, texture } from './paint.js'; import { CREW, SKINS, TINTS, TOPS, parse } from './looks.js';
 
 // Somebody else in the room with you: a head, a chest and two hands that go where theirs go. Low-poly people of our own, shaped by scripts/crew.mjs.
 let file = null; const read = () => (file ||= new Response(new Blob([Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-export const LOOKS = ['reader', 'captain', 'sailor', 'keeper', 'swimmer', 'diver'];
 
 let soft = null; const shadow = () => { if (soft) return soft; const [c, g] = canvas(256, 256), q = g.createRadialGradient(128, 128, 4, 128, 128, 128); q.addColorStop(0, 'rgba(14,6,2,.5)'); q.addColorStop(.5, 'rgba(14,6,2,.24)'); q.addColorStop(1, 'rgba(14,6,2,0)'); g.fillStyle = q; g.fillRect(0, 0, 256, 256); return (soft = texture(c)); };
 const pane = () => { const [c, g] = canvas(128, 128), l = g.createLinearGradient(0, 0, 128, 110); for (const [a, o] of [[0, .05], [.2, .05], [.24, .26], [.32, .2], [.36, .03], [.42, .1], [.46, .02], [1, .04]]) l.addColorStop(a, `rgba(240,255,252,${o})`); g.fillStyle = l; g.fillRect(0, 0, 128, 128); return texture(c); };
@@ -15,20 +14,30 @@ const EYES = V(0, .007, .088), NECK = V(0, -.15, -.03); // from the middle of th
 export const GRIP = [1, -1].map((s) => new THREE.Matrix4().makeBasis(V(0, 0, -s), V(0, -1, 0), V(-s, 0, 0)).multiply(new THREE.Matrix4().makeTranslation(0, -.012, -.036)));
 const REST = [1, -1].map((s) => ({ p: V(-s * .23, -.45, .13), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(2.15, s * .2, 0, 'YXZ')) })); // hands with nothing to follow hang at the sides, as on a laptop
 
-async function open(look) { const f = await read(), n = new DataView(f).getUint32(0, true), all = JSON.parse(new TextDecoder().decode(new Uint8Array(f, 4, n))), at = 4 + n + (4 - n % 4) % 4; return { kit: all[look], get: (T, [o, l]) => new T(f, at + o, l) }; }
-const shape = (get, { pos, col }) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(get(Int16Array, pos), (v) => v / 2e4), 3)); g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(get(Uint8Array, col), (v) => (v / 255) ** 2.2), 3)); return g; };
+async function open(look) {
+  const f = await read(), n = new DataView(f).getUint32(0, true), all = JSON.parse(new TextDecoder().decode(new Uint8Array(f, 4, n))), at = 4 + n + (4 - n % 4) % 4, get = (T, [o, l]) => new T(f, at + o, l), mix = parse(look); if (!mix) return { kit: all[CREW.includes(look) ? look : 'reader'], get };
+  const { gender: g, hair, beard, top } = mix, own = all.own; return { kit: { 'head base plain': { ...own.base[g], light: own.lights[g][hair] }, ...own.hair[g][hair], ...own.beard[g][beard], ...own.top[g][top], ...own.hands }, get, paints: paints(mix) }; // a look of your own, put together from its parts
+}
+// The colors of a look, in the order of SLOT in scripts/crew/low.js. The first is for what always has the same color.
+const paints = ({ skin, tint, top }) => { const c = (h) => new THREE.Color(h), [s, l, eye] = SKINS[skin], [cuff, trim, stripe = cuff] = TOPS[top]; return [c(0xffffff), c(s), c(l), c(s).lerp(c(l), .22), c(TINTS[tint][0]), c(eye), c(cuff), c(trim), c(stripe)].map((x) => x.toArray()); };
+const shape = (get, { pos, col, slot, light }, paints) => {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(get(Int16Array, pos), (v) => v / 2e4), 3)); let c;
+  if (col) c = Float32Array.from(get(Uint8Array, col), (v) => (v / 255) ** 2.2);
+  else { const L = get(Uint8Array, light), S = get(Uint8Array, slot), lin = (v) => (v / 255) ** 2 * 2; c = new Float32Array(L.length / 4 * 3); for (let i = 0; i < L.length / 4; i++) { const p = paints[S[i / 3 | 0]], shine = lin(L[i * 4 + 3]); for (let k = 0; k < 3; k++) c[i * 3 + k] = Math.min(1, p[k] * lin(L[i * 4 + k]) + shine * [1, .9, .75][k]); } }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g;
+};
 
 // Only somebody's hands, right then left: your own, which you see whether or not anyone is with you (src/hands.js).
 export async function pair(look) {
-  const { kit, get } = await open(look), mat = new THREE.MeshBasicMaterial({ vertexColors: true }), hands = ['right', 'left'].map((side) => { const g = new THREE.Group(); g.name = `${side} hand`; for (const how of ['open', 'hold']) { const m = new THREE.Mesh(shape(get, kit[`${side} ${how} plain`]), mat); m.name = how; g.add(m); } return g; });
+  const { kit, get, paints } = await open(look), mat = new THREE.MeshBasicMaterial({ vertexColors: true }), hands = ['right', 'left'].map((side) => { const g = new THREE.Group(); g.name = `${side} hand`; for (const how of ['open', 'hold']) { const m = new THREE.Mesh(shape(get, kit[`${side} ${how} plain`], paints), mat); m.name = how; g.add(m); } return g; });
   return { hands, mat, dispose() { for (const g of hands) { g.removeFromParent(); for (const m of g.children) m.geometry.dispose(); } mat.dispose(); } };
 }
 
 export async function person(look, env) {
-  const { kit, get } = await open(look);
+  const { kit, get, paints } = await open(look);
   const group = new THREE.Group(), head = new THREE.Group(), chest = new THREE.Group(), hands = [new THREE.Group(), new THREE.Group()], move = { value: new THREE.Vector2() }, mats = [], own = []; group.name = `person ${look}`; group.add(head, chest, ...hands);
   const made = {}; for (const k of Object.keys(kit)) {
-    if (k === 'window') continue; const [part, a, b] = k.split(' '), brass = (b || a) === 'brass', side = { right: 0, left: 1 }[part], { move: shift } = kit[k], g = shape(get, kit[k]); own.push(g); if (brass) g.computeVertexNormals();
+    if (k === 'window') continue; const [part, a, b] = k.split(' '), brass = (b || a) === 'brass', side = { right: 0, left: 1 }[part], { move: shift } = kit[k], g = shape(get, kit[k], paints); own.push(g); if (brass) g.computeVertexNormals();
     const m = new THREE.MeshBasicMaterial({ vertexColors: true, ...(brass && env && { envMap: env, combine: THREE.MixOperation, reflectivity: .2 }) }); mats.push(m);
     if (shift) { g.setAttribute('shift', new THREE.BufferAttribute(Float32Array.from(get(Uint8Array, shift), (v) => v / 1e4), 2)); m.onBeforeCompile = (s) => { s.uniforms.uMove = move; s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec2 shift;\nuniform vec2 uMove;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.y -= dot(shift, uMove);'); }; m.customProgramCacheKey = () => 'person'; } // the mouth and the eyelids
     const mesh = new THREE.Mesh(g, m); made[k] = mesh; (part === 'head' ? head : part === 'chest' ? chest : hands[side]).add(mesh);
