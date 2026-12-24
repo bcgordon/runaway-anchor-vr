@@ -19,6 +19,8 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 | Hide the big screen | Press the red button on the wall beside it. A piece of wall comes down over it, with a picture on it; press again to take it up. A film pauses. The little menus on the tables and the bar still work. | Click it |
 | Videos | Press Videos under the big menu on the wall | Same |
 | Music | Go behind the bar, or press the back of the little screen on it to be taken there | Same |
+| Albums, on any music screen | Signed in to Plex, press *Albums* for the covers, eight at a time. *A to Z* jumps to a letter. Press a cover for its songs, then a song, *Play album* or *Shuffle*. Press what is playing, at the bottom left, to open its album. | Same |
+| Search for music | Press *Search* and point at the letters, with either hand. The closest artist, album and song come up as you type; *All* opens the rest. | Click the letters, or just type. Escape leaves. |
 | Records in the listening room | Hold the trigger on a sleeve and let go over the turntable, or just press it. Press a crate's arrows to flip through it. | Click a sleeve, or a crate's arrows |
 | The hidden reading nooks | One is behind the bar's back wall: turn the little porthole by the bottles. The other is behind the left speaker in the listening room: pull it open. Then point at the way through. They close behind you. | Click the porthole or the speaker, then the way through |
 | Little menus on the tables | Point at one and hold the trigger. Point your other hand at a drink to order it to that table. | Click one to read it, then click a drink |
@@ -31,7 +33,8 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 
 ## Videos and music
 The wall and the music player play from the visitor's own Plex, the same library myStereo uses. Pressing *Sign in to Plex* shows a short code to type at plex.tv/link on a phone. The sign-in is kept in that browser only. **There is no account, key or address in this code, and none should be added.** Before anyone signs in there is a sample film and three house tunes, all made for this bar (`scripts/tunes.py` writes the tunes).
-- `src/plex.js`: signing in, finding the server, and asking it for things. `src/wall.js`: the wall screen. `src/music.js`: the player. `src/panel.js`: buttons and lists drawn on a screen.
+- `src/plex.js`: signing in, finding the server, and asking it for things. `src/wall.js`: the wall screen. `src/music.js`: the player, with its albums and search. `src/panel.js`: buttons and lists drawn on a screen.
+- Search asks Plex for names with those letters in them, the most played first. *A to Z* only shows if Plex's count for each letter adds up to the whole list.
 - Files a browser can't play are converted by the Plex server on the way.
 
 ## A friend in the lobby
@@ -79,4 +82,4 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 `npm install`, then `npm run dev`. A headset only allows VR on an https address, so test there from the published page. Add `#bar`, `#pit`, `#landing` or `#office` to the address to start there.
 
 ## Checking it
-`npm run check` puts on a pretend Quest 3 (iwer, Meta's emulator) and goes through every room with the controllers: seat heights, thumbsticks, the branch and the elevator, drinks, every room's lights, the hidden nooks, the wall over the bar's screen, music, a pretend Mac on the office computer, a friend on a pretend laptop, and the holiday lights. Add a word from a heading to run just that part: `npm run check -- lights`. It needs [Playwright](https://playwright.dev) with Chromium, which is not installed with the rest. It does not replace a look in a real headset.
+`npm run check` puts on a pretend Quest 3 (iwer, Meta's emulator) and goes through every room with the controllers: seat heights, thumbsticks, the branch and the elevator, drinks, every room's lights, the hidden nooks, the wall over the bar's screen, music, albums and search on a pretend Plex (`scripts/plex.mjs`, a made-up library), a pretend Mac on the office computer, a friend on a pretend laptop, and the holiday lights. Add a word from a heading to run just that part: `npm run check -- lights`. It needs [Playwright](https://playwright.dev) with Chromium, which is not installed with the rest. It does not replace a look in a real headset.
