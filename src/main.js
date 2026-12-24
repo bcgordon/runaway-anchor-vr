@@ -29,7 +29,7 @@ import { thanks } from './thanks.js';
 import { cover as makeCover } from './cover.js';
 import { hiddenRoom, HIDDEN } from './worlds/bubble.js';
 import { play } from './worlds/play.js';
-import posterUrl from './night-shift.svg?inline';
+import posterUrl from './poster.webp?inline';
 import { canvas, texture } from './paint.js';
 
 const $ = (id) => document.getElementById(id);
