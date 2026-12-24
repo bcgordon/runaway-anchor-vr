@@ -12,6 +12,7 @@ import { allRound, throughWindow, pastPortholes, behindAnchor, ridePast, inHelme
 import { honeyed } from './sea/honey.js';
 import * as slabs from './worlds/surfaces.js';
 import { lightAt } from './lightat.js';
+import { VARIANT } from './places/variant.js';
 
 // Puts a place on screen: shapes from places/, light from light/, pictures from paint.js and pictures.js.
 const packed = import.meta.glob(['./light/*.bin', '!./light/{shell,patio,lodge,course}@*.bin'], { query: '?inline', import: 'default', eager: true }), lights = {};
@@ -64,14 +65,14 @@ const PICTURES = {
   plank: () => paint.sign('', { lines: ['No bar here'], w: 1000, h: 300, size: 150, bg: '#b88450', fg: '#3a2212', border: false, font: 'Lato', weight: 900 }),
   toBar: () => paint.sign('The Runaway Anchor', { w: 1290, h: 260, size: 100, under: 'Est. 2023' }),
   toClub: () => paint.sign('Own Your Media Club', { w: 1290, h: 260, size: 130, bg: '#f2ebd9', fg: '#1c1b19', font: 'Lato', weight: 900 }),
-  player: pic.player, meters: pic.meters, flip: pic.flip, harp: pic.harp, longcase: pic.longcase, monitor: ({ seal }) => pic.monitor(seal), clock: pic.clock, ...Object.fromEntries(['sunburst', 'blue', 'mahogany', 'cedar', 'cherry'].map((k) => [k, pic.front(k)])), keysDark: () => pic.keys('#1f1d1b'), keysLight: () => pic.keys('#f3ead8'), mat: pic.deskMat, envelope: ({ seal }) => pic.envelope(seal), sheet: pic.sheetMusic, letters: posters.letters, enough: posters.findEnough, dumb: posters.goDumb, meet: posters.meetYourself, print1: () => pic.print(1), keys: pic.typeKeys,
+  player: pic.player, meters: pic.meters, flip: pic.flip, harp: pic.harp, longcase: pic.longcase, monitor: ({ seal }) => pic.monitor(seal), clock: pic.clock, ...Object.fromEntries(['sunburst', 'blue', 'mahogany', 'cedar', 'cherry'].map((k) => [k, pic.front(k)])), keysDark: () => pic.keys('#1f1d1b'), keysLight: () => pic.keys('#f3ead8'), mat: pic.deskMat, envelope: ({ seal }) => pic.envelope(seal), sheet: pic.sheetMusic, letters: posters.letters, enough: posters.findEnough, dumb: posters.goDumb, meet: posters.meetYourself, print1: () => pic.print(1), print2: () => pic.print(2), keys: pic.typeKeys,
 };
 const drawn = {};
 
 export function buildPlace(name, images) {
   const def = PLACES[name](), parts = def.b.merge(), group = new THREE.Group(), shiny = [], pieces = {}, tick = [];
   group.name = name;
-  const read = (mood) => lights[`./light/${name}${mood ? '@' + mood : ''}.bin`], moods = def.moods && Object.keys(def.moods), first = def.first ? moods.indexOf(def.first) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
+  const read = (mood) => lights[`./light/${name}${name === 'office' && VARIANT ? '-' + VARIANT : ''}${mood ? '@' + mood : ''}.bin`], moods = def.moods && Object.keys(def.moods), first = def.first ? moods.indexOf(def.first) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
   for (const key of Object.keys(parts)) {
     if (key === 'ghost') continue; // only there to throw light
     const p = parts[key], g = new THREE.BufferGeometry(), col = new Uint16Array(p.pos.length), piece = key.includes(':') ? key.split(':')[0] : null, surface = key.split(':').at(-1), s = SURFACES[surface];
