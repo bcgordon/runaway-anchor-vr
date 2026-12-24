@@ -17,7 +17,7 @@ import { deck as makeDeck } from './deck.js';
 import { computer as makeComputer } from './computer.js';
 import { desk as makeDesk } from './desk.js';
 import { otter, openOtters } from './otters.js';
-import { creak, press, bell, wakeSound } from './sounds.js';
+import { press, bell, tune, wakeSound } from './sounds.js';
 import { meet } from './meet.js';
 import { stand as makeStand, card as makeMeetCard } from './stand.js';
 import { person, LOOKS } from './friend.js';
@@ -65,9 +65,12 @@ function sit(s) {
   const foot = s.foot || 0; eye = s.y + SEATED - foot; goTo(s.x + Math.sin(s.face) * .06, s.z + Math.cos(s.face) * .06, s.face, foot); pitch = s.look ?? -.12; seat = s; sunk = 0;
   if (renderer.xr.isPresenting) { camera.getWorldPosition(head); rig.position.y += s.y + SEATED - head.y; rig.updateMatrixWorld(true); }
 }
+// A bed is one big seat: you sit wherever you pointed, turned towards the window, more so the nearer you are to the pillows.
+function onBed(s, p) { const { x: w, z: [a, b] } = s.bed, x = THREE.MathUtils.clamp(p.x, -w, w), k = THREE.MathUtils.clamp(-x / s.x, -1, 1); return { ...s, on: s, x, z: THREE.MathUtils.clamp(p.z, a, b), face: -s.face * k, look: -.05 + (s.look + .05) * Math.abs(k) }; }
+function overBed(p) { return room.stools.find((s) => s.bed && Math.abs(p.x) < s.bed.edge[0] && p.z > s.bed.edge[1] && p.z < s.bed.edge[2]); }
 function stay(dt) { // if you then sit down for real, or get up and walk off, put you right again behind a blink
   if (!seat || busy) return; camera.getWorldPosition(head); const low = seat.y + SEATED - head.y > .3, off = Math.hypot(head.x - seat.x, head.z - seat.z) > .85; sunk = low || off ? sunk + dt : 0; if (sunk < .9) return;
-  const s = seat, x = head.x, z = head.z; sunk = 0; busy = true; fade(1, 120).then(() => { if (off) { const p = canStand(x, z) ? [x, z] : nearest(x, z); if (p) goTo(...p); else sit(s); } else { const a = headYaw(); sit(s); turn(a - headYaw()); } return fade(0, 160); }).then(() => { busy = false; });
+  const s = seat, x = head.x, z = head.z; sunk = 0; busy = true; fade(1, 120).then(() => { if (off) { const b = overBed({ x, z }), p = canStand(x, z) ? [x, z] : nearest(x, z); if (b) sit(onBed(b, { x, z })); else if (p) goTo(...p); else sit(s); } else { const a = headYaw(); sit(s); turn(a - headYaw()); } return fade(0, 160); }).then(() => { busy = false; });
 }
 function headYaw() { camera.getWorldDirection(dir); return Math.atan2(-dir.x, -dir.z); }
 function turn(a) { camera.getWorldPosition(head); const v = rig.position.clone().sub(head).applyAxisAngle(new THREE.Vector3(0, 1, 0), a); rig.position.set(head.x + v.x, rig.position.y, head.z + v.z); rig.rotation.y += a; rig.updateMatrixWorld(true); }
@@ -83,6 +86,7 @@ function find(rc) {
   const u = h.object.userData, out = { kind: u.kind, h, u };
   if (u.kind === 'menu' || u.kind === 'panel') { const t = 1 - h.uv.y; out.row = u.rows.find((r) => t >= r.top && t <= r.bottom && h.uv.x >= (r.left || 0) && h.uv.x <= (r.right || 1)); if (!out.row) out.kind = null; }
   if (u.kind === 'floor' && !canStand(h.point.x, h.point.z)) out.kind = 'blocked';
+  if (u.stool?.bed) out.u = { ...u, stool: onBed(u.stool, h.point) };
   if (busy) out.kind = null;
   return out;
 }
@@ -90,7 +94,7 @@ function show(list) { // highlight whatever is being pointed at
   mark.visible = glowRow.visible = frameLines.visible = false; if (room === places.pit) records?.point(list.find((f) => f?.kind === 'record')?.u.spot);
   for (const f of list) {
     if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = room.ground(f.h.point.x, f.h.point.z) + .03; }
-    if (f?.kind === 'stool') { mark.visible = true; mark.position.set(f.u.stool.x, f.u.stool.y + .02, f.u.stool.z); }
+    if (f?.kind === 'stool') { mark.visible = true; mark.position.set(f.u.stool.x, f.u.stool.y + (f.u.stool.bed ? .06 : .02), f.u.stool.z); }
     if (f?.kind === 'door' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'card') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
     if (f?.kind === 'lift') f.u.button.glow = 1;
@@ -149,15 +153,15 @@ let busy = false, riding = null; const wait = (ms) => new Promise((ok) => setTim
 const jobs = new Set(), over = (ms, f) => new Promise((ok) => { jobs.add({ t: 0, ms, f, ok }); }); // runs f(0..1) over some time, inside the frame loop
 const fade = (to, ms = 380) => { const from = dark.material.opacity; dark.visible = true; return over(calm.matches ? 60 : ms, (t) => { dark.material.opacity = from + (to - from) * t; if (t === 1 && !to) dark.visible = false; }); };
 function openDoor(d) { travel(d.to, d.at); }
-// The island's door has no handle. The low branch beside it opens it, and it sways and creaks a little when you are near.
+// The island's door has no handle. The low branch beside it opens it, and it sways and chimes a little when you are near.
 let pulled = 0, heard = 0; // pulled: how far down the branch is
 function openHatch(at = 1) { const p = places.island, box = p.shut; if (box) { p.shut = null; p.hits.splice(p.hits.indexOf(box), 1); box.removeFromParent(); p.solids.splice(p.solids.indexOf(box.userData.solid), 1); } p.pieces.hatch.rotation.y = p.def.parts.hatch.open * at; }
 async function pull() {
-  if (pulled) return; const p = places.island, was = !p.shut; say(was ? 'The branch creaks. The door is already open.' : 'The branch comes down, and something in the tree gives way.'); creak(.7, .8); await over(calm.matches ? 60 : 520, (t) => { pulled = Math.max(.001, smooth(t)); });
-  const swing = was ? null : over(calm.matches ? 60 : 1700, (t) => openHatch(smooth(t))); if (!was) setTimeout(() => creak(.55, 1.5), 60); await over(calm.matches ? 60 : 900, (t) => { pulled = Math.max(.001, (1 - t) ** 2 * Math.cos(t * 11)); }); await swing; pulled = 0;
+  if (pulled) return; const p = places.island, was = !p.shut; say(was ? 'The branch dips. The door is already open.' : 'The branch comes down, and something in the tree gives way.'); tune(was ? 'hint' : 'pull', .5); await over(calm.matches ? 60 : 520, (t) => { pulled = Math.max(.001, smooth(t)); });
+  const swing = was ? null : over(calm.matches ? 60 : 1700, (t) => openHatch(smooth(t))); if (!was) tune('open', .5); await over(calm.matches ? 60 : 900, (t) => { pulled = Math.max(.001, (1 - t) ** 2 * Math.cos(t * 11)); }); await swing; pulled = 0;
 }
 const UP = new THREE.Vector3(0, 1, 0), bough = new THREE.Vector3(), tip = new THREE.Vector3();
-function sway(t, dt) { const { branch: d } = room.def, b = room.pieces.branch; camera.getWorldPosition(head); const near = 1 - THREE.MathUtils.smoothstep(tip.set(...d.tip).distanceTo(head), 1.6, 3.6); heard -= dt; if (near > .2 && room.shut && heard < 0 && !pulled) { creak(.1 + .24 * near, .7); heard = 4 + Math.random() * 3; } const s = calm.matches ? 0 : Math.sin(t * 1.9) * (.008 + .05 * near) + Math.sin(t * 5.3) * .009 * near; b.quaternion.setFromAxisAngle(bough.crossVectors(UP, tip.set(...d.dir)).normalize(), s + pulled * .5); }
+function sway(t, dt) { const { branch: d } = room.def, b = room.pieces.branch; camera.getWorldPosition(head); const near = 1 - THREE.MathUtils.smoothstep(tip.set(...d.tip).distanceTo(head), 1.6, 3.6); heard -= dt; if (near > .2 && room.shut && heard < 0 && !pulled) { tune('hint', .12 + .22 * near); heard = 5 + Math.random() * 4; } const s = calm.matches ? 0 : Math.sin(t * 1.9) * (.008 + .05 * near) + Math.sin(t * 5.3) * .009 * near; b.quaternion.setFromAxisAngle(bough.crossVectors(UP, tip.set(...d.dir)).normalize(), s + pulled * .5); }
 // The elevator's two buttons. The one that goes somewhere is lit.
 let arrows = null; const arrow = (up, lit) => { arrows ||= {}; return arrows[`${up}${lit}`] ||= (() => { const [c, g] = canvas(128, 128); g.fillStyle = lit ? '#ffe3a6' : '#8d8272'; g.fillRect(0, 0, 128, 128); g.translate(64, 64); if (!up) g.rotate(Math.PI); g.fillStyle = lit ? '#7a3410' : '#4a4238'; g.beginPath(); g.moveTo(0, -36); g.lineTo(36, 22); g.lineTo(-36, 22); g.fill(); return texture(c); })(); };
 function liftButtons(p) {
@@ -180,10 +184,10 @@ function stand(q, peek) { q.group.position.set(...(peek ? peek.p : [0, 0, 0])); 
 async function useSecret(p) {
   const { secret: s, def: { secret: d } } = p; if (s.moving) return; if (s.open === 1) { travel(d.to); return; }
   const mine = ++s.at, still = () => mine === s.at; s.moving = true; if (!places[d.to]) makePlace(d.to); const ring = p.pieces.wheel;
-  if (ring) { creak(.3, d.wheel.ms / 1000); await over(calm.matches ? 60 : d.wheel.ms, (t) => { if (still()) ring.rotation.z = -Math.PI * 2 * d.wheel.turns * smooth(t); }); if (!still()) return; press(.6); await wait(120); if (!still()) return; }
-  say(d.found); creak(.5, d.flap.ms / 1000); await over(calm.matches ? 60 : d.flap.ms, (t) => { if (still()) setSecret(p, smooth(t)); }); if (still()) { s.moving = false; s.left = 0; }
+  if (ring) { tune('turn', .4, d.wheel.ms / 1000); await over(calm.matches ? 60 : d.wheel.ms, (t) => { if (still()) ring.rotation.z = -Math.PI * 2 * d.wheel.turns * smooth(t); }); if (!still()) return; }
+  say(d.found); tune('open', .5); await over(calm.matches ? 60 : d.flap.ms, (t) => { if (still()) setSecret(p, smooth(t)); }); if (still()) { s.moving = false; s.left = 0; }
 }
-async function shutSecret(p) { const { secret: s, def: { secret: d } } = p, mine = ++s.at, from = s.open, still = () => mine === s.at; s.moving = true; creak(.35, .9); await over(calm.matches ? 60 : d.flap.ms * .7, (t) => { if (still()) setSecret(p, from * (1 - smooth(t))); }); if (still()) { s.moving = false; press(.5); if (p.pieces.wheel) p.pieces.wheel.rotation.z = 0; } }
+async function shutSecret(p) { const { secret: s, def: { secret: d } } = p, mine = ++s.at, from = s.open, still = () => mine === s.at; s.moving = true; tune('shut', .4); await over(calm.matches ? 60 : d.flap.ms * .7, (t) => { if (still()) setSecret(p, from * (1 - smooth(t))); }); if (still()) { s.moving = false; if (p.pieces.wheel) p.pieces.wheel.rotation.z = 0; } }
 function secretAt(p, k) { p.secret.at++; p.secret.moving = false; p.secret.left = 0; setSecret(p, k); if (!k && p.pieces.wheel) p.pieces.wheel.rotation.z = 0; } // at once, while nobody is looking
 function light(i) { // change the lighting, in places that have a dial for it
   if (!room.setMood || i === room.mood || [...jobs].some((j) => j.dial)) return; const p = room, blend = p.setMood(i); let toned = false; const job = over(calm.matches ? 60 : 900, (t) => { blend(t); if (t > .5 && !toned) { toned = true; things.tone(p); } }); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
@@ -249,7 +253,8 @@ function sticks() {
 function throwArc(c) { // the way a ball would go if you tossed it from your hand, until it meets a seat, the ground or something solid
   const p = c.getWorldPosition(new THREE.Vector3()), v = c.getWorldDirection(new THREE.Vector3()).multiplyScalar(-6.6), path = [], dt = .035; let to = null;
   for (let i = 0; i < 40; i++) {
-    path.push(p.clone()); v.y -= 9.8 * dt; p.addScaledVector(v, dt); const s = room.stools.find((q) => Math.hypot(p.x - q.x, p.z - q.z) < (q.wide ? .36 : .28) && p.y < q.y + .3 && p.y > q.y - .35); if (s) { to = { seat: s, x: s.x, y: s.y + .02, z: s.z }; break; }
+    path.push(p.clone()); v.y -= 9.8 * dt; p.addScaledVector(v, dt); const s = room.stools.find((q) => !q.bed && Math.hypot(p.x - q.x, p.z - q.z) < (q.wide ? .36 : .28) && p.y < q.y + .3 && p.y > q.y - .35); if (s) { to = { seat: s, x: s.x, y: s.y + .02, z: s.z }; break; }
+    { const q = room.stools.find((s) => s.bed), [w, a, f] = q?.bed.edge || []; if (q && p.z < f && (p.y < q.y + .06 || p.z < a || Math.abs(p.x) > w)) { const s = onBed(q, p); to = { seat: s, x: s.x, y: s.y + .06, z: s.z }; break; } } // thrown at the bed, or at the wall or window behind it, it lands on the bed
     if (room.blocks.some(([a, b, c, d, e, f]) => p.x > a && p.x < d && p.y > b && p.y < e && p.z > c && p.z < f)) break;
     const g = room.ground(p.x, p.z); if (g !== null ? p.y <= g : p.y < -1) { const q = canStand(p.x, p.z) ? [p.x, p.z] : nearest(p.x, p.z); if (q && Math.hypot(q[0] - p.x, q[1] - p.z) < .45) to = { x: q[0], y: (room.ground(...q) ?? 0) + .03, z: q[1] }; break; }
   } return { path, to };
@@ -324,7 +329,7 @@ function makePlace(name) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); put(g, 'floor');
   }
   for (const [a, b, d, e, f, g] of p.blocks) put(new THREE.BoxGeometry(e - a, f - b, g - d), 'wall').position.set((a + e) / 2, (b + f) / 2, (d + g) / 2);
-  for (const s of p.stools) put(new THREE.CylinderGeometry(s.wide ? .36 : .27, s.wide ? .36 : .24, s.tall ? .95 : .5, 12), 'stool', { stool: s }).position.set(s.x, s.y + (s.tall ? .3 : .08), s.z); // tall: a bench, so you can point at its back over the table
+  for (const s of p.stools) if (s.bed) for (const [a, b, c, d, e, f] of s.bed.boxes) put(new THREE.BoxGeometry(d - a, e - b, f - c), 'stool', { stool: s }).position.set((a + d) / 2, (b + e) / 2, (c + f) / 2); else put(new THREE.CylinderGeometry(s.wide ? .36 : .27, s.wide ? .36 : .24, s.tall ? .95 : .5, 12), 'stool', { stool: s }).position.set(s.x, s.y + (s.tall ? .3 : .08), s.z); // tall: a bench, so you can point at its back over the table
   for (const d of p.doors) { const [a, b, c, e, f, g] = d.box, size = new THREE.Vector3(e - a, f - b, g - c); put(new THREE.BoxGeometry(...size), 'door', { door: d, size }).position.set((a + e) / 2, (b + f) / 2, (c + g) / 2); }
   if (p.dialBoard) { p.dialBoard.userData.kind = 'dial'; p.hits.push(p.dialBoard); }
   if (p.def.lift) liftButtons(p);
