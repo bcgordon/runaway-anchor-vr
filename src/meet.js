@@ -7,13 +7,14 @@ const myName = memory('runaway-anchor-name'), CALL = { echoCancellation: true, n
 
 // status: idle, open (an invitation is out), knocking (as a guest), joining, here, lost (it keeps trying)
 // changed: something to show. arrived, left: the friend, and their voice. pose: called for where you are.
-export function meet({ changed, ring, arrived, left, pose, look, own, dressed, inHeadset }) {
+export function meet({ told, changed, ring, arrived, left, pose, look, own, dressed, inHeadset }) {
   const me = (() => { const make = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, '0')).join(''); try { const k = 'runaway-anchor-guest', s = sessionStorage.getItem(k) || make(); sessionStorage.setItem(k, s); return s; } catch { return make(); } })(); // the same after a refresh, so you are still you
   // conn: the friend's connection, or as a guest your own. callers: as a host, everyone who has reached you, let in or not. since: when this status began
   let role = '', status = 'idle', code = '', line = null, conn = null, talk = 0, tries = 0, friend = null, knock = null, note = '', muted = false, mic = null, micNote = '', since = 0, last = null, clock = 0; const no = new Set(), callers = new Map();
   const M = {
     get role() { return role; }, get look() { return own() || (role === 'guest' ? look('guest', me) : look('host')); }, get status() { return status; }, get code() { return code; }, get friend() { return friend; }, get knock() { return knock; }, get note() { return note; }, get micNote() { return micNote; }, get muted() { return muted; }, get mic() { return !!mic; }, get last() { return last; }, get name() { return myName.get(); }, get quietFor() { return last ? performance.now() - last.at : 1e9; },
     relook() { if (status === 'here') say(conn, { type: 'look', look: M.look }); }, // you chose another look while they are with you
+    send(m) { if (status === 'here') say(conn, m); }, // something about the room you share
     rename(s) { myName.set(clean(s)); },
     async invite() { if (role) return; begin('host'); code = newCode(LONG); note = ''; set('open'); listen(); talk = setInterval(beat, 3000); await M.askAgain(); },
     async join(c) { c = tidy(c, LONG); if (role || !whole(c, LONG)) return false; begin('guest'); code = c; note = 'Knocking…'; set('knocking'); listen(); talk = setInterval(beat, 3000); await M.askAgain(); return true; },
@@ -22,7 +23,7 @@ export function meet({ changed, ring, arrived, left, pose, look, own, dressed, i
     mute() { muted = !muted; changed(); },
     leave(why = '') { bye(); end(why); },
     async askAgain() { await askMic(); if (role) changed(); }, // about the microphone
-    // every frame: here is whether your voice should be heard, which is only in the rooms you share
+    // every frame: here is whether your voice should be heard, which is only while you are in the same place
     tick(dt, here) { const t = mic?.getAudioTracks()[0]; if (t) t.enabled = here && !muted; clock += dt; if (clock < .05 || status !== 'here' || conn?.moves.readyState !== 'open') return; clock = 0; if (conn.moves.bufferedAmount < 4000) conn.moves.send(JSON.stringify({ ...pose(), m: muted || !mic ? 1 : 0 })); },
   };
   const set = (s) => { status = s; changed(); }, begin = (r) => { role = r; muted = false; friend = knock = null; no.clear(); tries = 0; since = performance.now(); };
@@ -63,7 +64,7 @@ export function meet({ changed, ring, arrived, left, pose, look, own, dressed, i
     const take = (d) => { let m; try { m = JSON.parse(d); } catch { return; } if (!c.dead && m && typeof m === 'object') heard(c, m).catch((e) => { console.warn(e); lose(c); }); };
     c.words.addEventListener('message', (e) => { if (c.proven) take(e.data); else if (early.length < 8) early.push(e.data); }); c.words.addEventListener('close', () => lose(c));
     c.words.addEventListener('open', () => { c.met = true; line?.prove(pc, c.words).then(() => { if (c.dead) return; c.proven = true; if (role === 'guest') { line?.close(); say(c, { type: 'knock', id: me, name: M.name, look: own() }); } early.splice(0).forEach(take); }, () => lose(c)); });
-    c.moves.onmessage = (e) => { if (c !== conn || status !== 'here') return; try { const m = JSON.parse(e.data), h = place(m.h); if (h) last = { p: String(m.p), h, r: place(m.r), l: place(m.l), f: Number.isFinite(m.f) ? m.f : 0, b: Number.isFinite(m.b) ? m.b : null, m: !!m.m, at: performance.now() }; } catch { /* a broken one is no loss: another comes in a moment */ } };
+    c.moves.onmessage = (e) => { if (c !== conn || status !== 'here') return; try { const m = JSON.parse(e.data), h = place(m.h); if (h) last = { p: String(m.p), h, r: place(m.r), l: place(m.l), f: Number.isFinite(m.f) ? m.f : 0, b: Number.isFinite(m.b) ? m.b : null, c: Array.isArray(m.c) && m.c.length === 3 && m.c.every((v) => Number.isFinite(v) && Math.abs(v) < 500) ? m.c : null, m: !!m.m, at: performance.now() }; } catch { /* a broken one is no loss: another comes in a moment */ } };
     pc.ontrack = (e) => { if (c === conn) arrived(friend, e.track, e.receiver); }; pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') lose(c); };
     return c;
   }
@@ -85,6 +86,7 @@ export function meet({ changed, ring, arrived, left, pose, look, own, dressed, i
   }
   const here = () => { tries = 0; note = ''; set('here'); };
   async function heard(c, m) {
+    if (m.type === 'room' || m.type === 'ride') { if (c === conn && status === 'here') told(m); return; }
     if (m.type === 'look' && c === conn && friend && known(m.look)) { friend.look = m.look; dressed(friend); return; }
     if (role === 'host') {
       if (m.type === 'knock' && typeof m.id === 'string' && !c.id) {

@@ -47,12 +47,12 @@ export async function person(look, env) {
 
   const now = { p: V(), q: new THREE.Quaternion() }, held = [0, 1].map(() => ({ p: V(), q: new THREE.Quaternion(), on: false })), a = V(), b = V(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), one = V(1, 1, 1), color = new THREE.Color(1, 1, 1); let body = 0, back = 0, fresh = true, mouth = 0, blink = 3, t = 0;
   const facing = (q) => { a.set(0, 0, 1).applyQuaternion(q); b.set(0, 1, 0).applyQuaternion(q); if (Math.hypot(a.x, a.z) < .35) a.copy(b).multiplyScalar(a.y > 0 ? -1 : 1); return Math.atan2(a.x, a.z); }; // still right when they look straight up or down
-  // pose: { h: where the eyes are, r, l: the hands, if there are any (seven numbers each: a place and a turn; then 1 for a closed hand), f: the floor, b: if they are lying down, which way their feet point }
+  // pose: { h: where the eyes are, r, l: the hands, if there are any (seven numbers each: a place and a turn; then 1 for a closed hand), f: the floor, b: if they are lying down, which way their feet point, c: where their chair is, on the slide }
   function follow(pose, dt, { tone, loud = 0, asleep = false }) {
     t += dt; const near = fresh ? 1 : 1 - Math.exp(-dt * 14); a.fromArray(pose.h); q.fromArray(pose.h, 3).normalize().multiply(HALF); if (now.p.distanceTo(a) > .9) fresh = true; const k = fresh ? 1 : near; now.q.slerp(q, k); now.p.lerp(a, k);
     head.quaternion.copy(now.q); head.position.copy(now.p).sub(b.copy(SIGHT).applyQuaternion(now.q));
     const flat = Number.isFinite(pose.b), want = flat ? pose.b + Math.PI : facing(now.q); let off = Math.atan2(Math.sin(want - body), Math.cos(want - body)); if (fresh) body = want; else body += off * Math.min(1, dt * (Math.abs(off) > .6 ? 5 : 1.2)); // the shoulders follow the head, a little late
-    back += ((flat ? -1.3 : 0) - back) * (fresh ? 1 : Math.min(1, dt * 8)); chest.rotation.set(back, body, 0, 'YXZ'); chest.position.copy(head.position).add(b.copy(NECK).applyQuaternion(now.q)).sub(b.copy(NECK).applyQuaternion(chest.quaternion)); dark.visible = !flat;
+    back += ((flat ? -1.3 : 0) - back) * (fresh ? 1 : Math.min(1, dt * 8)); chest.rotation.set(back, body, 0, 'YXZ'); chest.position.copy(head.position).add(b.copy(NECK).applyQuaternion(now.q)).sub(b.copy(NECK).applyQuaternion(chest.quaternion)); dark.visible = !flat && !pose.c;
     ['r', 'l'].forEach((k, i) => {
       const h = hands[i], g = held[i], P = pose[k], shut = !!P?.[7]; for (const [name, mesh] of Object.entries(made)) if (name.startsWith(i ? 'left' : 'right')) mesh.visible = name.includes(shut ? 'hold' : 'open');
       if (P) { a.fromArray(P); q.fromArray(P, 3).normalize(); const w = g.on && !fresh ? near : 1; g.p.lerp(a, w); g.q.slerp(q, w); m.compose(g.p, g.q, one).multiply(GRIP[i]).decompose(h.position, h.quaternion, h.scale); }
@@ -62,5 +62,5 @@ export async function person(look, env) {
     mouth += (Math.min(1, loud) - mouth) * Math.min(1, dt * (loud > mouth ? 28 : 12)); blink -= dt; if (blink < -.16) blink = 2 + Math.random() * 4; move.value.set(mouth, asleep ? 1 : blink < 0 ? Math.sin(-blink / .16 * Math.PI) : 0);
     if (tone) { color.lerp(tone, fresh ? 1 : Math.min(1, dt * 3)); for (const x of mats) x.color.copy(color); } fresh = false;
   }
-  return { group, head, chest, hands, move, follow, env(e) { for (const x of mats) if (x.envMap) x.envMap = e; }, get mouth() { return mouth; }, dispose() { group.removeFromParent(); own.forEach((g) => g.dispose()); mats.forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); }); dark.material.dispose(); } };
+  return { group, head, chest, hands, move, follow, env(e) { if (e) for (const x of mats) if (x.envMap) x.envMap = e; }, get mouth() { return mouth; }, dispose() { group.removeFromParent(); own.forEach((g) => g.dispose()); mats.forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); }); dark.material.dispose(); } };
 }

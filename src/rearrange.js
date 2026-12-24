@@ -23,12 +23,12 @@ export function rearrange(place, { say, over, calm, things, held, meanwhile, rea
     }
   }
   let wasDown = false; // whether the wall was down over the screen before the couches came out
-  const me = { plan: 'table', moving: false, lamp,
+  const me = { plan: 'table', to: 'table', moving: false, lamp, // to: the plan it is, or is on its way to
     room: (plan, x, z, R = .2) => !all.solids.some((q) => q.set === plan && x > q[0] - R && x < q[2] + R && z > q[1] - R && z < q[3] + R), // whether you could stand there with the floor set out that way
     async press() {
       if (me.moving || place.cover.moving) return; me.moving = true; press(); over(700, (t) => { place.pieces.lever.rotation.z = -.3 * Math.sin(Math.PI * t ** .6); });
       const plan = me.plan === 'table' ? 'den' : 'table'; if (!await ready(plan)) { say('The couches are still on their way down. Try it again in a moment.'); me.moving = false; return; }
-      const quick = calm.matches, wall = plan === 'den' ? place.cover.down : wasDown && !place.cover.down; wasDown = plan === 'den' && wall;
+      me.to = plan; const quick = calm.matches, wall = plan === 'den' ? place.cover.down : wasDown && !place.cover.down; wasDown = plan === 'den' && wall;
       say(plan === 'den' ? 'The lamps sink, and the captain’s table makes way for the couches.' : 'The lamps sink, and the captain’s table comes back.'); door('furniture', .5, (LOW + HOLD) / 1000); if (wall) place.cover.move(plan === 'table');
       await meanwhile(async (settled) => {
         await over(quick ? 60 : LOW, (t) => place.dim(1 - (1 - FAINT) * soft(t)));
