@@ -72,28 +72,30 @@ function claw(p, x, z, h, r, kx, kz) {
 export const turned = (p, x, y, z, turns, color = WOOD, o = G, n = 12) => p(new THREE.LatheGeometry(turns.map(([r, h]) => new THREE.Vector2(r, h)), n), [x, y, z], color, o);
 export const LEG = (h, r) => [[.62, 0], [.62, .03], [.45, .06], [.5, .12], [.72, .5], [.88, .68], [.6, .72], [.95, .76], [.95, .79], [.62, .82], [1, .86], [1, 1]].map(([w, y]) => [w * r, y * h]);
 
-// ---- the reading chair
-export function readingChair(p) {
+// ---- the reading chair, and with E above 0 a couch to match: E is how much further out each side is
+export const settee = (p) => readingChair(p, .54);
+export function readingChair(p, E = 0) {
   const nails = [], buttons = [], leather = (g, c = HIDE) => p(g, [0, 0, 0], c, LEATHER);
   // the back: buttoned, with a rise in the middle, over the top and down behind
-  { const n = 4, Q = diamonds(n), nu = 40, T = 32, P = 4, A = 6, B = 4, r = .045, wide = (y) => .285 + .075 * clamp((y - .5) / .55);
+  { const n = 4, Q = diamonds(n), nu = 40 + 16 * Math.round(E / .135), T = 32, P = 4, A = 6, B = 4, r = .045, wide = (y) => E + .285 + .075 * clamp((y - .5) / .55);
     const point = (i, k) => { const c = i - nu / 2, u = c / (nu / 2), top = 1.0 + .095 * (.5 + .5 * Math.cos(PI * u)), up = top - r, pleat = Math.sqrt(Math.abs(Math.sin(PI * c / (2 * n)))), v = Math.min(1, k / (T + P)), y = lerp(.44, up, v), x = u * wide(y), z = lerp(-.19, -.3, v) + .035 * u * u;
       const h = k <= T ? Q.puff(c, k) : lerp(Q.puff(c, T), pleat, clamp((k - T) / 2)), D = .034 * h; if (k <= T + P) return [x, y + D * .17, z + D * .98, shade(h)];
       if (k <= T + P + A) { const q = (k - T - P) / A, a = q * PI, R = r + .034 * lerp(h, .5, q); return [x, up + Math.sin(a) * R, z - r + Math.cos(a) * R, lerp(shade(h), 1, q)]; }
-      const q = (k - T - P - A) / B; return [lerp(x, u * .4, q), lerp(up, .165, q), lerp(z - 2 * r - .017, -.42, Math.sqrt(q)), 1]; };
+      const q = (k - T - P - A) / B; return [lerp(x, u * (.4 + E), q), lerp(up, .165, q), lerp(z - 2 * r - .017, -.42, Math.sqrt(q)), 1]; };
     leather(sheet(nu, T + P + A + B, point, [0, 0, 1], (i, j) => j < T && Q.across(i - nu / 2, j))); for (let i = n; i < nu; i += n) for (let k = n; k <= T; k += n) if (Q.button(i - nu / 2, k)) { const [x, y, z] = point(i, k); buttons.push([x, y, z + .002, 0, .17, 1, .0115]); } }
 
   // the wings
-  for (const s of [-1, 1]) {
+  for (const s of [-1, 1]) { const n0 = nails.length, leather = (g, c = HIDE) => p(g, [s * E, 0, 0], c, LEATHER);
     const mid = (y) => .315 + .085 * (y - .55) / .55, front = (y) => -.035 + .06 * (y - .5) / .6, top = (z, y = 1.1) => { const d = front(y) - z, R = .11; return 1.115 - (d < R ? R - Math.sqrt(Math.max(0, R * R - (R - d) ** 2)) : 0); }, fat = (y, z) => .043 * round(front(y) - z, .045) * round(top(z) - y, .045) * round(z + .425, .03);
     const zs = [.39, .3, .2, .11, .06, .036, .018, .006, 0], ys = [0, .15, .3, .44, .56, .68, .79, .88, .93, .965, .988, 1], m = zs.length;
     leather(sheet(2 * m - 2, ys.length - 1, (i, j) => { const inner = i < m, d = zs[inner ? i : 2 * m - 2 - i]; let y = .5, z = 0; for (let k = 0; k < 3; k++) { z = front(y) - d * (d > .38 ? (front(y) + .425) / .39 : 1); y = lerp(.5, top(z), ys[j]); } return [s * (mid(y) + (inner ? -1 : 1) * fat(y, z)), y, z]; }, [0, 0, 1]));
     const line = [], e = .017; for (let y = .69; y < 1.0; y += .02) line.push([y, front(y) - e]); for (let a = 0; a <= PI / 2; a += .1) line.push([1.115 - .11 + Math.sin(a) * (.11 - e), front(1.1) - .11 + Math.cos(a) * (.11 - e)]); line.push([1.115 - e, -.36]);
     for (const [y, z] of paced(line, .0205)) for (const side of [-1, 1]) { const q = .002, ty = (fat(y + q, z) - fat(y - q, z)) / (2 * q), tz = (fat(y, z + q) - fat(y, z - q)) / (2 * q); nails.push([s * (mid(y) + side * fat(y, z)), y, z, s * side, -ty - side * .155, -tz, .0062]); }
+    for (let i = n0; i < nails.length; i++) nails[i][0] += s * E;
   }
 
   // the arms: buttoned inside and over the top, rolled under, and plain down the side
-  for (const s of [-1, 1]) {
+  for (const s of [-1, 1]) { const n0 = nails.length, b0 = buttons.length, leather = (g, c = HIDE) => p(g, [s * E, 0, 0], c, LEATHER);
     const n = 3, Q = diamonds(n), cx = .355, cy = .6, R = .088, J = 18, line = [[.272, .165, -1, 0], [.271, .3, -1, 0]], step = (.16 + R * PI * 150 / 180) / J; // the outline seen from the front, from the seat over the top to the floor: x, y and which way it faces
     for (let j = 0; j <= J; j++) { const l = j * step; if (l < .16) line.push([cx - R, .44 + l, -1, 0, j]); else { const a = PI - (l - .16) / R; line.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R, Math.cos(a), Math.sin(a), j]); } } for (const a of [10, -12, -34, -55, -74]) { const t = a * PI / 180; line.push([cx + Math.cos(t) * R, cy + Math.sin(t) * R, Math.cos(t), Math.sin(t)]); } line.push([.396, .492, 1, -.3], [.4, .46, 1, 0], [.4, .36, 1, 0], [.4, .26, 1, 0], [.4, .165, 1, 0]);
     const zs = [[-.42], [-.33]]; for (let i = 0; i <= 24; i++) zs.push([-.24 + i * .56 / 24, 0, i]); for (const a of [0, .5, 1, PI / 2]) zs.push([.337 + .03 * Math.sin(a), .03 * (1 - Math.cos(a))]);
@@ -104,16 +106,17 @@ export function readingChair(p) {
     const curl = []; for (let y = .185; y < .6; y += .02) curl.push([.296, y]); for (let a = PI; a > -2.1 * PI; a -= .12) { const t = (PI - a) / (3.1 * PI), q = lerp(.06, .024, t); curl.push([cx + Math.cos(a) * q, cy + Math.sin(a) * q]); }
     for (const [x, y] of paced(curl, .0185)) nails.push([s * x, y, .366 + .008 * clamp(1 - Math.hypot(x - cx, y - cy) / .084), 0, 0, 1, .0058]); for (const [, y] of paced([[0, .185], [0, .525]], .0185)) nails.push([s * .378, y, .363, 0, 0, 1, .0058]); for (const [, y] of paced([[0, .19], [0, .5]], .031)) buttons.push([s * .337, y, .366, 0, 0, 1, .0085]);
     buttons.push([s * cx, cy, .374, 0, 0, 1, .014]); for (const [z] of paced([[-.4], [.345]], .0205)) nails.push([s * .4005, .192, z, s, 0, 0, .0062]);
+    for (let i = n0; i < nails.length; i++) nails[i][0] += s * E; for (let i = b0; i < buttons.length; i++) buttons[i][0] += s * E;
   }
 
   // the seat cushion, piped round its top edge
-  { const w = .535, d = .585, h = .15, y = .335, z = .0725; p(cushion(w, h, d, .028, 10, 10, (i, j) => { const u = i / 5 - 1, v = j / 5 - 1; return [.02 * (1 - u * u) * (1 - v * v), 1 + .12 * (1 - Math.hypot(u, v) * .7)]; }), [0, y, z], SEAT, LEATHER);
-    const pipe = []; for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, PI / 2], [-1, -1, PI], [1, -1, PI * 1.5]]) for (const a of [0, PI / 4, PI / 2]) pipe.push(V(sx * (w / 2 - .028) + Math.cos(a0 + a) * .026, 0, sz * (d / 2 - .028) + Math.sin(a0 + a) * .026)); for (const yy of [y + h - .017, y + .012]) p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pipe, true, 'catmullrom', .1), 44, .005, 5, true), [0, yy, z], PLUM, LEATHER); }
+  for (const x0 of E ? [-1, 0, 1].map((k) => k * (.545 + 2 * E) / 3) : [0]) { const w = E ? (.545 + 2 * E) / 3 - .006 : .535, d = .585, h = .15, y = .335, z = .0725; p(cushion(w, h, d, .028, 10, 10, (i, j) => { const u = i / 5 - 1, v = j / 5 - 1; return [.02 * (1 - u * u) * (1 - v * v), 1 + .12 * (1 - Math.hypot(u, v) * .7)]; }), [x0, y, z], SEAT, LEATHER);
+    const pipe = []; for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, PI / 2], [-1, -1, PI], [1, -1, PI * 1.5]]) for (const a of [0, PI / 4, PI / 2]) pipe.push(V(sx * (w / 2 - .028) + Math.cos(a0 + a) * .026, 0, sz * (d / 2 - .028) + Math.sin(a0 + a) * .026)); for (const yy of [y + h - .017, y + .012]) p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pipe, true, 'catmullrom', .1), 44, .005, 5, true), [x0, yy, z], PLUM, LEATHER); }
   // the rail under it, with a row of buttons and a brass knob
-  { const spots = [-.215, -.145, -.0725, .0725, .145, .215], y0 = .165, y1 = .34, at = (x, y) => { let z = .345 + .014 * Math.sqrt(1 - Math.min(1, Math.abs((y - y0) / (y1 - y0) * 2 - 1)) ** 4), t = 1; for (const q of spots) { const f = Math.exp(-(((x - q) / .017) ** 2 + ((y - .236) / .02) ** 2)); z -= .013 * f; t -= .4 * f; } return [x, y, z, t]; };
-    leather(sheet(38, 12, (i, j) => at(lerp(-.2755, .2755, i / 38), lerp(y0, y1, j / 12)), [0, 0, 1])); for (const q of spots) buttons.push([...at(q, .236).slice(0, 3), 0, 0, 1, .008]); for (const y of [.186, .292, .312]) for (const [x] of paced([[-.262], [.262]], .0187)) nails.push([x, y, at(x, y)[2], 0, 0, 1, .0058]); p(new THREE.SphereGeometry(.021, 16, 10), [0, .236, .372], K.brass, BR); buttons.push([0, .236, .358, 0, 0, 1, .026]); }
+  { const H = .2755 + E, spots = E ? Array.from({ length: 22 }, (_, i) => (i - 10.5) * .0725) : [-.215, -.145, -.0725, .0725, .145, .215], y0 = .165, y1 = .34, at = (x, y) => { let z = .345 + .014 * Math.sqrt(1 - Math.min(1, Math.abs((y - y0) / (y1 - y0) * 2 - 1)) ** 4), t = 1; for (const q of spots) { const f = Math.exp(-(((x - q) / .017) ** 2 + ((y - .236) / .02) ** 2)); z -= .013 * f; t -= .4 * f; } return [x, y, z, t]; };
+    leather(sheet(38 + Math.round(E * 138), 12, (i, j) => at(lerp(-H, H, i / (38 + Math.round(E * 138))), lerp(y0, y1, j / 12)), [0, 0, 1])); for (const q of spots) buttons.push([...at(q, .236).slice(0, 3), 0, 0, 1, .008]); for (const y of [.186, .292, .312]) for (const [x] of paced([[.0135 - H], [H - .0135]], .0187)) nails.push([x, y, at(x, y)[2], 0, 0, 1, .0058]); p(new THREE.SphereGeometry(.021, 16, 10), [0, .236, .372], K.brass, BR); buttons.push([0, .236, .358, 0, 0, 1, .026]); }
   p(studs(nails), [0, 0, 0], K.brass, BR); p(studs(buttons, 9, .7), [0, 0, 0], K.brass, BR);
-  slab(p, .834, .022, .812, .154, -.0245); for (const sx of [-1, 1]) for (const [z, kz] of [[.31, 1], [-.355, -1]]) claw(p, sx * .345, z, .145, .06, sx, kz);
+  slab(p, .834 + 2 * E, .022, .812, .154, -.0245); for (const sx of [-1, 1]) for (const [z, kz] of [[.31, 1], [-.355, -1]]) claw(p, sx * (.345 + E), z, .145, .06, sx, kz); if (E) for (const [z, kz] of [[.31, 1], [-.355, -1]]) claw(p, 0, z, .145, .06, 0, kz);
 }
 // a thin brass band all round, with a board inside it
 function slab(p, w, h, d, y, z = 0) { p(cushion(w, h, d, .006, Math.round(w / .1), Math.round(d / .1)), [0, y - h / 2, z], K.brass, BR); }
