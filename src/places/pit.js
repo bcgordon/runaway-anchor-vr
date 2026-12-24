@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { tools, K, V, W, G, BR } from './kit.js';
 import { moods } from '../moods.js';
+import { recordPlayer } from '../players.js';
 
 // The Own Your Media Club listening room: a round room under the sea, a sunken couch, and a record player in the middle.
 // What moves in it (sleeves, crates, needle, reels) is worked by records.js.
@@ -59,8 +60,7 @@ export function pit(mood = 'whiskey') {
   const drinks = [.5, 2.5, 5.5, 7.5].map((i) => { const q = on(.85 + i * (TAU - 1.7) / 8, 1.4, 0); b.lathe([[0, .03], [.125, .03], [.135, .022], [.125, .01], [.02, .006], [.014, -.02], [.014, -.46], [.1, -.482], [.105, -.495]].reverse(), 28, K.walnut, { ...G, at: [q.x, 0, q.z] }); add(new THREE.TorusGeometry(.133, .006, 6, 36).rotateX(Math.PI / 2), K.brass, { ...BR, at: [q.x, .02, q.z] }); b.block(q.x - .12, -.5, q.z - .12, q.x + .12, .03, q.z + .12); return [q.x, .031, q.z]; });
 
   // ---- the record player on its own drum in the middle. The needle's arm turns, so it is a part of its own.
-  const S = 1.45, T = .22; b.lathe([[0, T], [.6, T], [.63, T - .02], [.63, .15], [.56, .12], [.5, -.42], [.56, -.46], [.58, -.5]].reverse(), 56, K.walnut, G); for (const [r, y] of [[.63, .175], [.55, -.44]]) add(new THREE.TorusGeometry(r, .012, 8, 60).rotateX(Math.PI / 2).translate(0, y, 0), K.brass, BR); t.turntable(0, T, 0, 0, S, false);
-  { const p = kit(0, T, 0, 0, S), o = { mat: 'arm:brass' }; p(new THREE.CylinderGeometry(.013, .013, .03, 14), [.185, .162, -.12], K.brass, o); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(.185, .17, -.17), V(.185, .172, .02), V(.15, .167, .06), V(.06, .158, .078)]), 18, .005, 7), [0, 0, 0], K.brass, o); p(new THREE.CylinderGeometry(.014, .014, .03, 14).rotateX(Math.PI / 2), [.185, .17, -.175], 0x9aa0a4, o); p(RB(.032, .014, .02, .004, 1), [.048, .155, .08], ink, { mat: 'arm:plain' }, [0, -.2, 0]); }
+  const S = 1.45, T = .22; b.lathe([[0, T], [.6, T], [.63, T - .02], [.63, .15], [.56, .12], [.5, -.42], [.56, -.46], [.58, -.5]].reverse(), 56, K.walnut, G); for (const [r, y] of [[.63, .175], [.55, -.44]]) add(new THREE.TorusGeometry(r, .012, 8, 60).rotateX(Math.PI / 2).translate(0, y, 0), K.brass, BR); const player = recordPlayer(t, 'oym', 0, T, 0, 0, S);
   { const p = kit(0, T, -.475); p(RB(.34, .024, .05, .006), [0, .012, 0], K.walnut, G); for (const q of [-1, 1]) p(RB(.34, .034, .012, .004, 1), [0, .035, q * .017], K.walnut, G); } // where the sleeve of what's playing stands
   // the controls, on a brass rail round the drum. They slide round to wherever you are.
   add(new THREE.TorusGeometry(.7, .011, 8, 72).rotateX(Math.PI / 2).translate(0, .06, 0), K.brass, BR); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + .39; t.tube([on(a, .52, .02), on(a, .62, .02), on(a, .7, .06)], .008, K.brass, BR, 8, 6); }
@@ -106,8 +106,8 @@ export function pit(mood = 'whiskey') {
   const ground = (x, z) => { const r = Math.hypot(x, z); if (r < 1.5) return -.5; if (z > 0 && Math.abs(x) < .48 && r < 2.78) return -.5 + .5 * THREE.MathUtils.smoothstep(z, 1.75, 2.5); return r > 2.72 && r < R - .3 ? 0 : null; };
   return { ...t, seats, ground, size: R, deep: power.deep, fill: power.fill || [.03, .045, .05].map((f) => f * (mood === 'needle' ? .3 : 1)), shine: { min: [-4, 0, -4], max: [4, 3.9, 4], eye: [0, 1.7, 0] }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) },
     secret: { to: 'berth', flap: { open: -1.95, ms: 1500 }, peek: { p: on(SECRET, 5.95, 0).toArray(), ry: face }, way: { p: on(SECRET, 3.5 - DOOR - .02, HI / 2).toArray(), ry: face, size: [WI + .02, HI, .08] }, found: 'The speaker swings open. There is a way through.' },
-    parts: { flap: hinge, arm: { p: [.185 * S, T, -.12 * S], rest: .5, end: -.27 }, desk: { p: [0, 0, 0] }, reelA: { p: [.58, 1.03, -3.61] }, reelB: { p: [.82, 1.03, -3.61] } },
-    record: { p: [-.06 * S, T + .142 * S, 0], s: S }, stand: [0, T + .024 + .158, -.475], drum: [-.61, -.5, -.61, .61, T + .03, .61], slots, crates, screen, drinks, meters: [[-.2075, .678, -3.538], [-.0525, .678, -3.538]], skylight: { y: 4.1, r: 1.5 },
+    parts: { flap: hinge, arm: player.arm, desk: { p: [0, 0, 0] }, reelA: { p: [.58, 1.03, -3.61] }, reelB: { p: [.82, 1.03, -3.61] } },
+    record: player.record, stand: [0, T + .024 + .158, -.475], drum: [-.61, -.5, -.61, .61, T + .03, .61], slots, crates, screen, drinks, meters: [[-.2075, .678, -3.538], [-.0525, .678, -3.538]], skylight: { y: 4.1, r: 1.5 },
     aquarium: { p: [0, .7, 0], r: 8.9, clear: [SECRET, .34], span: 1.97, dir: V(.1, 1, -.05).normalize().toArray(), shafts: [[-.1, .1, .9], [-.75, -.4, .5], [.55, .5, .55], [.35, -.75, .4]] },
     moods: MOODS, dial, doors: [{ to: 'landing', at: 'club', name: 'Back to the lobby', box: [-.6, 0, R - .3, .6, 2.2, R] }], spots: { start: [0, 3.35, 0], berth: [Math.sin(SECRET) * 2.8 + Math.cos(face) * .25, Math.cos(SECRET) * 2.8 - Math.sin(face) * .25, SECRET] } };
 }
