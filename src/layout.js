@@ -14,6 +14,8 @@ export const BAR = { x: 3.4, top: 1.1, z0: -2.55, z1: -1.85 };
 export const SPOT = new THREE.Vector3(0, BAR.top + .012, -2.06);      // where a drink is served
 export const ROOMS = [[-5, -4, 5, 5]];
 export const WALL_MENU = { p: [-4.66, 2.028, .39], ry: Math.PI / 2, w: 2.5, h: 1.915, strip: .184 }; // built in among the bottle cabinets; the strip along the bottom holds its buttons
+// The piece of wall that comes down over that screen: how far it stands from the wall, how wide and tall it is, and the picture on it. button: on the wall beside it.
+export const COVER = { x: -4.58, z: WALL_MENU.p[2], w: 2.7, y0: .985, y1: 3.1, rise: 2.085, picture: { y: 2.115, w: 1.088, h: 1.36 }, title: { y: 1.235, w: 1.7, h: .21 }, button: [-4.7, 1.5, 2.14] };
 const BENCH = [-.9, .65, 2.2, 3.75], ROUND = [[-3.05, 2.0, [.5, 2.2, 3.9, 5.4]], [-1.85, 3.75, [.2, 1.8, 3.5, 4.9]]]; // tables along the window, and round ones with the angles of their chairs
 // Little menus to pick up: where each lies, which way it faces, and where a drink ordered from it is served.
 const at = (x, y, z, ry, drink) => ({ p: [x, y, z], ry, drink });
@@ -187,6 +189,18 @@ export function layout(mood = 'evening') {
     }
     z = z1;
   }
+  // ---------- the piece of wall over the screen (`cover:`, which slides up behind the board above it), the posts it runs between, and its button (`knob:`)
+  { const { x, z, w, y0, y1, picture: q, button: [bx, by, bz] } = COVER, P = { ...W, mat: 'cover:wood', grain: 'y' }, PB = { mat: 'cover:brass' }, e = w / 2 + .055, on = (X, y, t, a, h, d, r, c, o) => soft(X, y, t, a, h, d, r, c, o);
+    for (const s of [-1, 1]) b.span(-4.72, .98, z + s * e - .045, -4.49, 3.06, z + s * e + .045, C.walnut, { ...W, step: .16, grain: 'y' });
+    b.span(-4.525, 3.05, z - e - .045, -4.49, 3.4, -.5, C.walnut, { ...W, step: .12, grain: 'z' }); b.span(-4.525, 3.05, -.5, -4.49, 4, z + e + .045, C.walnut, { ...W, step: .12, grain: 'z' }); for (const s of [-1, 1]) b.span(-4.72, 3.05, z + s * e - .045, -4.5, s < 0 ? 3.4 : 4, z + s * e + .045, C.walnut, { ...W, grain: 'y' });
+    on(-4.485, 3.075, z, .05, .06, w + .24, .014, C.mid, { ...W, grain: 'z' }); on(-4.48, 3.118, z, .022, .014, w + .2, .005, C.brass, BR); on(-4.605, .967, z, .24, .036, w + .24, .012, C.mid, { ...GW, grain: 'z' });
+    b.span(x - .02, y0, z - w / 2, x + .012, y1, z + w / 2, 0x3a2116, { ...P, step: .06 }); for (const [y, h] of [[y0 + .05, .1], [3.01, .1]]) on(x + .018, y, z, .03, h, w - .004, .008, 0x4a2a1a, { ...P, grain: 'z' }); for (const s of [-1, 1]) on(x + .018, (y0 + y1) / 2, z + s * (w / 2 - .055), .03, y1 - y0 - .004, .106, .008, 0x4a2a1a, P);
+    for (const s of [-1, 1]) { const t = z + s * .97, hh = 1.42, ww = .32, m = 2.06; for (const k of [-1, 1]) { on(x + .017, m + k * hh / 2, t, .018, .024, ww + .024, .006, 0x5e3921, { ...P, grain: 'z' }); on(x + .017, m, t + k * ww / 2, .018, hh, .024, .006, 0x5e3921, P); } }
+    for (const s of [-1, 1]) { on(x + .025, q.y + s * (q.h / 2 + .025), z, .042, .06, q.w + .11, .012, C.brass, PB); on(x + .025, q.y, z + s * (q.w / 2 + .025), .042, q.h + .1, .06, .012, C.brass, PB); }
+    const ly = q.y + q.h / 2 + .115; b.add(new THREE.CapsuleGeometry(.017, .72, 4, 12), C.brass, { ...PB, at: [x + .044, ly, z, Math.PI / 2] }); b.add(new THREE.CapsuleGeometry(.009, .68, 4, 8), 0xffe2ac, { mat: 'cover:plain', emit: 1.5, at: [x + .044, ly - .0125, z, Math.PI / 2] }); // the picture light, flat enough to slide up past the board
+    for (const s of [-.36, -.12, .12, .36]) b.lamp(x + .2, ly - .04, z + s, 0xffc27a, .34, { spread: .03, pool: true, only: 'cover:' });
+    const at = (g, X, c, o) => b.add(g, c, { ...o, at: [bx + X, by, bz, 0, Math.PI / 2, 0] }); at(new RoundedBoxGeometry(.21, .3, .024, 2, .01), 0, C.brass, BR); at(new THREE.TorusGeometry(.05, .009, 10, 32).translate(0, .06, 0), .014, 0xf0c46a, BR);
+    b.add(lathe([[.041, 0], [.041, .012], [.034, .02], [.018, .025], [0, .026]], 28).rotateX(Math.PI / 2).rotateY(Math.PI / 2), 0xb8322a, { mat: 'knob:anchor', at: [bx + .012, by + .06, bz] }); }
   b.span(-5, 3.36, -4, -4.7, 4, 5, C.dark, { ...W, grain: 'z' }); b.span(-5, .92, -4, -4.62, .98, 5, C.mid, { ...GW, grain: 'z' }); b.span(-5, 0, -4, -4.68, .92, 5, C.dark, { ...W, grain: 'z' });
   for (let t = -3.68, i = 0; t < 4.9; t += .62, i++) for (const y of [.27, .69]) { soft(-4.68, y, t, .08, .38, .58, .02, pick([C.leather, 0x7c4a2c, 0x5c3524]), { mat: 'leather' }); for (const s of [-1, 1]) { soft(-4.642, y, t + s * .25, .012, .37, .035, .004, C.brass, BR); } soft(-4.635, y + .05, t, .02, .035, .1, .008, C.brass, BR); }
 
