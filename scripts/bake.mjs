@@ -23,7 +23,7 @@ for (const n of names) { const p = parts[n], s = start[n]; pos.set(p.pos, s * 3)
 // What stands out in the water (the submarine and the reef past the bar's portholes) turns amber with the sea instead, the way src/sea/honey.js does it.
 if (TONE) for (let v = 0; v < NV; v++) { const c = mix.subarray(v * 4, v * 4 + 3); if (PLACE.moods[MOOD].honey && mix[v * 4 + 3] && skip?.(pos[v * 3], pos[v * 3 + 2])) { const l = .3 * c[0] + .5 * c[1] + .2 * c[2]; c.set([.72 * l + .35 * l * l, .17 * l + .17 * l * l, .01 * l * l]); continue; } if (Math.max(c[1], c[2]) <= c[0]) continue; const l = .35 * c[0] + .45 * c[1] + .2 * c[2]; [1.25, 1, .8].forEach((k, i) => { c[i] += (l * k - c[i]) * .8; }); }
 // the colour of these lives in their pictures, so give the bounce a fair average
-const AVG = { rug: [.3, .1, .05], books: [.2, .11, .07], quilt: [.5, .3, .18] }; for (const [k, c] of Object.entries(AVG)) if (parts[k]) for (let i = start[k]; i < start[k] + parts[k].pos.length / 3; i++) mix.set(c, i * 4);
+const AVG = { top_oym: [.8, .75, .62], top_type: [.7, .75, .65], rug: [.3, .1, .05], books: [.2, .11, .07], quilt: [.5, .3, .18] }; for (const [k, c] of Object.entries(AVG)) if (parts[k]) for (let i = start[k]; i < start[k] + parts[k].pos.length / 3; i++) mix.set(c, i * 4);
 
 if (isMainThread) {
   const t0 = Date.now(), lit = new Float32Array(new SharedArrayBuffer(NV * 12)), a = new Float32Array(new SharedArrayBuffer(NV * 12)), c = new Float32Array(new SharedArrayBuffer(NV * 12)), next = new Int32Array(new SharedArrayBuffer(4));
