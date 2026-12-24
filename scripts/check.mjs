@@ -246,7 +246,7 @@ await part('Clocks', async () => {
     for (const name of ['landing', 'bar', 'pit', 'office', 'berth', 'well']) {
       app.show(name); await T.frames(3); const c = app.room.clocks, n = new Date(), m = n.getMinutes() + n.getSeconds() / 60, right = c.faces.every((f) => near(turn(f.hour), (n.getHours() % 12 + m / 60) / 12) && near(turn(f.minute), m / 60)), desk = name === 'office' ? c.text === `${n.getHours() % 12 || 12}:${String(n.getMinutes()).padStart(2, '0')}` : true, at = V();
       const seen = c.faces.every(({ hour }) => { for (let o = hour; o; o = o.parent) if (!o.visible) return false; return V().set(0, 0, 1).transformDirection(hour.matrixWorld).dot(V().set(0, 1.5, 0).sub(hour.getWorldPosition(at))) > 0; }); // on show, and facing into the room
-      out.rooms[name] = [c.faces.length + (c.text && name === 'office' ? 1 : 0) > 0, right, desk, seen];
+      out.rooms[name] = [c.faces.length === 1, right, desk, seen]; // in the office that is the grandfather clock
     }
     const c = app.places.well.clocks, h = c.faces[0], at = (...t) => { c.show(new Date(2026, 11, 24, ...t)); return [turn(h.hour), turn(h.minute)]; }; c.held = true; out.five = at(17, 0, 0); out.half = at(10, 30, 0); await T.wait(1200); out.held = near(turn(h.minute), .5); c.held = false; await T.wait(1200); out.free = near(turn(h.minute), (new Date().getMinutes() + new Date().getSeconds() / 60) / 60);
     const o = app.places.office.clocks; o.show(new Date(2026, 11, 24, 0, 5)); out.midnight = o.text; o.show(new Date());
