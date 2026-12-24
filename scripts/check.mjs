@@ -191,6 +191,18 @@ await part('The listening room', async () => {
   const r = await run(async () => { const { app } = bar, out = {}; T.me(1.65); app.show('pit'); await T.frames(6); const q = app.records; out.first = q.open; await T.press('right', 'a-button'); out.a = q.open; await T.press('right', 'a-button'); out.again = q.open; await T.press('left', 'x-button'); out.x = q.open; await T.press('left', 'x-button'); out.shut = q.open; return out; });
   check('the music controls start closed, and A or X opens and closes them', !r.first && r.a && !r.again && r.x && !r.shut, r);
 });
+await part('Record players', async () => {
+  const r = await run(async () => {
+    const { app, THREE } = bar, m = app.music, out = {}; T.me(1.65);
+    for (const [room, key] of [['pit', 'top_oym'], ['office', 'top_type']]) {
+      if (m.playing) m.toggle(); app.show(room); await T.frames(4); const p = app.room, { s, p: mid } = p.def.record, { arm } = p.pieces, { turn } = p.def.parts.arm, { disc } = p.turning, o = out[room] = { right: !!p.group.getObjectByName(key) };
+      const tip = () => { p.group.updateMatrixWorld(true); return arm.localToWorld(new THREE.Vector3(0, 0, 492 * .06 / 130 * s).applyAxisAngle(new THREE.Vector3(0, 1, 0), turn)); }, needle = () => { const n = tip(); return Math.hypot(n.x - mid[0], n.z - mid[2]) / (330 * .06 / 130 * s); }, high = () => (tip().y - arm.position.y) / s, off = () => Math.abs(arm.rotation.y - p.def.parts.arm.rest) < .001; // 1 is the edge of the record
+      await T.until(off); o.rest = needle(); o.flat = [disc.position.y - mid[1], disc.rotation.x]; if (room === 'pit') { app.records.take(app.records.spots[7]); await T.wait(1100); o.edge = Math.abs(disc.rotation.x); await T.until(() => !app.records.busy); } else m.toggle();
+      let up = 0; o.on = await T.until(() => { up = Math.max(up, high()); return needle() < .94 && high() < .0001; }, 12000); o.up = up; o.needle = needle(); o.along = m.progress; o.spin = disc.rotation.y; await T.wait(200); o.spin -= disc.rotation.y; o.landed = [disc.position.y - mid[1], disc.position.z - mid[2], disc.rotation.x]; m.toggle(); o.off = await T.until(off, 9000);
+    } return out; });
+  for (const [room, name] of [['pit', 'the OYM player in the listening room'], ['office', 'the Typewriter Player in the office']]) { const o = r[room] || {}; check(`${name}: the arm waits off the record, lifts, crosses and lands on it, and goes back`, o.right && o.rest > 1.02 && o.on && o.up > .01 && Math.abs(o.needle - (.93 - .55 * o.along)) < .03 && o.spin > .1 && o.off, o); }
+  check('a record comes out of its sleeve on its edge and settles flat on the platter', r.pit.edge > .3 && r.pit.landed.every((v) => Math.abs(v) < .001), r.pit);
+});
 await part('The office', async () => {
   const r = await run(async () => {
     const { app } = bar, m = app.music, out = {}; T.me(1.65); if (m.playing) m.toggle(); app.show('office'); await T.frames(4); const g = app.deck.glass, p = T.spot(g), row = g.userData.rows.find((r) => Math.abs(r.left * 1500 - 856) < 3 && Math.abs(r.top * 1020 - 805) < 3); out.row = !!row; const [w, h] = g.userData.size, at = g.localToWorld(new bar.THREE.Vector3(((row.left + row.right) / 2 - .5) * w, (.5 - (row.top + row.bottom) / 2) * h, 0)).toArray(), n = new bar.THREE.Vector3(0, 0, 1).applyQuaternion(g.getWorldQuaternion(new bar.THREE.Quaternion()));
