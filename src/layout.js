@@ -14,21 +14,20 @@ export const BAR = { x: 3.4, top: 1.1, z0: -2.55, z1: -1.85 };
 export const SPOT = new THREE.Vector3(0, BAR.top + .012, -2.06);      // where a drink is served
 export const ROOMS = [[-5, -4, 5, 5]];
 export const WALL_MENU = { p: [-4.66, 2.028, .39], ry: Math.PI / 2, w: 2.5, h: 1.915, strip: .184 }; // built in among the bottle cabinets; the strip along the bottom holds its buttons
-// The piece of wall that comes down over that screen: how far it stands from the wall, how wide and tall it is, and the picture on it. button: on the wall beside it.
-export const COVER = { x: -4.58, z: WALL_MENU.p[2], w: 2.7, y0: .985, y1: 3.1, rise: 2.085, picture: { y: 2.115, w: .87, h: 1.0875 }, title: { y: 1.378, w: 1.36, h: .168 }, button: [-4.7, 1.5, 2.14] };
-const BENCH = [-.9, .65, 2.2, 3.75], Q = Math.PI / 4, ROUND = [[-3.15, .95, [Q, 3 * Q, 5 * Q, 7 * Q]], [-3.15, 3.6, [Q, 3 * Q, 5 * Q, 7 * Q]], [1.85, 3.85, [2 * Q, 4 * Q, 6 * Q]]]; // tables along the window, and round ones with the angles of their chairs
-// The captain's table: a long one down the middle, from z0 (the head, by the bar) to z1 (the foot, left open to the door). side: how many chairs down each side.
-const LONG = { x: 0, z0: .55, z1: 3.35, w: .95, side: 4 };
+// The piece of wall that comes down over that screen: how far it stands from the wall, how wide and tall it is, and the picture on it. lamp: where the wall lamp to its left is fixed on; that lamp works it.
+export const COVER = { x: -4.58, z: WALL_MENU.p[2], w: 2.7, y0: .985, y1: 3.1, rise: 2.085, picture: { y: 2.115, w: .87, h: 1.0875 }, title: { y: 1.378, w: 1.36, h: .168 }, lamp: [-4.72, 2.1, 2.14] };
+const BENCH = [-.9, .65, 2.2, 3.75], Q = Math.PI / 4, ROUND = [[-3.35, .95, [Q, 3 * Q, 5 * Q, 7 * Q]], [-3.15, 3.6, [Q, 3 * Q, 5 * Q, 7 * Q]], [1.95, 2.97, [2 * Q, 4 * Q, 6 * Q]]]; // tables along the window, and round ones with the angles of their chairs
+// The captain's table: a long one across the room, along the bar, from x0 (the foot, left open) to x1 (the head). side: how many chairs down each side. It leaves the floor inside the door clear.
+const LONG = { x0: -1.4, x1: 1.4, z: .95, w: .95, side: 4 };
 // Little menus to pick up: where each lies, which way it faces, and where a drink ordered from it is served.
 const at = (x, y, z, ry, drink) => ({ p: [x, y, z], ry, drink });
 export const MENUS = [
   ...BENCH.flatMap((t) => [at(3.81, .756, t + .19, -Math.PI / 2, [3.8, .751, t - .12]), at(4.18, .756, t - .19, Math.PI / 2, [4.18, .751, t + .14])]),
   ...ROUND.flatMap(([x, z, as]) => [as[0], as[2]].map((a) => at(x + Math.sin(a) * .33, .756, z + Math.cos(a) * .33, a, [x + Math.sin(a + .75) * .33, .751, z + Math.cos(a + .75) * .33]))),
-  ...[-1, 1].flatMap((s) => [.8, 2.0].map((d) => at(LONG.x + s * .27, .756, LONG.z0 + d, s * Math.PI / 2, [LONG.x + s * .3, .751, LONG.z0 + d + .32]))),
+  ...[-1, 1].flatMap((s) => [.8, 2.0].map((d) => at(LONG.x0 + d, .756, LONG.z + s * .27, s < 0 ? Math.PI : 0, [LONG.x0 + d + .32, .751, LONG.z + s * .3]))),
   ...[-1.8, 0, 1.8].map((x) => at(x + .22, 1.106, -1.88, 0, null)),
 ];
 export const ANCHOR = [0, 2.63, -3.86];
-export const PORTRAIT = { p: [4.925, 1.85, -2.95], ry: -Math.PI / 2, w: 1.024, h: .768 };
 // The hidden way to the Book Well: a piece of the back wall, by the bottles, with a porthole in it that turns.
 export const SECRET = { x0: -4.62, x1: -3.6, h: 2.45, port: [-4.12, 2.0, -3.96], end: -5.45 }; // end: how far back the little passage goes
 export const PLAYER = { p: [1.58, BAR.top + .215, -2.42], tip: -.3, w: .5, h: .34 }; // the bartender's music screen, facing the bottles
@@ -170,17 +169,17 @@ export function layout(mood = 'whiskey') {
   const round = (x, z, r = .55) => { b.lathe([[.0, .03], [.06, .03], [.27, .015], [.28, 0]].reverse(), 24, C.iron, { at: [x, 0, z] }); b.lathe([[.045, 0], [.045, .66], [.2, .705]], 16, C.iron, { at: [x, .02, z] }); b.lathe([[0, .705], [r * .5, .705], [r - .01, .705], [r + .008, .715], [r + .008, .738], [r - .004, .75], [r * .8, .75], [r * .55, .75], [r * .3, .75], [0, .75]], 44, 0x8a4a26, { ...GW, at: [x, 0, z] }); const q = r * .72; b.block(x - q, .7, z - q, x + q, .74, z + q); candle(x + .06, .75, z - .04); };
   for (const [cx, cz] of ROUND) round(cx, cz); for (const [cx, cz, as] of ROUND) for (const a of as) chair(cx + Math.sin(a) * .74, cz + Math.cos(a) * .74, a);
   { // the captain's table: planks on two turned legs
-    const { x, z0, z1, w, side } = LONG, L = z1 - z0, mid = (z0 + z1) / 2; for (let i = 0; i < 4; i++) soft(x + (i - 1.5) * w / 4, .725, mid, w / 4 - .003, .05, L, .01, 0x8a4a26, { ...GW, grain: 'z' }); b.span(x - w / 2 + .01, .7, z0 + .02, x + w / 2 - .01, .72, z1 - .02, C.dark, { ...W, step: .1, grain: 'z' });
-    for (const e of [-1, 1]) soft(x, .727, mid + e * (L / 2 + .004), w + .012, .06, .02, .006, C.brass, BR);
-    for (const z of [z0 + .55, z1 - .55]) { b.lathe([[.06, 0], [.1, .02], [.075, .08], [.06, .2], [.1, .33], [.1, .37], [.06, .47], [.075, .58], [.12, .62], [.12, .64]], 20, C.walnut, { ...W, grain: 'y', at: [x, .06, z] }); soft(x, .04, z, .66, .08, .13, .03, C.walnut, W); soft(x, .665, z, .74, .06, .12, .015, C.walnut, W); } soft(x, .2, mid, .06, .09, L - 1.1, .012, C.walnut, { ...W, grain: 'z' });
-    b.block(x - w / 2, .7, z0, x + w / 2, .74, z1); for (const d of [.42, 1.4, 2.38]) candle(x, .75, z0 + d);
-    for (let i = 0; i < side; i++) for (const s of [-1, 1]) chair(x + s * (w / 2 + .19), z0 + L * (i + .5) / side, s * Math.PI / 2); chair(x, z0 - .19, Math.PI);
-    b.add(new THREE.PlaneGeometry(4.2, 3.1, 44, 38).rotateX(-Math.PI / 2).rotateY(Math.PI / 2), 0xffffff, { mat: 'rug', ownUV: true, at: [x, .012, 1.85] });
+    const { x0, x1, z, w, side } = LONG, L = x1 - x0, mid = (x0 + x1) / 2; for (let i = 0; i < 4; i++) soft(mid, .725, z + (i - 1.5) * w / 4, L, .05, w / 4 - .003, .01, 0x8a4a26, GW); b.span(x0 + .02, .7, z - w / 2 + .01, x1 - .02, .72, z + w / 2 - .01, C.dark, { ...W, step: .1 });
+    for (const e of [-1, 1]) soft(mid + e * (L / 2 + .004), .727, z, .02, .06, w + .012, .006, C.brass, BR);
+    for (const x of [x0 + .55, x1 - .55]) { b.lathe([[.06, 0], [.1, .02], [.075, .08], [.06, .2], [.1, .33], [.1, .37], [.06, .47], [.075, .58], [.12, .62], [.12, .64]], 20, C.walnut, { ...W, grain: 'y', at: [x, .06, z] }); soft(x, .04, z, .13, .08, .66, .03, C.walnut, { ...W, grain: 'z' }); soft(x, .665, z, .12, .06, .74, .015, C.walnut, { ...W, grain: 'z' }); } soft(mid, .2, z, L - 1.1, .09, .06, .012, C.walnut, W);
+    b.block(x0, .7, z - w / 2, x1, .74, z + w / 2); for (const d of [.42, 1.4, 2.38]) candle(x0 + d, .75, z);
+    for (let i = 0; i < side; i++) for (const s of [-1, 1]) chair(x0 + L * (i + .5) / side, z + s * (w / 2 + .19), s < 0 ? Math.PI : 0); chair(x1 + .19, z, Math.PI / 2);
+    b.add(new THREE.PlaneGeometry(4.0, 2.75, 44, 38).rotateX(-Math.PI / 2), 0xffffff, { mat: 'rug', ownUV: true, at: [mid, .012, z] });
   }
 
   // ---------- a low lamp over each round table, and two ship's wheels of lanterns over the long one
   for (const [x, z] of ROUND) { dome(b, x, 1.98, z, 3.76); b.lamp(x, 2.0, z, 0xffc27a, 1.7, { spread: .1, pool: true }); }
-  for (const z of [1.15, 2.75]) { wheel(b, LONG.x, 3.02, z, 3.76); for (let i = 0; i < 5; i++) { const a = (i * 2 + 1) / 10 * Math.PI * 2; b.lamp(LONG.x + Math.cos(a) * .5, 2.62, z + Math.sin(a) * .5, 0xffbe74, .62, { spread: .1, pool: true }); } }
+  for (const x of [-.8, .8]) { wheel(b, x, 3.02, LONG.z, 3.76); for (let i = 0; i < 5; i++) { const a = (i * 2 + 1) / 10 * Math.PI * 2; b.lamp(x + Math.cos(a) * .5, 2.62, LONG.z + Math.sin(a) * .5, 0xffbe74, .62, { spread: .1, pool: true }); } }
 
   // ---------- left wall: lit cabinets over old trunks
   const cell = .58, rows = 4, y0 = 1.0, zEnd = 4.92; let z = -3.98; b.block(-5, 0, -4, -4.62, .97, 5); b.block(-5, .97, -4, -4.68, 3.4, 5, false);
@@ -191,7 +190,8 @@ export function layout(mood = 'whiskey') {
       z = z1; continue;
     }
     if (!n) { b.span(-5, .97, z, -4.74, 3.45, z + .6, C.dark, { ...W, grain: 'y' }); soft(-4.735, 2.2, z + .3, .03, 2.2, .46, .01, C.walnut, { ...W, grain: 'y' });
-      b.lathe([[.03, 0], [.055, .03], [.07, .1], [.1, .15]], 18, 0xffdfa6, { emit: 1.5, at: [-4.58, 2.22, z + .3] }); b.lathe([[0, -.04], [.024, -.03], [.034, .005]], 14, C.brass, { ...BR, at: [-4.58, 2.22, z + .3] }); tube([V(-4.72, 2.1, z + .3), V(-4.63, 2.1, z + .3), V(-4.58, 2.18, z + .3)], .01, C.brass, BR, 10); z += .6; continue; }
+      const own = z > 0 ? 'sconce:' : ''; // the one to the left of the screen tips, and works the wall over it: see COVER
+      b.lathe([[.03, 0], [.055, .03], [.07, .1], [.1, .15]], 18, 0xffdfa6, { mat: own + 'plain', emit: 1.5, at: [-4.58, 2.22, z + .3] }); b.lathe([[0, -.04], [.024, -.03], [.034, .005]], 14, C.brass, { mat: own + 'brass', at: [-4.58, 2.22, z + .3] }); tube([V(-4.72, 2.1, z + .3), V(-4.63, 2.1, z + .3), V(-4.58, 2.18, z + .3)], .01, C.brass, { mat: own + 'brass' }, 10); z += .6; continue; }
     const z1 = z + n * cell; for (let i = 0; i <= n; i++) b.box(-4.84, y0 + rows * cell / 2, z + i * cell, .28, rows * cell + .06, .05, C.dark, { ...W, grain: 'y' }); for (let r = 0; r <= rows; r++) b.span(-4.98, y0 + r * cell - .025, z, -4.695, y0 + r * cell + .025, z1, C.dark, { ...W, grain: 'z' });
     for (let i = 0; i < n; i++) for (let r = 0; r < rows; r++) {
       const lit = rnd() < .74, zc = z + (i + .5) * cell, yc = y0 + r * cell; b.box(-4.985, yc + cell / 2, zc, .02, cell, cell, lit ? pick([0xf0a060, 0xe89558, 0xffb878]) : 0x5a4a44, { emit: lit ? .5 : .02, house: true, step: .1 });
@@ -199,8 +199,8 @@ export function layout(mood = 'whiskey') {
     }
     z = z1;
   }
-  // ---------- the piece of wall over the screen (`cover:`, which slides up behind the board above it), the posts it runs between, and its button (`knob:`)
-  { const { x, z, w, y0, y1, picture: q, button: [bx, by, bz] } = COVER, P = { ...W, mat: 'cover:wood', grain: 'y' }, PB = { mat: 'cover:brass' }, e = w / 2 + .055, on = (X, y, t, a, h, d, r, c, o) => soft(X, y, t, a, h, d, r, c, o);
+  // ---------- the piece of wall over the screen (`cover:`, which slides up behind the board above it), and the posts it runs between
+  { const { x, z, w, y0, y1, picture: q } = COVER, P = { ...W, mat: 'cover:wood', grain: 'y' }, PB = { mat: 'cover:brass' }, e = w / 2 + .055, on = (X, y, t, a, h, d, r, c, o) => soft(X, y, t, a, h, d, r, c, o);
     for (const s of [-1, 1]) b.span(-4.72, .98, z + s * e - .045, -4.49, 3.06, z + s * e + .045, C.walnut, { ...W, step: .16, grain: 'y' });
     b.span(-4.525, 3.05, z - e - .045, -4.49, 3.4, -.5, C.walnut, { ...W, step: .12, grain: 'z' }); b.span(-4.525, 3.05, -.5, -4.49, 4, z + e + .045, C.walnut, { ...W, step: .12, grain: 'z' }); for (const s of [-1, 1]) b.span(-4.72, 3.05, z + s * e - .045, -4.5, s < 0 ? 3.4 : 4, z + s * e + .045, C.walnut, { ...W, grain: 'y' });
     on(-4.485, 3.075, z, .05, .06, w + .24, .014, C.mid, { ...W, grain: 'z' }); on(-4.48, 3.118, z, .022, .014, w + .2, .005, C.brass, BR); on(-4.605, .967, z, .24, .036, w + .24, .012, C.mid, { ...GW, grain: 'z' });
@@ -208,9 +208,7 @@ export function layout(mood = 'whiskey') {
     for (const s of [-1, 1]) { const t = z + s * .95, hh = 1.42, ww = .38, m = 2.06; for (const k of [-1, 1]) { on(x + .017, m + k * hh / 2, t, .018, .024, ww + .024, .006, 0x5e3921, { ...P, grain: 'z' }); on(x + .017, m, t + k * ww / 2, .018, hh, .024, .006, 0x5e3921, P); } }
     for (const s of [-1, 1]) { on(x + .025, q.y + s * (q.h / 2 + .025), z, .042, .06, q.w + .11, .012, C.brass, PB); on(x + .025, q.y, z + s * (q.w / 2 + .025), .042, q.h + .1, .06, .012, C.brass, PB); }
     const ly = q.y + q.h / 2 + .115; b.add(new THREE.CapsuleGeometry(.015, .57, 4, 12), C.brass, { ...PB, at: [x + .044, ly, z, Math.PI / 2] }); b.add(new THREE.CapsuleGeometry(.008, .54, 4, 8), 0xffe2ac, { mat: 'cover:plain', emit: 1.5, at: [x + .044, ly - .0125, z, Math.PI / 2] }); // the picture light, flat enough to slide up past the board
-    for (const s of [-.29, -.1, .1, .29]) b.lamp(x + .2, ly - .04, z + s, 0xffc27a, .34, { spread: .03, pool: true, only: 'cover:' });
-    const at = (g, X, c, o) => b.add(g, c, { ...o, at: [bx + X, by, bz, 0, Math.PI / 2, 0] }); at(new RoundedBoxGeometry(.21, .3, .024, 2, .01), 0, C.brass, BR); at(new THREE.TorusGeometry(.05, .009, 10, 32).translate(0, .06, 0), .014, 0xf0c46a, BR);
-    b.add(lathe([[.041, 0], [.041, .012], [.034, .02], [.018, .025], [0, .026]], 28).rotateX(Math.PI / 2).rotateY(Math.PI / 2), 0xb8322a, { mat: 'knob:anchor', at: [bx + .012, by + .06, bz] }); }
+    for (const s of [-.29, -.1, .1, .29]) b.lamp(x + .2, ly - .04, z + s, 0xffc27a, .34, { spread: .03, pool: true, only: 'cover:' }); }
   b.span(-5, 3.36, -4, -4.7, 4, 5, C.dark, { ...W, grain: 'z' }); b.span(-5, .92, -4, -4.62, .98, 5, C.mid, { ...GW, grain: 'z' }); b.span(-5, 0, -4, -4.68, .92, 5, C.dark, { ...W, grain: 'z' });
   for (let t = -3.68, i = 0; t < 4.9; t += .62, i++) for (const y of [.27, .69]) { soft(-4.68, y, t, .08, .38, .58, .02, pick([C.leather, 0x7c4a2c, 0x5c3524]), { mat: 'leather' }); for (const s of [-1, 1]) { soft(-4.642, y, t + s * .25, .012, .37, .035, .004, C.brass, BR); } soft(-4.635, y + .05, t, .02, .035, .1, .008, C.brass, BR); }
 
@@ -260,8 +258,7 @@ export function layout(mood = 'whiskey') {
 
   goose(kit(4.2, -3.92, 0), 2.76); b.lamp(4.2, 2.64, -3.66, 0xffc98a, .7);
 
-  // ---------- the portrait's frame, with its own little light, and a porthole by the back bar
-  { const [x, y, z] = PORTRAIT.p, w = PORTRAIT.w, h = PORTRAIT.h; for (const s of [-1, 1]) { soft(x, y + s * (h / 2 + .03), z, .05, .07, w + .14, .012, C.brass, BR); soft(x, y, z + s * (w / 2 + .03), .05, h + .12, .07, .012, C.brass, BR); } soft(x - .14, y + h / 2 + .16, z, .035, .026, .4, .012, C.brass, BR); tube([V(x, y + h / 2 + .05, z), V(x - .05, y + h / 2 + .19, z), V(x - .14, y + h / 2 + .17, z)], .008, C.brass, BR, 8); for (const s of [-.28, .28]) b.lamp(x - .32, y + h / 2 + .08, z + s, 0xffd9a0, .6); }
+  // ---------- a porthole by the back bar
   // That porthole's ring turns (`wheel:`), and the wall round it swings in (`flap:`) to a short passage. Shut, it is flush with the rest.
   { const { x0, x1, h, port: [px, py, pz], end } = SECRET, w = x1 - x0, old = 0x6b4a34, L = x0 - .24, R = x1 + .14, P = { ...W, mat: 'flap:wood', grain: 'y' };
     b.add(new THREE.TorusGeometry(.33, .045, 10, 40), C.brass, { mat: 'wheel:brass', at: [px, py, pz] }); for (let k = 0; k < 8; k++) b.add(new THREE.SphereGeometry(.014, 8, 6), 0xf0c46a, { mat: 'wheel:brass', at: [px + Math.cos(k * .785) * .33, py + Math.sin(k * .785) * .33, pz + .045] });

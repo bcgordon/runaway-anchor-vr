@@ -4,7 +4,7 @@ import { TUNES } from './house.js';
 
 // The music player behind the bar, for whoever is tending it, by the turntable in the listening room, and by the one in the office. Plays the house tunes, or the visitor's own Plex music.
 // How much gets through the walls, by where it was started. The bar and the listening room share one sound system; the office has its own.
-const HEARD = { house: { bar: 1, pit: 1, office: .22, landing: .16, berth: .3, well: .2 }, office: { office: 1, bar: .22, landing: .06, pit: .06, berth: .04, well: .12 } };
+const HEARD = { house: { bar: 1, pit: 1, office: .22, landing: .16, berth: .3, well: .2, shell: .1, patio: .06, lodge: .06, course: .06 }, office: { office: 1, bar: .22, landing: .06, pit: .06, berth: .04, well: .12, shell: .3, patio: .16, lodge: .16, course: .16 } };
 export function music(screen, { say, hushVideo }) {
   const ui = panel(1500, 1020), el = new Audio(); el.preload = 'auto'; screen.material.map = ui.map; Object.assign(screen.userData, { kind: 'panel', rows: ui.rows });
   const house = { title: 'House tunes', songs: true, load: async (s, n) => ({ items: TUNES.slice(s, s + n), total: TUNES.length }) };
