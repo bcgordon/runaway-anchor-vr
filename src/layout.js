@@ -35,7 +35,7 @@ export const PORT = { y: 1.78, r: .36 };
 export const CABINETS = BENCH.slice(1).map((z) => ({ p: [4.888, 1.61, z - .775], w: .62, h: .84 })); // bottles behind glass, between the bench tables
 // How strong each kind of light is, each worked out ahead of time into its own file in light/: `npm run bake -- bar <mood>`.
 export const MOODS = moods({
-  evening: { lamps: 1.05, sea: .35, rays: .2 },
+  whiskey: { lamps: .17, pool: .55, house: .03, sea: .45, rays: .4, print: .4 },
   sunrays: { lamps: .72, sea: 2.1, rays: 1.25, dim: [.95, .97, .97] },
   late: { lamps: .12, sea: .95, rays: .4 },
   last: { lamps: .07, pool: .55, house: .02, sea: .03, print: .24 }, // print: how bright the signs and menus are
@@ -54,7 +54,7 @@ function pierced(w, h, hx, hy, r, rings = 7) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); return g;
 }
 
-export function layout(mood = 'evening') {
+export function layout(mood = 'whiskey') {
   const b = new Baker(), power = MOODS[mood], lamp = b.lamp, house = power.house ?? 1; b.lamp = (x, y, z, c, p, o) => lamp.call(b, x, y, z, c, p * (o?.pool && power.pool || power.lamps) * (o?.house ? house : 1), o); // house: the big lights, which go off at last call. pool: the low lamps over the bar and tables, which stay on
   { const add = b.add, tint = (c, o) => (power.water && o.mat === 'ghost' && !o.lit ? new THREE.Color(c).multiply(new THREE.Color(...power.water)) : c); b.add = (g, c, o = {}) => add.call(b, g, tint(c, o), o.emit && !o.sea ? { ...o, emit: o.emit * (o.mat === 'ghost' && !o.lit ? power.sea : (.35 + .65 * power.lamps) * (o.house ? house : 1)) } : o); } // sea: already set for the mood. lit: a stand-in for a lamp, not for the sea
   const seats = []; let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (a) => a[Math.floor(rnd() * a.length)];

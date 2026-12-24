@@ -14,10 +14,14 @@ const MOOD = process.argv[3], MOODS = Object.keys(PLACES[SCENE]().moods || {}); 
 const PLACE = PLACES[SCENE](MOOD);
 
 const EXPOSURE = PLACE.exposure || 2, SHADOW = 6, FILL = PLACE.fill || [.035, .03, .032], DEEP = PLACE.deep || 1, RAYS = Number(process.env.RAYS || 72);
+const TONE = PLACE.moods?.[MOOD].tone; if (TONE) for (const l of PLACE.b.lamps) l.c = l.c.map((v, i) => v * TONE[i]); // a lighting can give every lamp its own colour
 const { b, sun, sky, selfLit: skip } = PLACE, parts = b.merge(), names = Object.keys(parts);
 let NV = 0; const start = {}; for (const n of names) { start[n] = NV; NV += parts[n].pos.length / 3; }
 const pos = new Float32Array(NV * 3), nor = new Float32Array(NV * 3), mix = new Float32Array(NV * 4), idxs = [];
 for (const n of names) { const p = parts[n], s = start[n]; pos.set(p.pos, s * 3); nor.set(p.nor, s * 3); mix.set(p.mix, s * 4); if (!n.startsWith('cover:')) for (const i of p.idx) idxs.push(i + s); } // the wall that comes down over the screen is lit where it ends up, but throws no shadow, since it is not always there
+// Amber lamps on teal paint give olive green. So where the lamps have a tone, anything cooler than it is warm goes most of the way to a warm grey.
+// What stands out in the water (the submarine and the reef past the bar's portholes) turns amber with the sea instead, the way src/sea/honey.js does it.
+if (TONE) for (let v = 0; v < NV; v++) { const c = mix.subarray(v * 4, v * 4 + 3); if (PLACE.moods[MOOD].honey && mix[v * 4 + 3] && skip?.(pos[v * 3], pos[v * 3 + 2])) { const l = .3 * c[0] + .5 * c[1] + .2 * c[2]; c.set([.72 * l + .35 * l * l, .17 * l + .17 * l * l, .01 * l * l]); continue; } if (Math.max(c[1], c[2]) <= c[0]) continue; const l = .35 * c[0] + .45 * c[1] + .2 * c[2]; [1.25, 1, .8].forEach((k, i) => { c[i] += (l * k - c[i]) * .8; }); }
 // the colour of these lives in their pictures, so give the bounce a fair average
 const AVG = { rug: [.3, .1, .05], books: [.2, .11, .07], quilt: [.5, .3, .18] }; for (const [k, c] of Object.entries(AVG)) if (parts[k]) for (let i = start[k]; i < start[k] + parts[k].pos.length / 3; i++) mix.set(c, i * 4);
 

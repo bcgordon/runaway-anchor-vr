@@ -8,12 +8,12 @@ import { moods } from '../moods.js';
 
 // How strong each kind of light is. Each mood has its own file in src/light, so after a change here run `npm run bake -- berth <mood>`.
 export const MOODS = moods({
-  evening: { lamps: 1.05, sea: .3, rays: .2 },
+  whiskey: { lamps: .16, pool: .4, sea: .5, rays: .4 },
   sunrays: { lamps: .3, sea: 3, rays: 1.6, dim: [1, 1, 1] },
   late: { lamps: .08, pool: .28, sea: 1, rays: .45 },
   last: { lamps: .03, pool: .36, sea: .03 }, // pool: the reading lamp, and the little lights round the arch
 });
-export function berth(mood = 'evening') {
+export function berth(mood = 'whiskey') {
   const power = MOODS[mood], t = nookTools(power), { b, kit, RB, L, on, mat } = t, water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1)), R = 1.5, CY = 1.02, Z0 = -2.15, Z1 = 1.75, BED = .52, FRONT = -.42, pale = 0xb98350, HOLE = 1.0, WY = 1.36;
   // the barrel, plank by plank
   const n = 34; for (let i = 0; i < n; i++) { const a = -.72 + (i + .5) / n * (Math.PI + 1.44), w = R * (Math.PI + 1.44) / n; b.add(new THREE.BoxGeometry(.05, w - .006, Z1 - Z0, 1, 1, 26), i % 3 ? 0x8a5a36 : 0x7d4f2e, { ...W, grain: 'z', at: [Math.cos(a) * (R + .025), CY + Math.sin(a) * (R + .025), (Z0 + Z1) / 2, 0, 0, a] }); }
