@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { tools, K, V, W, G, BR } from './kit.js';
 import { moods } from '../moods.js';
+import { recordPlayer } from '../players.js';
 import { shipLantern, goose } from '../fixtures.js';
 import { instrument, amp, INSTRUMENTS } from '../instruments.js';
 import { typewriter as machine, MACHINES } from '../typewriters.js';
@@ -105,7 +106,7 @@ export function office(mood = 'sunrays') {
   // ---- the dresser, with a record player that works, the screen that runs it, and a model boat. deck.js does the moving.
   { const o = spot(P.dresser), { p } = o; p(new THREE.BoxGeometry(1.24, .67, .4, 9, 5, 3), [0, .335, 0], deep, G); old.moulding(p, 1.24, -.2, .2, 0, old.PLINTH, wood); p(new THREE.BoxGeometry(1.252, .008, .412, 9, 1, 3), [0, .084, 0], K.brass, BR); old.moulding(p, 1.24, -.2, .2, .642, old.CORNICE, wood); p(RB(1.3, .03, .44, .008, 1), [0, .685, 0], wood, G); for (let i = 0; i < 3; i++) { old.drawer(p, (i - 1) * .39, .56, .201, .36, .13); old.panel(p, (i - 1) * .39, .29, .201, .36, .37); p(new THREE.SphereGeometry(.012, 10, 8), [(i - 1) * .39 + (i < 1 ? .15 : -.15), .3, .222], K.brass, BR); } for (const s of [-1, 1]) old.turned(p, s * .597, .09, .196, [[.015, 0], [.015, .03], [.01, .04], [.014, .27], [.01, .5], [.015, .51], [.015, .55]], wood, G, 8);
     o.block(-.66, -.22, .66, .22, .7);
-    const s = .85, lx = -.37, [x, z] = o.at(lx, 0), [rx, rz] = o.at(lx - .06 * s, 0); t.turntable(x, .7, z, P.dresser[2], s, false); arm = t.tonearm(x, .7, z, P.dresser[2], s); record = { p: [rx, .7 + .142 * s, rz], s };
+    const s = .85, [x, z] = o.at(-.37, 0); ({ arm, record } = recordPlayer(t, 'type', x, .7, z, P.dresser[2], s));
     { const w = .45, h = .306, tip = -.3, sx = .155, sz = -.03, y = .7 + .185, q = o.kit(sx, y, sz), r = [tip, 0, 0], back = (d) => [0, Math.sin(tip) * d, -Math.cos(tip) * d]; q(RB(w + .04, h + .04, .026, .011), back(.018), K.walnut, G, r); q(RB(w + .012, h + .012, .01, .004, 1), back(.005), K.brass, BR, r); q(RB(.05, .16, .03, .008), [0, -.095, -.075], K.brass, BR, [-.12, 0, 0]); q(RB(.22, .016, .16, .007), [0, -.177, -.05], K.brass, BR); const [a, c] = o.at(sx, sz); screen = { p: [a, y, c], r: [tip, P.dresser[2]], w, h }; }
     const boat = o.kit(.52, .7, .02, .25, .5); boat(new THREE.SphereGeometry(.2, 18, 8, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(1, .32, .3), [0, .1, 0], 0x8a3324); boat(new THREE.CircleGeometry(.2, 24).rotateX(-Math.PI / 2).scale(1, 1, .3), [0, .1, 0], K.light, W); boat(new THREE.CylinderGeometry(.005, .007, .5, 8), [.02, .35, 0], K.mid, W); const sail = (pts) => { const s = new THREE.Shape(); pts.forEach(([q, y]) => s.lineTo(q, y)); return new THREE.ExtrudeGeometry(s, { depth: .003, bevelEnabled: false }); }; boat(sail([[0, 0], [-.2, .02], [0, .42]]), [.01, .16, 0], K.cream); boat(sail([[0, 0], [.16, 0], [0, .34]]), [.03, .15, 0], K.cream); boat(RB(.14, .02, .08, .005, 1), [0, .01, 0], K.dark, W); }
 
