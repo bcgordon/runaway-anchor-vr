@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { person } from './friend.js';
-import { ROWS, parse, write } from './looks.js';
+import { PAGES, ROWS, parse, write } from './looks.js';
 import { memory } from './link.js';
 import { INK } from './panel.js';
 
@@ -11,9 +11,10 @@ export function looks(renderer, { changed }) {
   let look = parse(saved.get()) ? saved.get() : '', draft = parse(look), shot = '', busy = false; const picture = Object.assign(document.createElement('canvas'), { width: W, height: H }), listeners = new Set();
   const L = {
     picture, get look() { return look; },
-    get now() { return (draft ||= { ...Object.fromEntries(ROWS.map((r) => [r.key, any(r)])), beard: 'none' }); }, // somewhere to start from: anybody
+    get now() { return (draft ||= { ...Object.fromEntries(ROWS.map((r) => [r.key, any(r)])), beard: 'none', glasses: 'none', ears: 'none' }); }, // somewhere to start from: anybody
     set(key, value) { L.now[key] = value; L.keep(); }, keep() { look = write(L.now); saved.set(look); snap(); tell(); changed(); }, clear() { look = ''; draft = null; saved.set(''); tell(); changed(); },
     step(key, by) { const { of } = ROWS.find((r) => r.key === key), i = of.findIndex(([k]) => k === L.now[key]); L.set(key, of[(i + by + of.length) % of.length][0]); },
+    page: 0, turn(i) { L.page = i; tell(); }, // the stand shows the choices on two pages
     onChange(f) { listeners.add(f); }, snap,
   };
   const tell = () => { for (const f of listeners) f(); };
@@ -35,8 +36,9 @@ const named = (r, k) => r.of.find(([o]) => o === k), hex = (c) => `#${c.toString
 // On the stand: your picture, and a row for each choice with an arrow on either side.
 export function drawLooks(ui, L, done) {
   ui.box(36, 36, 384, 474, INK.gold, 14); ui.g.drawImage(L.picture, 48, 48, W, H); ui.button('Done', 36, 540, 384, 120, () => { L.keep(); done(); }, { size: 52, on: true }); ui.button('Be one of the crew', 36, 684, 384, 110, () => { L.clear(); done(); }, { size: 38 });
-  ROWS.forEach((r, i) => {
-    const y = 36 + i * 129, [, name, color] = named(r, L.now[r.key]); ui.text(r.name, 460, y + 30, { size: 34, weight: 400, color: INK.soft }); ui.button('‹', 460, y + 42, 100, 76, () => L.step(r.key, -1), { size: 60 }); ui.button('›', 984, y + 42, 100, 76, () => L.step(r.key, 1), { size: 60 });
+  PAGES.forEach((name, i) => ui.button(name, 460 + i * 318, 36, 306, 92, () => L.turn(i), { size: 44, on: L.page === i }));
+  ROWS.filter((r) => r.page === L.page).forEach((r, i) => {
+    const y = 144 + i * 132, [, name, color] = named(r, L.now[r.key]); ui.text(r.name, 460, y + 30, { size: 34, weight: 400, color: INK.soft }); ui.button('‹', 460, y + 42, 100, 76, () => L.step(r.key, -1), { size: 60 }); ui.button('›', 984, y + 42, 100, 76, () => L.step(r.key, 1), { size: 60 });
     if (color === undefined) ui.text(name, 772, y + 97, { size: 48, align: 'center', max: 390 }); else { ui.box(592, y + 46, 360, 68, INK.cream, 14); ui.box(597, y + 51, 350, 58, hex(color), 10); }
   });
 }
@@ -44,7 +46,7 @@ export function drawLooks(ui, L, done) {
 // On the page: the same choices as buttons.
 export function lookCard(L, box) {
   const make = (tag, o = {}, ...kids) => { const e = Object.assign(document.createElement(tag), o); e.append(...kids); return e; }, inputs = [];
-  L.picture.setAttribute('role', 'img'); L.picture.setAttribute('aria-label', 'How you look'); box.append(L.picture);
+  L.picture.setAttribute('role', 'img'); L.picture.setAttribute('aria-label', 'How you look'); box.append(make('div', { className: 'mirror' }, L.picture));
   for (const r of ROWS) box.append(make('fieldset', {}, make('legend', { textContent: r.name }), ...r.of.map(([k, name, color]) => { const input = make('input', { type: 'radio', name: `look-${r.key}`, value: k }), face = make('span', { textContent: color === undefined ? name : '' }); if (color !== undefined) { input.setAttribute('aria-label', name); face.title = name; face.className = 'swatch'; face.style.background = hex(color); } input.addEventListener('change', () => L.set(r.key, k)); inputs.push([input, r.key]); return make('label', {}, input, face); })));
   box.append(make('div', { className: 'pair' }, make('button', { type: 'button', id: 'look-done', textContent: 'Done' }), make('button', { type: 'button', id: 'look-crew', className: 'plain', textContent: 'Be one of the crew' })));
   const show = () => { if (!box.hidden) for (const [input, key] of inputs) input.checked = L.now[key] === input.value; }; L.onChange(show);
