@@ -23,12 +23,22 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 | Pick things up | Reach for any drink, or the two otters in the office, and hold the grip or the trigger; from further off, point and hold the trigger. Let go to put it down. Drinks come with you from room to room. | Click an otter to look at it up close |
 | Music in the office | Press play on the little screen by the record player | Same |
 | Your Mac on the office computer | Press Connect my Mac on its screen, then follow the two lines it shows | Same |
+| Have a friend over | Press *Invite a friend* on the small stand in the lobby, across from the lighting dial | The Meet a friend button |
 | Music controls in the listening room | A or X opens and closes them | The Music button, or click the turntable |
 
 ## Videos and music
 The wall and the music player play from the visitor's own Plex, the same library myStereo uses. Pressing *Sign in to Plex* shows a short code to type at plex.tv/link on a phone. The sign-in is kept in that browser only. **There is no account, key or address in this code, and none should be added.** Before anyone signs in there is a sample film and three house tunes, all made for this bar (`scripts/tunes.py` writes the tunes).
 - `src/plex.js`: signing in, finding the server, and asking it for things. `src/wall.js`: the wall screen. `src/music.js`: the player. `src/panel.js`: buttons and lists drawn on a screen.
 - Files a browser can't play are converted by the Plex server on the way.
+
+## A friend in the lobby
+Two people can meet in the lobby and talk, one of them or both in a headset. Press *Invite a friend* on the stand, or *Meet a friend* on the page. You get a link and a ten-letter code, made fresh each time. Your friend opens the link, or types the code under *Meet a friend* on the page, and knocks. A bell rings, and they come in only if you let them.
+- You see each other's head, chest and hands. Someone on a laptop walks with the keyboard, and their hands hang at their sides. The mouth moves with the voice.
+- You see and hear each other in the lobby only. In any other room your voice and your movements are not sent, and your friend isn't told where you are.
+- **Turn on the microphone on the page before you go into VR**, the first time. A browser can't show its question inside a headset. After that the stand can do it by itself.
+- Voices and movements go straight from one to the other, encrypted (WebRTC), and nothing is recorded. The introduction works the way the office Mac's does, through the free public PeerJS server and locked with a key made from the code. **There is no account or key here.** There is also no relay yet, so two homes whose internet connections block direct calls can't reach each other. On one Wi-Fi it should always work.
+- `src/meet.js`: the invitation, the door and the connection. `src/voice.js`: the voice, placed around you in a headset and played as an ordinary call on a screen, so the browser can cancel the echo. `src/friend.js`: the person you see. `src/stand.js`: the stand and the card on the page. `TOGETHER` in `src/main.js` lists the rooms you share.
+- The people are our own low-poly designs, in `scripts/crew/people.js`. After a change there, run `npm run crew` to shape and light them again. Whoever invites is the captain; a guest is one of the other five.
 
 ## A Mac on the office computer
 The office computer can show a Mac's screen, live. In the office, press *Connect my Mac*: it shows an address and a code. On the Mac, open that address (`/mac` on this site) in Chrome, type the code, press *Share my screen* and pick a screen. The first time, macOS asks to let Chrome record the screen. After that the office remembers the code, so only the button on the Mac is needed. Keep both on the same Wi-Fi.
@@ -61,4 +71,4 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 `npm install`, then `npm run dev`. A headset only allows VR on an https address, so test there from the published page. Add `#bar`, `#pit`, `#landing` or `#office` to the address to start there.
 
 ## Checking it
-`npm run check` puts on a pretend Quest 3 (iwer, Meta's emulator) and goes through every room with the controllers: seat heights, thumbsticks, the branch and the elevator, drinks, every room's lights, the hidden nooks, music, and a pretend Mac on the office computer. Add a word from a heading to run just that part: `npm run check -- lights`. It needs [Playwright](https://playwright.dev) with Chromium, which is not installed with the rest. It does not replace a look in a real headset.
+`npm run check` puts on a pretend Quest 3 (iwer, Meta's emulator) and goes through every room with the controllers: seat heights, thumbsticks, the branch and the elevator, drinks, every room's lights, the hidden nooks, music, a pretend Mac on the office computer, and a friend on a pretend laptop. Add a word from a heading to run just that part: `npm run check -- lights`. It needs [Playwright](https://playwright.dev) with Chromium, which is not installed with the rest. It does not replace a look in a real headset.

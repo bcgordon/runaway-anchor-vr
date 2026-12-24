@@ -4,7 +4,7 @@ body { margin: 0; overflow: hidden; background: #1c110b; color: #fbf6ec; font: 1
 #view canvas { position: fixed; inset: 0; display: block; touch-action: none; cursor: grab; outline: none; }
 #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 20px; background: #1e3f5c; font-size: 22px; }
 #loading img { width: 180px; background: #fbf6ec; border-radius: 50%; }
-.ready #loading, .vr #bar { display: none; }
+.ready #loading, .vr #bar, .vr #meet { display: none; }
 #bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 12px 20px; background: #1e3f5c; border-top: 4px solid #f0d396; }
 #bar p { margin: 0; flex: 1 1 280px; }
 button { font: 700 20px Lato, sans-serif; min-height: 48px; padding: 8px 24px; border: 0; border-radius: 6px; background: #f0d396; color: #1e3f5c; cursor: pointer; }
@@ -14,3 +14,19 @@ button:focus-visible, canvas:focus-visible { outline: 3px solid #fff; outline-of
 #places button { font-size: 18px; min-height: 44px; padding: 6px 16px; background: #16324a; color: #fbf6ec; border: 2px solid #f0d396; }
 #places button[aria-current] { background: #f0d396; color: #1e3f5c; }
 #places button:disabled { opacity: .5; cursor: default; }
+[hidden] { display: none !important; }
+#meet { position: fixed; right: 20px; top: 20px; width: min(400px, calc(100vw - 40px)); max-height: calc(100vh - 40px); overflow: auto; padding: 20px 24px; background: #1e3f5c; border: 4px solid #f0d396; border-radius: 10px; }
+#meet h2 { margin: 0 44px 8px 0; font: 400 26px/1.25 'Special Elite', Courier, monospace; }
+#meet p { margin: 0 0 14px; }
+#meet p:empty, #meet-do:not(:has(button:not([hidden]))) { display: none; }
+#meet label { display: grid; gap: 4px; margin-bottom: 14px; font-weight: 700; }
+#meet input { width: 100%; min-height: 48px; padding: 8px 12px; font: 400 20px Lato, sans-serif; color: #14293b; background: #fbf6ec; border: 2px solid #f0d396; border-radius: 6px; }
+#meet input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+#meet-code { text-transform: uppercase; letter-spacing: .06em; }
+#meet-invite { width: 100%; margin-bottom: 20px; }
+#meet-link { margin-bottom: 10px; }
+#meet-out p { margin-top: 14px; }
+#meet-big { font-size: 26px; letter-spacing: .06em; color: #f0d396; }
+#meet-do { display: flex; flex-wrap: wrap; gap: 10px; }
+#meet .plain { background: #16324a; color: #fbf6ec; border: 2px solid #f0d396; }
+#meet-shut { position: absolute; right: 10px; top: 10px; min-height: 44px; width: 44px; padding: 0; background: none; color: #fbf6ec; }
