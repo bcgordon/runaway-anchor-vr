@@ -15,7 +15,7 @@ export const SPOT = new THREE.Vector3(0, BAR.top + .012, -2.06);      // where a
 export const ROOMS = [[-5, -4, 5, 5]];
 export const WALL_MENU = { p: [-4.66, 2.028, .39], ry: Math.PI / 2, w: 2.5, h: 1.915, strip: .184 }; // built in among the bottle cabinets; the strip along the bottom holds its buttons
 // The piece of wall that comes down over that screen: how far it stands from the wall, how wide and tall it is, and the picture on it. lamp: where the wall lamp to its left is fixed on; that lamp works it.
-export const COVER = { x: -4.58, z: WALL_MENU.p[2], w: 2.7, y0: .985, y1: 3.1, rise: 2.085, picture: { y: 2.01, w: .87, h: 1.0875 }, lamp: [-4.72, 2.1, 2.14] };
+export const COVER = { x: -4.58, z: WALL_MENU.p[2], w: 2.7, y0: .985, y1: 3.1, rise: 2.085, picture: { y: 2.01, w: .78, h: 1.17 }, lamp: [-4.72, 2.1, 2.14] };
 const BENCH = [-.9, .65, 2.2, 3.75], Q = Math.PI / 4, ROUND = [[-3.35, .95, [Q, 3 * Q, 5 * Q, 7 * Q]], [-3.15, 3.6, [Q, 3 * Q, 5 * Q, 7 * Q]], [1.95, 2.97, [2 * Q, 4 * Q, 6 * Q]]]; // tables along the window, and round ones with the angles of their chairs
 // The captain's table: a long one across the room, along the bar, from x0 (the foot, left open) to x1 (the head). side: how many chairs down each side. It leaves the floor inside the door clear.
 const LONG = { x0: -1.4, x1: 1.4, z: .95, w: .95, side: 4 };

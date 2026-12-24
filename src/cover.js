@@ -5,13 +5,13 @@ import { COVER } from './layout.js';
 import { press, tune } from './sounds.js';
 
 // The piece of wall that comes down over the bar's big screen, with a picture on it. The wall lamp to its left works it: it tips, like a lever.
-// Its shapes and light are part of the room (layout.js, `cover:`). To hang another picture (4 by 5), change runaway.svg.
+// Its shapes and light are part of the room (layout.js, `cover:`). To hang another picture (2 by 3), change poster.webp.
 const kept = memory('runaway-anchor-cover'), MS = 2400, gentle = (t) => t * t * (3 - 2 * t);
 
 export function cover(place, picture, { say, over, calm, hide, done }) {
   const { x, z, w, y0, y1, rise, picture: q, lamp: at } = COVER, { cover: wall, sconce } = place.pieces;
   const hang = (map, W, H, y, o = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map, ...o })); m.position.set(x + .03, y, z); m.rotation.y = Math.PI / 2; wall.add(m); return m; }, art = []; // always bright: it has its own light
-  { const [c, g] = canvas(1040, 1300); g.drawImage(picture, 0, 0, 1040, 1300); art.push(hang(texture(c), q.w, q.h, q.y)); }
+  { const [c, g] = canvas(1024, 1536); g.drawImage(picture, 0, 0, 1024, 1536); art.push(hang(texture(c), q.w, q.h, q.y)); }
 
   const box = (geo, kind, data) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false })); m.userData = { kind, ...data }; place.group.add(m); return m; };
   const size = new THREE.Vector3(.28, .36, .26), lamp = box(new THREE.BoxGeometry(...size), 'cover', { size }); lamp.position.set(at[0] + .13, at[1] + .11, at[2]); place.hits.push(lamp);
