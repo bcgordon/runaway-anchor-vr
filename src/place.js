@@ -6,6 +6,7 @@ import * as nk from './nookpics.js';
 import { deep } from './deep.js';
 import { PLACES } from './places/index.js';
 import { hangPictures } from './room.js';
+import { playerTop } from './playertops.js';
 import { openWater } from './outside.js';
 import { allRound, throughWindow, pastPortholes, behindAnchor, ridePast, inHelmet, overhead } from './sea/life.js';
 import { honeyed } from './sea/honey.js';
@@ -16,6 +17,7 @@ const packed = import.meta.glob('./light/*.bin', { query: '?inline', import: 'de
 export const openLights = () => Promise.all(Object.entries(packed).map(async ([k, data]) => { const raw = Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0)); lights[k] = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }));
 const once = (f) => { let v; return () => (v ??= f()); };
 const TEX = {
+  top_oym: once(() => playerTop('oym')), top_type: once(() => playerTop('type')),
   books: once(nk.books), quilt: once(nk.quilt), print: once(nk.print),
   wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), rug: once(paint.rug), clubRug: once(pic.clubRug), persian: once(pic.persian), sleeves: once(pic.sleeves), spines: once(pic.spines),
   sand: once(() => pic.speck(.16, 5000, 2.2)), bark: once(() => paint.wood(16, .3)), sea: once(() => deep({ W: 512, H: 512, wreck: false })), reef: once(() => deep({ mirror: true, sun: .5 })), open: once(() => deep({ mirror: true, sun: .5, reef: false })), beams: once(pic.beams),
@@ -24,6 +26,7 @@ const TEX = {
 const SURFACES = { // map: texture. shine: how much of the room it reflects. blur: how soft that reflection is
   wood: { map: 'wood' }, floor: { map: 'floor' }, gloss: { map: 'wood', shine: .16, blur: 2.5 }, velvet: { map: 'velvet' }, leather: { shine: .07 }, hide: { shine: .1, blur: 3 }, plain: {}, glass: { shine: .22 }, brass: { shine: .42 }, metal: { shine: .35 }, anchor: { shine: .1 },
   vinyl: { shine: .16 }, rug: { map: 'rug' }, sleeves: { map: 'sleeves' }, spines: { map: 'spines' }, sand: { map: 'sand' }, bark: { map: 'bark' }, leaf: { both: true }, books: { map: 'books' }, quilt: { map: 'quilt' }, print: { map: 'print' }, drape: { map: 'velvet', both: true },
+  enamel: { shine: .08 }, chrome: { shine: .5, blur: 1.2 }, top_oym: { map: 'top_oym', shine: .025, blur: 1.5 }, top_type: { map: 'top_type', shine: .025, blur: 1.5 }, // the record players
 };
 const linear = Float32Array.from({ length: 256 }, (_, i) => 65535 * (i / 255) ** 2.2), vec = (a) => `vec3(${a.map((n) => n.toFixed(2)).join(', ')})`;
 
@@ -106,7 +109,7 @@ export function buildPlace(name, images) {
   if (def.column) { const { r1, y0, y1 } = def.column, [c, g] = paint.canvas(256, 256), im = g.createImageData(256, 256); for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) { const u = x / 128 - 1, e = Math.max(0, 1 - Math.abs(u) ** 2.2) ** 1.6, v = .72 + .28 * Math.sin(u * 9 + 1) * Math.sin(u * 23); im.data.set([190, 255, 238, 255 * v * e * (1 - y / 255) ** .7 * .5], (y * 256 + x) * 4); } g.putImageData(im, 0, 0); // daylight falling down the book tower
     const m = add(flat(new THREE.PlaneGeometry(r1 * 2.3, y1 - y0), paint.texture(c), { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), 0, (y0 + y1) / 2, 0), look = new THREE.Vector3(); m.renderOrder = 5; rays.push([m, 1]); m.onBeforeRender = (_, __, camera) => { look.setFromMatrixPosition(camera.matrixWorld); m.parent.worldToLocal(look); m.rotation.y = Math.atan2(look.x, look.z); m.updateMatrixWorld(); }; }
   outside(dry);
-  let turning = null; if (def.record) { const { p, s } = def.record, disc = new THREE.Group(); disc.position.set(...p); group.add(disc); disc.add(flat(new THREE.RingGeometry(.05 * s, .15 * s, 56).rotateX(-Math.PI / 2), pic.grooves())); const l = flat(new THREE.CircleGeometry(.053 * s, 36).rotateX(-Math.PI / 2), pic.label()); l.position.y = .002; disc.add(l); const sheen = add(flat(new THREE.CircleGeometry(.15 * s, 48).rotateX(-Math.PI / 2), pic.sheen(), { transparent: true, opacity: .5, depthWrite: false }), p[0], p[1] + .001, p[2]); sheen.renderOrder = 1; turning = { disc, label: l, sheen }; }
+  let turning = null; if (def.record) { const { p, s } = def.record, disc = new THREE.Group(); disc.position.set(...p); group.add(disc); const both = { side: THREE.DoubleSide }; disc.add(flat(new THREE.RingGeometry(.05 * s, .15 * s, 72).rotateX(-Math.PI / 2), pic.grooves(), both)); { const e = flat(new THREE.CylinderGeometry(.15 * s, .15 * s, .0026 * s, 72, 1, true), null, { color: 0x131110, ...both }); e.position.y = -.0013 * s; disc.add(e); } const l = flat(new THREE.CircleGeometry(.053 * s, 36).rotateX(-Math.PI / 2), pic.label(), both); l.position.y = .002; disc.add(l); const sheen = add(flat(new THREE.CircleGeometry(.15 * s, 48).rotateX(-Math.PI / 2), pic.sheen(), { transparent: true, opacity: .5, depthWrite: false }), p[0], p[1] + .001, p[2]); sheen.renderOrder = 1; turning = { disc, label: l, sheen }; }
   if (def.kind === 'sunset') group.add(pic.evening());
   if (def.kind === 'ride') {
     const water = add(flat(new THREE.CylinderGeometry(33, 33, 60, 40, 1, true), (() => { const [c, g] = paint.canvas(16, 1024), q = g.createLinearGradient(0, 0, 0, 1024); [[0, '#c8fff0'], [.34, '#7fe0d8'], [.6, '#2f9fae'], [.85, '#17586c'], [1, '#124a5e']].forEach(([t, k]) => q.addColorStop(t, k)); g.fillStyle = q; g.fillRect(0, 0, 16, 1024); return paint.texture(c); })(), { side: THREE.BackSide }), 0, 2, 0); pieces.sea.attach(water);
