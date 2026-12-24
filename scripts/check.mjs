@@ -237,6 +237,19 @@ await part('Music: search and albums', async () => {
     const { signOut } = await import('/src/plex.js'); signOut(); await T.frames(3); out.out = [m.list.title, !!m.list.search, m.asked]; return out; });
   check('in the office, a real keyboard types too, and Escape leaves', o.typed === 'wat' && o.less === 'wa' && o.shut, o); check('press what is playing to open its album; signing out clears it all away', o.now && o.out.join() === 'House tunes,false,', o);
 });
+await part('Clocks', async () => {
+  const r = await run(async () => {
+    const { app } = bar, V = () => new bar.THREE.Vector3(), out = { rooms: {} }, turn = (m) => { const q = -m.rotation.z / (Math.PI * 2); return (q % 1 + 1) % 1; }, near = (a, b) => { const d = Math.abs(a - b) % 1; return Math.min(d, 1 - d) < .003; };
+    for (const name of ['landing', 'bar', 'pit', 'office', 'berth', 'well']) {
+      app.show(name); await T.frames(3); const c = app.room.clocks, n = new Date(), m = n.getMinutes() + n.getSeconds() / 60, right = c.faces.every((f) => near(turn(f.hour), (n.getHours() % 12 + m / 60) / 12) && near(turn(f.minute), m / 60)), desk = name === 'office' ? c.text === `${n.getHours() % 12 || 12}:${String(n.getMinutes()).padStart(2, '0')}` : true, at = V();
+      const seen = c.faces.every(({ hour }) => { for (let o = hour; o; o = o.parent) if (!o.visible) return false; return V().set(0, 0, 1).transformDirection(hour.matrixWorld).dot(V().set(0, 1.5, 0).sub(hour.getWorldPosition(at))) > 0; }); // on show, and facing into the room
+      out.rooms[name] = [c.faces.length + (c.text && name === 'office' ? 1 : 0) > 0, right, desk, seen];
+    }
+    const c = app.places.well.clocks, h = c.faces[0], at = (...t) => { c.show(new Date(2026, 11, 24, ...t)); return [turn(h.hour), turn(h.minute)]; }; c.held = true; out.five = at(17, 0, 0); out.half = at(10, 30, 0); await T.wait(1200); out.held = near(turn(h.minute), .5); c.held = false; await T.wait(1200); out.free = near(turn(h.minute), (new Date().getMinutes() + new Date().getSeconds() / 60) / 60);
+    const o = app.places.office.clocks; o.show(new Date(2026, 11, 24, 0, 5)); out.midnight = o.text; o.show(new Date());
+    app.show('pit'); await T.frames(3); app.secretAt(app.room, 1); await T.frames(3); const b = app.places.berth; out.peek = b.group.visible && !b.pieces.shut.visible && b.clocks.faces[0].hour.parent.parent === b.pieces.shut; app.secretAt(app.room, 0); return out; });
+  check('every room has a clock you can see, and it shows your own time', Object.values(r.rooms).every((q) => q.every(Boolean)), r.rooms); check('five o\'clock and half past ten point the right way', Math.abs(r.five[0] - 5 / 12) < .001 && r.five[1] < .001 && Math.abs(r.half[0] - 10.5 / 12) < .001 && r.half[1] === .5, r); check('a clock can be held still, and then catches up', r.held && r.free, r); check('the desk clock says 12, not 0, after midnight', r.midnight === '12:05', r.midnight); check('the Berth\'s clock goes with its wall while you look in', r.peek, r);
+});
 await part('The sea', async () => {
   const r = await run(async () => { const { app, THREE } = bar, out = {}, m = new THREE.Matrix4(), at = new THREE.Vector3(), was = new THREE.Vector3(), nose = new THREE.Vector3(), up = new THREE.Vector3(), size = new THREE.Vector3(); T.me(1.65);
     for (const room of ['landing', 'bar', 'pit', 'office', 'berth', 'well', 'ride']) { app.show(room); await T.frames(3); const p = app.room, life = [], o = out[room] = { n: 0, thin: [], lost: [], tipped: [], astray: [], inside: [] }; p.group.traverse((q) => { if (q.ways) life.push(q); }); o.kinds = [...new Set(life.map((q) => q.name.slice(4)))].sort().join(); const here = [...Object.values(p.spots), ...p.stools.map((s) => [s.x, s.z])];
