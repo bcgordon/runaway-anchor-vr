@@ -5,7 +5,13 @@ import * as THREE from 'three';
 // So the headset does no lighting at all, and the room can have as many lamps as we like.
 
 export class Baker {
-  constructor() { this.bins = {}; this.lamps = []; this.blocks = []; this.solids = []; }
+  constructor() { this.bins = {}; this.lamps = []; this.blocks = []; this.solids = []; this.turned = []; this.set = ''; } // turned: { p, size, ry }, more things you can't point through, at an angle
+
+  // Some rooms can be set out in more than one way. Whatever f puts in belongs to that setting only: its shapes, its lamps, and what you can't walk or point through.
+  within(set, f, ...lists) {
+    const all = [this.lamps, this.blocks, this.solids, this.turned, ...lists], from = all.map((l) => l.length); this.set = set; f(); this.set = '';
+    all.forEach((l, i) => { for (const q of l.slice(from[i])) q.set = set; });
+  }
 
   // spread: how soft its shadows are. down: 0 shines all round, 1 is a downlight.
   // only: shines on the shapes with this prefix and nothing else, for a lamp that is not always there.
@@ -16,9 +22,8 @@ export class Baker {
 
   // mat: which surface (see SURFACES in place.js). emit: how brightly it glows. grain: the way wood runs.
   // ownUV keeps the shape's own texture layout.
-  // within: while it is set, everything added is kept apart under that name, as if marked `name:`, unless it has a mark already.
+  // set: while it is set, everything added is kept apart under that name, as if marked `name:`, unless it has a mark already.
   add(geo, color, { at, mat = 'plain', emit = 0, grain = 'x', ownUV = false } = {}) {
-    if (this.within && !mat.includes(':')) mat = `${this.within}:${mat}`;
     let m = at instanceof THREE.Matrix4 ? at : new THREE.Matrix4();
     if (Array.isArray(at)) m = m.compose(new THREE.Vector3(at[0], at[1], at[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(at[3] || 0, at[4] || 0, at[5] || 0)), new THREE.Vector3(1, 1, 1));
     const g = geo.clone().applyMatrix4(m), P = g.attributes.position, N = g.attributes.normal;
@@ -31,7 +36,7 @@ export class Baker {
       }
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     }
-    (this.bins[mat] ||= []).push({ geo: g, color: typeof color === 'function' ? color : new THREE.Color(color).toArray(), emit });
+    (this.bins[this.set && !mat.includes(':') ? `${this.set}:${mat}` : mat] ||= []).push({ geo: g, color: typeof color === 'function' ? color : new THREE.Color(color).toArray(), emit });
   }
 
   box(x, y, z, w, h, d, color, o = {}) {

@@ -4,9 +4,10 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { Baker } from './baker.js';
 import { outside } from './outside.js';
 import { globe, dome, wheel, goose } from './fixtures.js';
+import { couches, CHEST } from './couches.js';
 
 // The room itself, in metres: every wall, stool and bottle. No pictures or lettering here (see room.js).
-// After changing anything in this file, run `npm run bake -- bar` so the light matches.
+// After changing anything in this file, run `npm run bake -- bar <mood>` and `npm run bake -- bar <mood> den` for every lighting, so the light matches.
 
 const C = { walnut: 0x6b4128, dark: 0x3e281c, mid: 0x87552f, light: 0xb27a47, floor: 0x7a563c, wall: 0x4a352a, bar: 0x4b2d1d, velvet: 0xc4501f, velvet2: 0xa94019, leather: 0x6d3f28, hide: 0x6b4029, bench: 0x9c5432, brass: 0xd9a441, cream: 0xf0dfc0, iron: 0x2b2624, steel: 0xaab0b4, joist: 0x9a6a42, amber: 0xffb050 };
 const LIQUOR = [0xc8701e, 0xa84c17, 0xd99a3c, 0x8f3b16, 0xe3c48c, 0x4f7f4a, 0x9fc3c4, 0x2f6272, 0xb9361f, 0xd8d3c0];
@@ -16,15 +17,18 @@ export const ROOMS = [[-5, -4, 5, 5]];
 export const WALL_MENU = { p: [-4.66, 2.028, .39], ry: Math.PI / 2, w: 2.5, h: 1.915, strip: .184 }; // built in among the bottle cabinets; the strip along the bottom holds its buttons
 // The piece of wall that comes down over that screen: how far it stands from the wall, how wide and tall it is, and the picture on it. lamp: where the wall lamp to its left is fixed on; that lamp works it.
 export const COVER = { x: -4.58, z: WALL_MENU.p[2], w: 2.7, y0: .985, y1: 3.1, rise: 2.085, picture: { y: 2.01, w: .78, h: 1.17 }, lamp: [-4.72, 2.1, 2.14] };
-const BENCH = [-.9, .65, 2.2, 3.75], Q = Math.PI / 4, ROUND = [[-3.35, .95, [Q, 3 * Q, 5 * Q, 7 * Q]], [-3.15, 3.6, [Q, 3 * Q, 5 * Q, 7 * Q]], [1.95, 2.97, [2 * Q, 4 * Q, 6 * Q]]]; // tables along the window, and round ones with the angles of their chairs
+// The lamp on the other side of the screen changes how the floor is set out: the captain's table and two round ones (`table:`), or couches facing the screen (`den:`, in couches.js). See src/rearrange.js.
+export const PLANS = ['table', 'den'], LEVER = [-4.72, 2.1, -1.28];
+const BENCH = [-.9, .65, 2.2, 3.75], Q = Math.PI / 4, ROUND = [[-3.35, .95, [Q, 3 * Q, 5 * Q, 7 * Q], 'table'], [-3.15, 3.6, [Q, 3 * Q, 5 * Q, 7 * Q], 'table'], [1.95, 2.97, [2 * Q, 4 * Q, 6 * Q]], [2, .72, [Q, 3 * Q, 5 * Q, 7 * Q], 'den']]; // tables along the window, and round ones with the angles of their chairs, and which setting they belong to
 // The captain's table: a long one across the room, along the bar, from x0 (the foot, left open) to x1 (the head). side: how many chairs down each side. It leaves the floor inside the door clear.
-const LONG = { x0: -1.4, x1: 1.4, z: .95, w: .95, side: 4 };
+export const LONG = { x0: -1.4, x1: 1.4, z: .95, w: .95, side: 4 };
 // Little menus to pick up: where each lies, which way it faces, and where a drink ordered from it is served.
-const at = (x, y, z, ry, drink) => ({ p: [x, y, z], ry, drink });
+const at = (x, y, z, ry, drink, set) => ({ p: [x, y, z], ry, drink, set });
 export const MENUS = [
   ...BENCH.flatMap((t) => [at(3.81, .756, t + .19, -Math.PI / 2, [3.8, .751, t - .12]), at(4.18, .756, t - .19, Math.PI / 2, [4.18, .751, t + .14])]),
-  ...ROUND.flatMap(([x, z, as]) => [as[0], as[2]].map((a) => at(x + Math.sin(a) * .33, .756, z + Math.cos(a) * .33, a, [x + Math.sin(a + .75) * .33, .751, z + Math.cos(a + .75) * .33]))),
-  ...[-1, 1].flatMap((s) => [.8, 2.0].map((d) => at(LONG.x0 + d, .756, LONG.z + s * .27, s < 0 ? Math.PI : 0, [LONG.x0 + d + .32, .751, LONG.z + s * .3]))),
+  ...ROUND.flatMap(([x, z, as, set]) => [as[0], as[2]].map((a) => at(x + Math.sin(a) * .33, .756, z + Math.cos(a) * .33, a, [x + Math.sin(a + .75) * .33, .751, z + Math.cos(a + .75) * .33], set))),
+  ...[-1, 1].flatMap((s) => [.8, 2.0].map((d) => at(LONG.x0 + d, .756, LONG.z + s * .27, s < 0 ? Math.PI : 0, [LONG.x0 + d + .32, .751, LONG.z + s * .3], 'table'))),
+  ...CHEST.menus.map((m) => at(...m, 'den')),
   ...[-1.8, 0, 1.8].map((x) => at(x + .22, 1.106, -1.88, 0, null)),
 ];
 export const ANCHOR = [0, 2.63, -3.86];
@@ -167,18 +171,19 @@ export function layout(mood = 'whiskey') {
     b.solids.push([x - .18, z - .18, x + .18, z + .18]); seats.push({ x, z, face: ry, y: .51 });
   };
   const round = (x, z, r = .55) => { b.lathe([[.0, .03], [.06, .03], [.27, .015], [.28, 0]].reverse(), 24, C.iron, { at: [x, 0, z] }); b.lathe([[.045, 0], [.045, .66], [.2, .705]], 16, C.iron, { at: [x, .02, z] }); b.lathe([[0, .705], [r * .5, .705], [r - .01, .705], [r + .008, .715], [r + .008, .738], [r - .004, .75], [r * .8, .75], [r * .55, .75], [r * .3, .75], [0, .75]], 44, 0x8a4a26, { ...GW, at: [x, 0, z] }); const q = r * .72; b.block(x - q, .7, z - q, x + q, .74, z + q); candle(x + .06, .75, z - .04); };
-  for (const [cx, cz] of ROUND) round(cx, cz); for (const [cx, cz, as] of ROUND) for (const a of as) chair(cx + Math.sin(a) * .74, cz + Math.cos(a) * .74, a);
-  { // the captain's table: planks on two turned legs
+  const setting = (set, f) => (set ? b.within(set, f, seats) : f());
+  for (const [cx, cz, as, set] of ROUND) setting(set, () => { round(cx, cz); for (const a of as) chair(cx + Math.sin(a) * .74, cz + Math.cos(a) * .74, a); dome(b, cx, 1.98, cz, 3.76); b.lamp(cx, 2.0, cz, 0xffc27a, 1.7, { spread: .1, pool: true }); }); // each with a low lamp over it
+  setting('den', () => couches(b, seats, { C, candle }));
+  setting('table', () => { // the captain's table: planks on two turned legs
     const { x0, x1, z, w, side } = LONG, L = x1 - x0, mid = (x0 + x1) / 2; for (let i = 0; i < 4; i++) soft(mid, .725, z + (i - 1.5) * w / 4, L, .05, w / 4 - .003, .01, 0x8a4a26, GW); b.span(x0 + .02, .7, z - w / 2 + .01, x1 - .02, .72, z + w / 2 - .01, C.dark, { ...W, step: .1 });
     for (const e of [-1, 1]) soft(mid + e * (L / 2 + .004), .727, z, .02, .06, w + .012, .006, C.brass, BR);
     for (const x of [x0 + .55, x1 - .55]) { b.lathe([[.06, 0], [.1, .02], [.075, .08], [.06, .2], [.1, .33], [.1, .37], [.06, .47], [.075, .58], [.12, .62], [.12, .64]], 20, C.walnut, { ...W, grain: 'y', at: [x, .06, z] }); soft(x, .04, z, .13, .08, .66, .03, C.walnut, { ...W, grain: 'z' }); soft(x, .665, z, .12, .06, .74, .015, C.walnut, { ...W, grain: 'z' }); } soft(mid, .2, z, L - 1.1, .09, .06, .012, C.walnut, W);
     b.block(x0, .7, z - w / 2, x1, .74, z + w / 2); for (const d of [.42, 1.4, 2.38]) candle(x0 + d, .75, z);
     for (let i = 0; i < side; i++) for (const s of [-1, 1]) chair(x0 + L * (i + .5) / side, z + s * (w / 2 + .19), s < 0 ? Math.PI : 0); chair(x1 + .19, z, Math.PI / 2);
     b.add(new THREE.PlaneGeometry(4.0, 2.75, 44, 38).rotateX(-Math.PI / 2), 0xffffff, { mat: 'rug', ownUV: true, at: [mid, .012, z] });
-  }
+  });
 
-  // ---------- a low lamp over each round table, and two ship's wheels of lanterns over the long one
-  for (const [x, z] of ROUND) { dome(b, x, 1.98, z, 3.76); b.lamp(x, 2.0, z, 0xffc27a, 1.7, { spread: .1, pool: true }); }
+  // ---------- two ship's wheels of lanterns over the long table
   for (const x of [-.8, .8]) { wheel(b, x, 3.02, LONG.z, 3.76); for (let i = 0; i < 5; i++) { const a = (i * 2 + 1) / 10 * Math.PI * 2; b.lamp(x + Math.cos(a) * .5, 2.62, LONG.z + Math.sin(a) * .5, 0xffbe74, .62, { spread: .1, pool: true }); } }
 
   // ---------- left wall: lit cabinets over old trunks
@@ -190,7 +195,7 @@ export function layout(mood = 'whiskey') {
       z = z1; continue;
     }
     if (!n) { b.span(-5, .97, z, -4.74, 3.45, z + .6, C.dark, { ...W, grain: 'y' }); soft(-4.735, 2.2, z + .3, .03, 2.2, .46, .01, C.walnut, { ...W, grain: 'y' });
-      const own = z > 0 ? 'sconce:' : ''; // the one to the left of the screen tips, and works the wall over it: see COVER
+      const own = z > 0 ? 'sconce:' : 'lever:'; // they tip. The one to the left of the screen works the wall over it (see COVER), and the other how the floor is set out (see PLANS)
       b.lathe([[.03, 0], [.055, .03], [.07, .1], [.1, .15]], 18, 0xffdfa6, { mat: own + 'plain', emit: 1.5, at: [-4.58, 2.22, z + .3] }); b.lathe([[0, -.04], [.024, -.03], [.034, .005]], 14, C.brass, { mat: own + 'brass', at: [-4.58, 2.22, z + .3] }); tube([V(-4.72, 2.1, z + .3), V(-4.63, 2.1, z + .3), V(-4.58, 2.18, z + .3)], .01, C.brass, { mat: own + 'brass' }, 10); z += .6; continue; }
     const z1 = z + n * cell; for (let i = 0; i <= n; i++) b.box(-4.84, y0 + rows * cell / 2, z + i * cell, .28, rows * cell + .06, .05, C.dark, { ...W, grain: 'y' }); for (let r = 0; r <= rows; r++) b.span(-4.98, y0 + r * cell - .025, z, -4.695, y0 + r * cell + .025, z1, C.dark, { ...W, grain: 'z' });
     for (let i = 0; i < n; i++) for (let r = 0; r < rows; r++) {

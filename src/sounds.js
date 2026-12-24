@@ -38,6 +38,7 @@ export function swing(c, name, loud = .5, long = 1.6) {
   if (name === 'open') { latch(0, .5); latch(.11, .95); wood(.125, .45); sweep(.13, long, .42); wood(.06 + long, .3); } // the handle, the catch, the weight of it coming free, and a soft stop
   if (name === 'shut') { sweep(0, long, .4); wood(long, .5); latch(long + .04, .7); }
   if (name === 'turn') { air(0, long, .22, 'bandpass', [620, 760, 820, 760, 640], 1.1, HUMP); } // the porthole coming round
+  if (name === 'furniture') { for (const [at, dur, f] of [[0, .34, 210], [.3, .4, 180], [.62, .3, 240], [.86, .45, 190]]) { air(at * long, dur * long, .5, 'lowpass', [f, f * 1.5, f * 1.35, f * 1.6, f], .9, HUMP); wood((at + dur) * long, .32); } wood(1.34 * long, .4); } // tables and couches slid over the floorboards, and set down
   if (name === 'near') leaves(0, .9, .5);
   if (name === 'branch') { leaves(0, .65, .8); knock(.4, .3, [[150, 1, .035], [240, .4, .02]]); }
 }

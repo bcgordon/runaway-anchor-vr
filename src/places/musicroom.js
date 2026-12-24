@@ -17,7 +17,7 @@ export const onRib = (side, y, out = .125) => { const r = R * Math.sqrt(1 - ((y 
 export const MIDDLE = zc, inDome = (x, z) => Math.hypot(x, z - zc) < R - .38 || (Math.abs(x) < w - .28 && z > zc + 2.5 && z < FRONT + .35); // where you can stand
 export function musicRoom(t, { lamp, power, shine, strip, line: glow }) {
   const { b, kit, RB } = t, Z0 = FRONT, at = [0, 0, zc], rad = (y) => (y <= Y ? R : R * Math.sqrt(Math.max(0, 1 - ((y - Y) / H) ** 2))), gap = Math.asin((w + .06) / R), turn = { from: gap, sweep: 2 * PI - 2 * gap, at };
-  b.within = 'dome';
+  b.set = 'dome';
   // the floor, and a low panelled wall all round under the glass
   b.add(new THREE.RingGeometry(.01, R, 84, 30).rotateX(-PI / 2), 0x7a5338, { mat: 'floor', at }); b.span(-w - .05, -.1, zc + R - .3, w + .05, -.001, Z0 + .02, 0x7a5338, { mat: 'floor', step: .06 }); b.add(new THREE.RingGeometry(2.78, 2.81, 84, 1).rotateX(-PI / 2), K.brass, { ...BR, at: [0, .004, zc] });
   b.lathe([[R, .92], [R, .6], [R, .3], [R, 0]], 90, 0x5f3b26, { ...W, grain: 'y', ...turn }); b.lathe([[R + .1, -.3], [R + .1, .3], [R + .1, .95]], 60, SHELL, turn); b.lathe([[R + .13, .92], [R + .13, .97], [R - .13, .97], [R - .13, .92], [R + .13, .92]], 90, K.light, { ...G, ...turn }); b.lathe([[R - .022, .1], [R - .022, 0]], 90, 0x4a2c1c, { ...W, ...turn });
@@ -50,7 +50,7 @@ export function musicRoom(t, { lamp, power, shine, strip, line: glow }) {
   for (const [x, z, r] of [[1.42, zc + 1.42, .42], [1.98, zc + .02, .42], [-1.42, zc + 1.92, .14], [2.12, zc + .86, .27]]) b.solids.push([x - r, z - r, x + r, z + r]);
   // a clock and a second lighting dial, each on a round of walnut held by one of the big ribs. The clock itself is in clocks.js
   for (const k of [-1, 1]) { const { p, ry } = onRib(k, 1.42, .06); kit(...p, ry)(new THREE.CylinderGeometry(.205, .215, .035, 48).rotateX(X), [0, 0, 0], old.WOOD, G); } const { p, ry } = onRib(1, 1.42), dial = t.dialWall(...p, ry);
-  b.within = '';
+  b.set = '';
   // glass you can't point or throw through: either side of the doors and over them, and all round the dome
   for (const k of [-1, 1]) b.block(Math.min(k * .95, k * 2.64), 0, Z0 - .04, Math.max(k * .95, k * 2.64), 3.8, Z0 + .12, false); b.block(-.95, s + .02, Z0 - .12, .95, 3.8, Z0 + .12, false);
   const glass = new THREE.CylinderGeometry(R, R, 3.8, 72, 1, true, gap, 2 * PI - 2 * gap).translate(0, 1.9, zc);
