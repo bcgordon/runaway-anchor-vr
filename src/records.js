@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { armAt, swing, REST } from './players.js';
 import { canvas, texture } from './paint.js';
 import { picture, square } from './panel.js';
 import { plex, onPlex, get, page, art } from './plex.js';
@@ -62,7 +63,7 @@ export function records(place, { music, say, calm }) {
   function home(c) { const { spot, sleeve: g } = c; if (!spot) { scrap(g); return; } if (spot.crate) { scrap(g); return; } fly(g, spot, 700, .2, () => { spot.gap.visible = false; scrap(g); }); }
   const wear = (it) => { label.material.map = it ? cover(it) : blank; label.material.needsUpdate = true; };
   function drop(c) { // off with the old record, on with the new, and the needle comes down
-    busy = true; if (current) home(current); current = c; music.quiet(); fly(c.sleeve, stand, 850, .35, () => { wear(c.item); over(420, (t) => { const h = (1 - ease(t)) * .16; disc.position.y = down + h; sheen.visible = t > .95; }, () => { say(`Needle down: ${words(c.item).filter(Boolean).join(', ')}.`); if (c.item.album) music.playAlbum(c.item.album, c.item); else music.playHouse(tune(c.item.n), c.item); busy = false; }); });
+    busy = true; if (current) home(current); current = c; music.quiet(); fly(c.sleeve, stand, 850, .35, () => { wear(c.item); over(1500, (t) => { const f = ease(Math.min(1, t / .5)), h = 1 - ease(Math.max(0, (t - .5) / .5)); disc.position.y = down + h * .2; disc.position.z = -.1 * h; disc.rotation.x = (1 - f) * Math.PI / 2; sheen.visible = t > .97; }, /* it comes out of the sleeve on its edge, turns flat and settles, as in myStereo */ () => { say(`Needle down: ${words(c.item).filter(Boolean).join(', ')}.`); if (c.item.album) music.playAlbum(c.item.album, c.item); else music.playHouse(tune(c.item.n), c.item); busy = false; }); });
   }
   function take(spot, hand) {
     if (busy || carrying) return false; const item = spot.item(); if (!item) return false; unhover(); if (current && same(current.item, item) && current.spot === spot) { music.toggle(); return false; }
@@ -98,7 +99,7 @@ export function records(place, { music, say, calm }) {
     const from = music.from, ours = music.home === 'house'; if (!busy && ours && music.song && from !== current?.item && !carrying) { // something picked on a screen instead: stand its own cover up
       settle(); const s = music.song, item = from?.album || from?.n !== undefined ? from : s.house ? { n: TUNES.indexOf(s) + 3 } : { album: { ...s, ratingKey: s.parentRatingKey || s.ratingKey, title: s.parentTitle || s.title, parentTitle: s.originalTitle || s.grandparentTitle, thumb: s.parentThumb || s.thumb || s.grandparentThumb } }; music.from = item; const g = sleeve(item); g.position.copy(stand.p); current = { item, spot: null, sleeve: g }; wear(item); }
     const on = music.playing && ours && !busy, soft = (v, to, k) => v + (to - v) * Math.min(1, dt * k); spin = soft(spin, on ? 1 : 0, 1.6); angle -= spin * 3.49 * dt; disc.rotation.y = angle; // 33 and a third
-    const { rest, end } = def.parts.arm; arm.rotation.y = soft(arm.rotation.y, on ? end * music.progress : rest, 4); reelA.rotation.z -= spin * 1.7 * dt; reelB.rotation.z -= spin * 2.2 * dt;
+    swing(arm, def.parts.arm, on ? armAt(music.progress) : REST, dt); reelA.rotation.z -= spin * 1.7 * dt; reelB.rotation.z -= spin * 2.2 * dt;
     needles.forEach((m, i) => { const beat = Math.abs(Math.sin(t / 1000 * (4.1 + i * .7))) * .5 + Math.abs(Math.sin(t / 1000 * 1.9 + i)) * .5; m.rotation.z = soft(m.rotation.z, on ? .75 - beat * 1.15 : .9, 9); });
     const a = Math.atan2(head.x, head.z); if (Math.abs(turnBy(deskTo, a)) > .3) deskTo = a; desk.rotation.y += turnBy(desk.rotation.y, deskTo) * Math.min(1, dt * 3);
     if (out !== +open) { out = calm.matches ? +open : Math.max(0, Math.min(1, out + (open ? 1 : -1) * dt * 5)); desk.visible = out > 0; desk.scale.setScalar(.6 + .4 * ease(out)); desk.position.y = -.2 * (1 - ease(out)); }
