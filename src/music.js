@@ -1,10 +1,12 @@
 import { panel, picture, square, clock, INK } from './panel.js';
 import { plex, onPlex, signIn, cancel, wake, get, page, art, songUrl } from './plex.js';
 import { TUNES } from './house.js';
+import { has, put, albumOn, onBook, HOLDS } from './songbook.js';
 
-// The music player behind the bar, for whoever is tending it, by the turntable in the listening room, by the one in the office, and by the CD stereo in the den. Plays the house tunes, or the visitor's own Plex music.
-// How much gets through the walls, by where it was started. The bar and the listening room share one sound system; the office and the den each have their own.
+// The music player behind the bar, for whoever is tending it, by the turntable in the listening room, by the one in the office, by the CD stereo in the den, and on the piano in the Music Room while you choose its songs. Plays the house tunes, or the visitor's own Plex music.
+// How much gets through the walls, by where it was started. The bar and the listening room share one sound system; the office, the piano and the den each have their own.
 const HEARD = { house: { bar: 1, pit: 1, office: .22, landing: .16, berth: .3, well: .2, rec: .1, shell: .1, patio: .06, lodge: .06, course: .06 }, office: { office: 1, bar: .22, landing: .06, pit: .06, berth: .04, well: .12, rec: .2, shell: .3, patio: .16, lodge: .16, course: .16 }, den: { rec: 1, office: .2, bar: .05 } };
+HEARD.piano = HEARD.office;
 export function music(screen, { say, hushVideo }) {
   const ui = panel(1500, 1020), el = new Audio(); el.preload = 'auto'; screen.material.map = ui.map; Object.assign(screen.userData, { kind: 'panel', rows: ui.rows });
   const house = { title: 'House tunes', songs: true, load: async (s, n) => ({ items: TUNES.slice(s, s + n), total: TUNES.length }) };
@@ -41,6 +43,7 @@ export function music(screen, { say, hushVideo }) {
     if (!listening || !list?.search) return false; if (key === 'Escape') { listening = false; back(); return true; } if (key === 'Backspace') type('Delete'); else if (key.length === 1) type(key); else return false; return true;
   }
   async function playAll(mixed) { const l = list, mine = ++picks; try { const all = (await l.load(0, 500)).items.slice(); if (mine !== picks) return; if (mixed) for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; } if (all.length) { here(); queue = all; at = 0; missed = 0; from = null; start(); } } catch (e) { note = e.say; draw(); } }
+  async function pianoAlbum(l) { try { say(put((await l.load(0, HOLDS)).items, l.album.title)); } catch (e) { note = e.say || 'That did not load. Try again.'; draw(); } } // all of it on the piano, in order, or off it again
   async function shelves() {
     try { const lib = ((await get('/library/sections')).Directory || []).find((d) => d.type === 'artist'), of = (type) => ({ type, grid: true, load: page(`/library/sections/${lib.key}/all`, { type, sort: 'titleSort' }) }); shelf = lib?.key;
       tabs = [house, { title: 'Playlists', load: page('/playlists', { playlistType: 'audio' }) }, ...(lib ? [{ title: 'Albums', ...of(9) }, { title: 'Artists', ...of(8) }] : [])]; pickTab(1);
@@ -51,6 +54,9 @@ export function music(screen, { say, hushVideo }) {
   function start(convert = false) { const m = song(); if (!m) return; converted = convert; note = ''; el.src = m.house ? m.url : songUrl(m, convert); hushVideo(); el.play().catch((e) => { if (e.name === 'NotAllowedError') { note = 'Press play to start.'; draw(); } }); if (!convert) say(`Playing ${m.title}${who(m) ? `, ${who(m)}` : ''}.`); draw(); }
   async function playAlbum(m, rec) { here(); from = rec; const mine = ++picks; try { const r = await page(`/library/metadata/${m.ratingKey}/children`)(0, 300); if (mine !== picks) return; if (!r.items.length) throw Object.assign(new Error(), { say: `${m.title} has no songs on it.` }); queue = r.items; at = 0; missed = 0; start(); } catch (e) { if (mine !== picks) return; note = e.say || `${m.title} won’t play here.`; say(note); draw(); } }
   function playHouse(m, rec) { here(); from = rec; picks++; const k = TUNES.indexOf(m); queue = [...TUNES.slice(k), ...TUNES.slice(0, k)]; at = 0; missed = 0; start(); }
+  function playBook(songs, i) { // the piano's own songs, from the piano. With none given, it stops or goes on
+    if (!songs) { if (el.paused) { hushVideo(); el.play().catch(() => {}); } else el.pause(); return; } home = 'piano'; level(); picks++; queue = songs.slice(); at = i; missed = 0; from = null; start();
+  }
   function step(d) { if (!queue.length) return; at = (at + d + queue.length) % queue.length; start(); }
   const toggle = () => { if (el.paused) here(); if (!song()) { queue = TUNES.slice(); at = 0; missed = 0; from = null; start(); } else if (el.paused) { hushVideo(); el.play().catch(() => {}); } else el.pause(); };
   const louder = (d) => { loud = Math.max(0, Math.min(1, Math.round((loud + d) * 10) / 10)); level(); draw(); }, level = () => { const v = loud * (HEARD[home][place] || 0); el.volume = v; el.muted = !v; };
@@ -81,7 +87,7 @@ export function music(screen, { say, hushVideo }) {
     const l = list, n = Math.ceil(l.total / l.size), w = n > 1 ? 1230 : ui.W - 60, first = l.page * l.size, items = l.items.slice(0, l.size);
     if (l.spelling) { l.letters.slice(0, 36).forEach((c, i) => ui.button(c.title, 30 + i % 9 * 160.5, 150 + Math.floor(i / 9) * 151, 146, 139, () => turn(Math.floor(c.at / l.size)), { size: 64 })); return; }
     if (l.album) {
-      const a = l.album; sleeve({ ...a, thumb: a.thumb || items[0]?.parentThumb }, 30, 150, 400); ui.text(a.parentTitle || items[0]?.grandparentTitle, 30, 602, { size: 42, max: 400 }); ui.text([a.year || items[0]?.parentYear, `${l.total} song${l.total === 1 ? '' : 's'}`].filter(Boolean).join(', '), 30, 648, { size: 36, weight: 400, color: INK.soft, max: 400 }); ui.button('Play album', 30, 666, 400, 96, () => playAll(false), { size: 46 });
+      const a = l.album; sleeve({ ...a, thumb: a.thumb || items[0]?.parentThumb }, 30, 150, 400); ui.text(a.parentTitle || items[0]?.grandparentTitle, 30, 602, { size: 42, max: 400 }); ui.text([a.year || items[0]?.parentYear, `${l.total} song${l.total === 1 ? '' : 's'}`].filter(Boolean).join(', '), 30, 648, { size: 36, weight: 400, color: INK.soft, max: 400 }); ui.button('Play album', 30, 666, 300, 96, () => playAll(false), { size: 46 }); ui.button('', 342, 666, 88, 96, () => pianoAlbum(l), { icon: 'piano', on: albumOn(a.ratingKey, l.total) });
       const W = w - 430; items.forEach((m, i) => { const y = 150 + i * 102, on = isOn(m), by = m.originalTitle && m.originalTitle !== m.grandparentTitle ? m.originalTitle : ''; ui.box(460, y, W, 92, on ? INK.lift : INK.deep, 14); if (on) ui.icon('play', 504, y + 46, 20, INK.gold); else ui.text(m.index ?? first + i + 1, 504, y + 60, { size: 38, weight: 400, align: 'center', color: INK.soft }); ui.text(m.title, 556, y + (by ? 44 : 60), { size: by ? 38 : 42, color: on ? INK.gold : INK.cream, max: W - 230 }); if (by) ui.text(by, 556, y + 80, { size: 30, weight: 400, color: INK.soft, max: W - 230 }); if (m.duration) ui.text(clock(m.duration / 1000), 460 + W - 22, y + 60, { size: 36, weight: 400, align: 'right', color: INK.soft }); ui.zone(460, y, W, 92, () => choose(m, l, first + i)); });
     } else if (l.grid) items.forEach((m, i) => { const cw = (w + 14) / 4, x = 30 + i % 4 * cw, y = 150 + Math.floor(i / 4) * 306, on = m.ratingKey === song()?.parentRatingKey, by = who(m); ui.box(x, y, cw - 14, 294, on ? INK.lift : INK.deep, 14); const s = by ? 196 : 226; sleeve(m, x + (cw - 14 - s) / 2, y + 10, s); ui.text(m.title, x + (cw - 14) / 2, y + (by ? 246 : 276), { size: 36, align: 'center', color: on ? INK.gold : INK.cream, max: cw - 34 }); if (by) ui.text(by, x + (cw - 14) / 2, y + 282, { size: 30, weight: 400, align: 'center', color: INK.soft, max: cw - 34 }); ui.zone(x, y, cw - 14, 294, () => choose(m)); });
     else items.forEach((m, i) => row(m, 150 + i * 120, w, () => choose(m, l, first + i)));
@@ -90,7 +96,8 @@ export function music(screen, { say, hushVideo }) {
   function drawPlayer() {
     ui.box(0, 780, ui.W, 240, INK.deep, 0); const m = song(), pic = m && !note && cover(m), x = pic ? 200 : 40, max = 680 - x; if (pic) { sleeve(m, 30, 823, 146); if (m.parentRatingKey) ui.zone(30, 805, 660, 180, () => albumOf(m)); } // press what is playing to open its album
     ui.text(note || (m ? m.title : plex.note || 'Nothing playing'), x, 890, { size: 50, weight: 900, color: note ? INK.gold : INK.cream, max }); if (m && !note) ui.text(who(m), x, 950, { size: 40, weight: 400, color: INK.soft, max });
-    ui.button('', 710, 805, 130, 180, () => { here(); step(-1); }, { icon: 'last' }); ui.button('', 856, 805, 170, 180, toggle, { icon: el.paused ? 'play' : 'pause', on: !el.paused }); ui.button('', 1042, 805, 130, 180, () => { here(); step(1); }, { icon: 'next' }); ui.button('–', 1210, 805, 80, 180, () => louder(-.1), { size: 80 }); ui.text(Math.round(loud * 10), 1335, 915, { size: 62, align: 'center' }); ui.button('+', 1385, 805, 80, 180, () => louder(.1), { size: 80 });
+    ui.button('', 710, 805, 130, 180, () => { here(); step(-1); }, { icon: 'last' }); ui.button('', 856, 805, 170, 180, toggle, { icon: el.paused ? 'play' : 'pause', on: !el.paused }); ui.button('', 1042, 805, 130, 180, () => { here(); step(1); }, { icon: 'next' }); ui.button('–', 1182, 805, 80, 180, () => louder(-.1), { size: 80 }); ui.text(Math.round(loud * 10), 1299, 915, { size: 62, align: 'center' }); ui.button('+', 1336, 805, 80, 180, () => louder(.1), { size: 80 });
+    if (m && !m.house) ui.button('', 1426, 805, 64, 180, () => say(put([m])), { icon: 'piano', on: has(m) }); // on the piano, or off it again
   }
   function draw() {
     const { W } = ui; ui.clear(); if (list?.search && plex.status === 'in') { drawSearch(); ui.done(); return; } drawTop();
@@ -101,8 +108,8 @@ export function music(screen, { say, hushVideo }) {
     else drawList();
     drawPlayer(); ui.done();
   }
-  pickTab(0); level();
-  return { el, toggle, step, typed, deaf() { listening = false; }, quiet() { if (!el.paused) el.pause(); }, move(to) { place = to; listening = false; level(); if (to === 'bar' || to === 'pit' || to === 'office' || to === 'rec') wake(); }, playAlbum, playHouse,
+  pickTab(0); level(); onBook(draw);
+  return { el, toggle, step, typed, deaf() { listening = false; }, quiet() { if (!el.paused) el.pause(); }, move(to) { place = to; listening = false; level(); if (to === 'bar' || to === 'pit' || to === 'office' || to === 'rec') wake(); }, playAlbum, playHouse, playBook,
     attach(m, size) { m.material.map = ui.map; m.material.needsUpdate = true; Object.assign(m.userData, { kind: 'panel', rows: ui.rows, size }); }, get from() { return from; }, set from(r) { from = r; },
     get progress() { const m = song(); return m ? Math.min(1, (at + (el.currentTime / (el.duration || 1e9))) / queue.length) : 0; }, get song() { return song(); }, get playing() { return !el.paused; }, get list() { return list; }, get found() { return found; }, get asked() { return q; }, get queue() { return queue; }, get home() { return home; } };
 }

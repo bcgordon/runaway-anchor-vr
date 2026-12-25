@@ -40,6 +40,8 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 | Pick things up | Reach for any drink, or the two otters in the office, and hold the grip or the trigger; from further off, point and hold the trigger. Let go to put it down. Your hand closes around it, and a glass stays upright until you tip it back. Drinks come with you from room to room. | Click an otter to look at it up close |
 | Done with a drink | Every room has a trash can. Hold the drink over it until its rim lights up, and let go. Or press the can with nothing in your hand, and it clears away the drinks you have left about in that room. The otters are safe. | Click the can |
 | The Music Room | The double doors at the far end of the office. Press one and both swing open; press again to shut them. The piano, a couch and two chairs are inside. | Click a door |
+| The piano plays by itself, in the Music Room | Press its keys, from the bench or across the room, and press them again to stop. The songbook on its music desk has the songs: press one, or turn the page. | Same |
+| Put your own music on the piano | Press *Choose songs* on the songbook, or use any other music screen. Open an album and press the little piano keys beside *Play album*, and all of it is on the piano, in order. The piano keys at the bottom right do the same for just the song that is playing. Press them again to take it off. | Same |
 | Music in the office and the den | Press play on the little screen by the record player, or by the CD stereo in the den | Same |
 | Your Mac on the office computer | Press Connect my Mac on its screen, then follow the two lines it shows | Same |
 | Your own keyboard | With the Mac on the office computer, press See my keyboard under its picture. A window opens in the desk onto your real one. Hold the trigger on its brass edge to slide it. Put the controllers down and their pointers go after four seconds; pick one up, or touch a button on it, and it is back. With bare hands, raise one to point. | Needs a headset |
@@ -52,6 +54,13 @@ The wall and the music player play from the visitor's own Plex, the same library
 - `src/plex.js`: signing in, finding the server, and asking it for things. `src/wall.js`: the wall screen. `REST` at its top is how long the title and the buttons stay while a film plays. `src/music.js`: the player, with its albums and search. `src/panel.js`: buttons and lists drawn on a screen.
 - Search asks Plex for names with those letters in them, the most played first. *A to Z* only shows if Plex's count for each letter adds up to the whole list.
 - Files a browser can't play are converted by the Plex server on the way.
+
+## The piano that plays by itself
+What you hear is the recording, played from the piano. The keys go down along with it.
+- **The keys are a close guess, not the score.** `src/ear.js` listens to the recording and writes down the strongest notes. On this app's own tunes, where every note is known, it finds about nine in ten, and about nine in ten of what it plays is right. A made-up piano with fuller overtones gets as many of its notes, with more extra ones in between. With a whole band, the keys follow whatever stands out.
+- It is worked out the first time a song plays on the piano, so the keys join in after a few seconds, and it is then kept in that browser. While one song plays, the next one is worked out. The song is fetched a second time for it, as a small MP3 if it isn't one already, and unpacked half a minute at a time (`src/listen.js`), because a long piece in one go takes several hundred megabytes. If a song can't be fetched that way, it still plays, and the songbook says so.
+- `src/pianola.js`: the keys, and the songbook. `src/songbook.js`: which songs are on it, up to `HOLDS`, kept in that browser. With none of your own, it has the three house tunes. **No song or title is in this code, and none should be added.**
+- The keys drawn in `src/grand.js` are still baked, because the ones that move wear their light. So they follow every lighting, and moving them takes no bake. The whole thing adds one shape and about 400 triangles to draw. If the keyboard in `grand.js` changes, the measurements at the top of `pianola.js` have to follow.
 
 ## Your own books, films and records
 Every title on the shelves is made up, until the owner of a [myShelf](https://ownyourmedia.club/myshelf/) opens a private link in this browser, once. Then their own things are there each time they visit, and as they add to myShelf the shelves here follow. Nobody else sees them.
