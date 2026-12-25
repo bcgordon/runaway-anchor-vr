@@ -11,7 +11,7 @@ import { openWater } from './outside.js';
 import { allRound, throughWindow, pastPortholes, behindAnchor, ridePast, slidePast, inHelmet, overhead } from './sea/life.js';
 import { MENU } from './menu.js'; import { makeDrink } from './drink.js';
 import { honeyed } from './sea/honey.js';
-import * as slabs from './worlds/surfaces.js'; import * as rec from './recpics.js'; import { virtualWindow } from './vista.js'; import { compactDisc } from './cd.js';
+import * as slabs from './worlds/surfaces.js'; import * as rec from './recpics.js'; import { compactDisc } from './cd.js';
 import { lookout } from './sea/lookout.js';
 import { lightAt } from './lightat.js';
 import { thinned } from './thin.js';
@@ -71,15 +71,16 @@ function misty(m, thick) {
 }
 const vec3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(', ')})`;
 
+const PHOTOS = Object.fromEntries(Object.entries(import.meta.glob('./photos/*.webp', { eager: true, query: '?url', import: 'default' })).map(([f, url]) => [`photo${f.match(/(\d+)\.webp$/)[1]}`, url])); // the photo wall in the den: scripts/photos.mjs
 const PICTURES = {
   seal: ({ seal }) => { const [c, g] = paint.canvas(600, 600); g.fillStyle = '#f3ead8'; g.beginPath(); g.arc(300, 300, 298, 0, 7); g.fill(); g.drawImage(seal, 4, 4, 592, 592); return paint.texture(c); },
   oym: ({ oym }) => { const [c, g] = paint.canvas(960, 960); g.drawImage(oym, 0, 0, 960, 960); return paint.texture(c); },
   plank: () => paint.sign('', { lines: ['No bar here'], w: 1000, h: 300, size: 150, bg: '#b88450', fg: '#3a2212', border: false, font: 'Lato', weight: 900 }),
   toBar: () => paint.sign('The Runaway Anchor', { w: 1290, h: 260, size: 100, under: 'Est. 2023' }),
   toClub: () => paint.sign('Own Your Media Club', { w: 1290, h: 260, size: 130, bg: '#f2ebd9', fg: '#1c1b19', font: 'Lato', weight: 900 }),
-  posterClam: rec.posterClam, posterTrawler: rec.posterTrawler, posterReef: rec.posterReef, views: rec.views, display: rec.display, player: pic.player, meters: pic.meters, flip: pic.flip, harp: pic.harp, longcase: pic.longcase, monitor: ({ seal }) => pic.monitor(seal), clock: pic.clock, ...Object.fromEntries(['sunburst', 'blue', 'mahogany', 'cedar', 'cherry'].map((k) => [k, pic.front(k)])), keysDark: () => pic.keys('#1f1d1b'), keysLight: () => pic.keys('#f3ead8'), mat: pic.deskMat, envelope: ({ seal }) => pic.envelope(seal), sheet: pic.sheetMusic, letters: posters.letters, enough: posters.findEnough, dumb: posters.goDumb, meet: posters.meetYourself, print1: () => pic.print(1), keys: pic.typeKeys,
+  ...Object.fromEntries(Object.entries(PHOTOS).map(([k, url]) => [k, () => { const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }])), display: rec.display, player: pic.player, meters: pic.meters, flip: pic.flip, harp: pic.harp, longcase: pic.longcase, monitor: ({ seal }) => pic.monitor(seal), clock: pic.clock, ...Object.fromEntries(['sunburst', 'blue', 'mahogany', 'cedar', 'cherry'].map((k) => [k, pic.front(k)])), keysDark: () => pic.keys('#1f1d1b'), keysLight: () => pic.keys('#f3ead8'), mat: pic.deskMat, envelope: ({ seal }) => pic.envelope(seal), sheet: pic.sheetMusic, letters: posters.letters, enough: posters.findEnough, dumb: posters.goDumb, meet: posters.meetYourself, print1: () => pic.print(1), keys: pic.typeKeys,
 };
-const drawn = {}, LIVE = ['monitor', 'clock', 'display']; // LIVE: what is painted on again, or copied from
+const drawn = {}, LIVE = ['monitor', 'clock', 'display', ...Object.keys(PHOTOS)]; // LIVE: what is painted on again, or copied from, or never was a canvas
 
 export function buildPlace(name, images) {
   const def = PLACES[name](), parts = def.b.merge(), group = new THREE.Group(), shiny = [], pieces = {}, tick = [], gloss = [];
@@ -103,7 +104,7 @@ export function buildPlace(name, images) {
   const flat = (geo, map, o = {}) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, ...o })), add = (m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); group.add(m); return m; };
   let screen = null; for (const q of def.pics || []) {
     if (q.kind === 'port' && q.view) { const tube = add(new THREE.Mesh(new THREE.CylinderGeometry(q.w / 2, q.w / 2, .13, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0, -.06), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: pic.tunnel() })), ...q.p); tube.name = 'porthole'; hung.push(tube); tube.rotation.set(...q.r, 'YXZ'); continue; } // the wall is open here: see pierce
-    const m = add(flat(new THREE.PlaneGeometry(q.w, q.h), drawn[q.kind] ||= LIVE.includes(q.kind) ? PICTURES[q.kind](images) : settle(PICTURES[q.kind](images)), { transparent: true, color: q.kind === 'seal' ? 0xe8dcc8 : 0xffffff }), ...q.p); if (q.kind === 'monitor') screen = m; if (q.kind === 'display') m.name = 'display'; if (!['monitor', 'clock', 'toLobby', 'views', 'display'].includes(q.kind)) hung.push(m); m.lamplit = name === 'landing' || ['letters', 'enough', 'dumb', 'meet', 'sunburst', 'blue', 'mahogany', 'cedar', 'cherry', 'keys', 'envelope', 'meters', 'flip', 'oym', 'longcase', 'posterClam', 'posterTrawler', 'posterReef'].includes(q.kind); if (q.set) { m.name = `${q.set}:picture`; const set = q.set.split(':')[0]; (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } if (q.piece) pieces[q.piece].add(m), m.position.sub(pieces[q.piece].position); // a picture on something that swings goes with it
+    const m = add(flat(new THREE.PlaneGeometry(q.w, q.h), drawn[q.kind] ||= LIVE.includes(q.kind) ? PICTURES[q.kind](images) : settle(PICTURES[q.kind](images)), { transparent: true, color: q.kind === 'seal' ? 0xe8dcc8 : 0xffffff }), ...q.p); if (q.kind === 'monitor') screen = m; if (q.kind === 'display') m.name = 'display'; if (!['monitor', 'clock', 'toLobby', 'display'].includes(q.kind)) hung.push(m); if (q.kind.startsWith('photo')) m.gain = 1.6; m.lamplit = name === 'landing' || ['letters', 'enough', 'dumb', 'meet', 'sunburst', 'blue', 'mahogany', 'cedar', 'cherry', 'keys', 'envelope', 'meters', 'flip', 'oym', 'longcase'].includes(q.kind) || q.kind.startsWith('photo'); if (q.set) { m.name = `${q.set}:picture`; const set = q.set.split(':')[0]; (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } if (q.piece) pieces[q.piece].add(m), m.position.sub(pieces[q.piece].position); // a picture on something that swings goes with it
     if (q.kind === 'harp') m.spot = new THREE.Vector3(q.p[0], q.p[1] + .04, q.p[2]); // the strings lie inside the piano, so they are as dark as it is
     m.rotation.set(...q.r, 'YXZ');
   }
@@ -153,7 +154,6 @@ export function buildPlace(name, images) {
   }
   const place = { name, def, group, sea, turning, monitor: screen, hung, sleeves: group.getObjectByName('sleeves'), pieces, tick, stools: def.seats, solids: def.b.solids, blocks: def.b.blocks, doors: def.doors, spots: def.spots, ground: def.ground, env: null, tone: () => new THREE.Color(name === 'island' ? 0xffe6cc : 0xffffff) }; // tone(p): the light on anything carried to that spot
   if (def.cd) group.add(place.disc = compactDisc(def.cd));
-  if (def.vista) place.vista = virtualWindow(sea, def.vista, tick); // with the sea, so it isn't drawn while you look down from the office
   if (name === 'bar') Object.assign(place, hangPictures(group, images, { reef: TEX.reef() }, hung));
   if (name === 'bar') { const from = hung.length; behindAnchor(ctx); outside(from); }
 
@@ -173,7 +173,7 @@ export function buildPlace(name, images) {
     const look = (k) => ({ mood: k, dry: tint(k), lamplit: lamplit(k), wet: def.moods[k].honey ? white : tint(k), honey: def.moods[k].honey || 0, rays: def.moods[k].rays, print: def.moods[k].print ?? 1 }), of = (m) => (m.wet ? 'wet' : m.lamplit ? 'lamplit' : 'dry'), on = (m, a) => (m.spot ? (m.lit ||= {})[a.mood + (place.plan || '')] ||= glow(a.mood, m.spot, new THREE.Color(), place.plan) : a[of(m)]);
     for (const m of hung) if ((m.wet || m.honey) && m.material) honeyed(m.material, honey);
     const dress = (a, b, t) => { // everything that isn't baked: the pictures, the sea, the sun rays and the signs, t of the way from one lighting to the next
-      const mix = (k) => a[k] + (b[k] - a[k]) * t, shine = mix('rays'); honey.value = mix('honey'); for (const m of hung) m.material.color.lerpColors(on(m, a), on(m, b), t);
+      const mix = (k) => a[k] + (b[k] - a[k]) * t, shine = mix('rays'); honey.value = mix('honey'); for (const m of hung) m.material.color.lerpColors(on(m, a), on(m, b), t).multiplyScalar(m.gain || 1);
       for (const [m, o] of rays) { m.material.opacity = o * shine; m.visible = shine > .001; m.material.color.lerpColors(white, gold, honey.value); }
       for (const [m, k] of place.prints || []) { m.userData.lit = k * mix('print'); if (m.parent === group) m.material.color.setScalar(m.userData.lit); } };
     { const now = look(moods[first]); dress(now, now, 1); }

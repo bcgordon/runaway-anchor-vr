@@ -15,7 +15,7 @@ const HANG = {
   office: { kind: 'ship', ...onRib(-1, 1.42), r: .15, off: .065, bare: true }, // in the Music Room, across from its lighting dial. The office itself has the grandfather clock
   berth: { kind: 'ship', p: [-.7, 1.34, 1.69], ry: Math.PI, r: .11, off: .06, shut: true }, // by the way out, across from the lighting dial. shut: gone while you look in from the next room, like the wall it hangs on
   ...Object.fromEntries(['shell', 'patio', 'lodge', 'course'].map((k) => [k, { kind: 'ship', p: [-.735, 1.42, 2.735], ry: Math.PI, r: .15, off: .065, shut: k === 'shell' }])), // the hidden room and what it turns into: across the door from the lighting dial
-  rec: { kind: 'sunburst', p: [.62, 1.78, 2.16], ry: Math.PI, r: .13, off: .04 }, // over the couch
+  rec: { kind: 'sunburst', p: [.74, 1.74, 2.16], ry: Math.PI, r: .13, off: .04 }, // beside the photos over the couch
   well: { kind: 'library', p: [Math.sin(NOOK) * 1.615, 1.3345, Math.cos(NOOK) * 1.615], ry: NOOK + Math.PI, r: .11, off: .08 },
 };
 const ROMAN = ['XII', 'I', 'II', 'III', 'IIII', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'], TAU = Math.PI * 2;

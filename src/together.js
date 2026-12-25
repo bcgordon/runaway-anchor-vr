@@ -17,7 +17,7 @@ export function together({ friends, room, free, does }) {
     gate: { of: (r) => r.gate && !!(r.gate.moving ? r.gate.to : r.gate.open), to: (r) => does.gate(r) },
     door: { of: (r) => r.secret && !!r.secret.goal, to: (r, v) => does.secret(r, v) },
     trap: { of: (r) => r.trap && !!r.trap.goal, to: (r, v) => does.trap(r, v) }, // the trapdoor in the office
-    view: { of: (r) => r.vista?.shown, ok: (v, r) => Number.isInteger(v) && !!r.vista?.keys[v], to: (r, v) => does.view(r, v) }, // what is behind the den's window
+    roll: { of: (r) => r.roll?.goal, to: (r, v) => does.roll(r, v) }, // the big screen in the den. What is on it stays your own
     hatch: { of: (r) => r.hatch?.goal, to: (r, v) => { if (v) does.hatch(); }, stays: true }, // once open it stays open, so if either of you has opened it, it is
     lamp: { of: (r) => r.lamp?.on, to: (r) => does.lamp(r) }, // the reading light in the Berth
     cheer: { of: (r) => r.cheer?.on, to: (r, v) => does.cheer(v) },

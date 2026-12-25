@@ -41,6 +41,8 @@ export function swing(c, name, loud = .5, long = 1.6) {
   if (name === 'clink') { link(0, .3); link(.13, .2); link(.31, .1); } // the chain stirring
   if (name === 'chain') { for (let i = 0, t = 0; t < long; i++) { link(t, .16 + .26 * Math.sin(Math.PI * t / long)); t += .05 + Math.random() * .09; } knock(long * .96, .9, [[62, 1, .09], [104, .5, .06]]); air(long * .96, .3, .8, 'lowpass', [620, 180], .5, DROP); } // paying out, and the anchor coming down on the sand
   if (name === 'sand') { air(0, long, .42, 'bandpass', [1500, 2300, 2700, 2400, 1700, 1200], .5, HUMP); air(0, long, .4, 'lowpass', [180, 300, 380, 300, 180], .5, HUMP); }
+  if (name === 'unroll') { air(0, long, .3, 'bandpass', [520, 760, 900, 820, 600], .8, HUMP); for (let t = .05; t < long - .1; t += .062) knock(t, .1 + .1 * Math.sin(Math.PI * t / long), [[940, .5, .006], [1530, .3, .004]]); latch(long - .03, .8); } // cloth coming off a roller with a ratchet in it, which catches
+  if (name === 'rollup') { latch(0, .7); air(.03, long, .5, 'bandpass', [420, 700, 1100, 1700, 2300], .9, [0, .2, .35, .55, .8, 1, .3]); for (const [t, m] of [[.02, .8], [.1, .55], [.17, .35], [.23, .2]]) air(long + t, .05, m, 'bandpass', [1500, 900], .8, DROP); wood(long, .35); } // the spring takes it, and the end flaps round
   if (name === 'lid') { latch(0, .8); wood(.03, .35); sweep(.05, long - .1, .4); wood(long - .06, .32); }
 }
 // The air going past while you fly (src/fly.js). Told all the time how fast you go, 0 to 1. Once you have hung still for a while it lets go of everything.
