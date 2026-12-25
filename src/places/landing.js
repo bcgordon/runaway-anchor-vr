@@ -46,8 +46,6 @@ export function landing(mood = 'whiskey') {
   b.block(-2.2, 0, -3.75, -1.25, .8, -1.15); b.block(1.25, 0, -3.75, 2.2, .8, -1.15);
   t.rug(0, -2.35, 2.1, 2.7); old.lowTable(kit(0, 0, -2.35, 0)); b.block(-.36, 0, -2.71, .36, .4, -1.99);
   const helmet = divingHelmet(t, 0, .38, -2.35, !!power.pool);
-  // a brass telescope by the glass
-  { const p = kit(.72, 0, Z0 + .62, .5); for (let i = 0; i < 3; i++) { const a = i * 2.094; b.add(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(.72, 1.08, Z0 + .62), new THREE.Vector3(.72 + Math.sin(a) * .3, 0, Z0 + .62 + Math.cos(a) * .3)), 6, .017, 7), K.walnut, G); } p(new THREE.CylinderGeometry(.034, .05, .5, 20), [0, 1.2, -.1], K.brass, BR, [-1.35, 0, 0]); p(new THREE.CylinderGeometry(.024, .024, .3, 16), [0, 1.13, .22], K.walnut, G, [-1.35, 0, 0]); p(new THREE.CylinderGeometry(.034, .034, .05, 16), [0, 1.1, .37], K.brass, BR, [-1.35, 0, 0]); b.block(.46, 0, Z0 + .37, .98, 1.3, Z0 + .89); }
   // a bench pulled back from the glass far enough for your knees, facing the sea
   { const z = Z0 + .84, x = -.44; old.bench(kit(x, 0, z, 0), 1.3); b.block(x - .65, 0, z - .2, x + .65, .45, z + .2); for (const s of [-.31, .31]) seats.push({ x: x + s, z, y: .52, face: 0, wide: true }); }
 
