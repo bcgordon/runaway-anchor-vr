@@ -10,8 +10,8 @@ const LEAST = .02; // so that nothing in your hand is ever lost in the dark
 
 // parts: the room's shapes, from merge(). read(mood): its light file. Gives a function that sets a colour to the light at a point.
 export function lightAt(def, parts, read) {
-  const EXPOSURE = def.exposure || 2, patches = gather(), lit = {};
-  function gather() {
+  const EXPOSURE = def.exposure || 2, patches = gather(parts), lit = {};
+  function gather(parts) { // handed over, not kept: the shapes' own lists are big, and nobody needs them after this
     const shapes = Object.entries(parts).filter(([key]) => key !== 'ghost'), total = shapes.reduce((t, [, p]) => t + p.pos.length / 3, 0), ids = new Map(), sets = def.plans || [], whose = new Uint8Array(total), of = new Int32Array(total * 2), much = new Float32Array(total), paint = new Float32Array(total * 3), sums = []; let at = 0, m = 0;
     for (const [key, { pos, nor, mix, idx }] of shapes) {
       const n = pos.length / 3, set = sets.indexOf(key.split(':')[0]) + 1, area = new Float32Array(n), white = PICTURED.includes(key.split(':').at(-1));

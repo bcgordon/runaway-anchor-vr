@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { canvas, texture } from './paint.js';
+import { canvas, texture } from './paint.js'; import { settle } from './lean.js';
 import { low, STACK } from './places/island.js';
 // All round the island at sundown: the sky, the sea, and everything on it that moves or glows. Nothing here is baked. The shapes, and where the lamps and the fire are, come from src/places/island.js.
 const SUN = new THREE.Vector3(-.93, .102, -.36).normalize(), FOG = new THREE.Color('#f4b98c');
@@ -28,7 +28,7 @@ export function sundown(def) {
     for (let i = 0; i < 260; i++) { const y = 60 + rnd() ** .8 * 520, a = (1 - y / 640) * (.3 + rnd() * .6); g.fillStyle = `rgba(255,248,230,${a})`; const s = 1 + rnd() * 1.8, w = s / Math.sin(Math.max(.12, y / 2048 * Math.PI)); g.beginPath(); g.ellipse(rnd() * 4096, y, w, s, 0, 0, 7); g.fill(); }
     { const su = g.createRadialGradient(1560, 960, 10, 1560, 960, 620); su.addColorStop(0, 'rgba(255,250,220,1)'); su.addColorStop(.09, 'rgba(255,236,170,.9)'); su.addColorStop(1, 'rgba(255,180,110,0)'); g.fillStyle = su; g.fillRect(800, 300, 1600, 740); }
     const lay = canvas(4096, 2048), L = lay[1]; for (let i = 0; i < 24; i++) { const x = (i + rnd() * .7) / 24 * 4096, y = 520 + rnd() * 380, s = .5 + rnd() * 1.1; for (const [dy, col] of [[10, '#c9809a'], [0, 'rgb(255,196,160)']]) { L.fillStyle = col; for (let j = 0; j < 9; j++) { const w = Math.sin((j + .5) / 9 * 3.14); for (const X of [-4096, 0, 4096]) { L.beginPath(); L.ellipse(X + x + (j - 4) * 36 * s, y + dy * s - w * 20 * s * (1 + (j * 7 + i) % 3 * .5), 44 * s, (12 + w * 22) * s, 0, 0, 7); L.fill(); } } } } g.globalAlpha = .7; g.drawImage(lay[0], 0, 0); g.globalAlpha = 1;
-    const st = texture(c, true); st.repeat.x = -1; st.offset.x = .25; const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 64, 40), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, depthWrite: false })); sky.renderOrder = -10; sky.rotation.y = Math.atan2(SUN.x, SUN.z) - Math.atan2(-.68, -.733); group.add(sky);
+    const st = settle(texture(c, true)); st.repeat.x = -1; st.offset.x = .25; const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 64, 40), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, depthWrite: false })); sky.renderOrder = -10; sky.rotation.y = Math.atan2(SUN.x, SUN.z) - Math.atan2(-.68, -.733); group.add(sky);
   }
   { // the sea: clear and green over the sand, foam where it meets it, and the evening on it further out
     const N = 384, X0 = -42, S = 84, d = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = X0 + (i + .5) / N * S, z = X0 + (j + .5) / N * S; const st = Math.hypot(x - STACK[0], z - STACK[1]); d[j * N + i] = Math.max(0, Math.min(255, -Math.max(low(x, z), -1.6 * (st - 3.0)) * 95 + 40)); }

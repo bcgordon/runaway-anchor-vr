@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import * as paint from './paint.js';
+import * as paint from './paint.js'; import { settle } from './lean.js';
 import { PLAYER, CABINETS, WALL_MENU, MENUS, ANCHOR, LANTERNS } from './layout.js';
 export { BAR, SPOT } from './layout.js';
 
@@ -13,14 +13,14 @@ export function hangPictures(group, { seal }, views, hung) {
 
   const sea = new THREE.Mesh(new THREE.CylinderGeometry(1.8, 1.8, 3.6, 40, 1, true, Math.PI / 2, Math.PI), new THREE.MeshBasicMaterial({ map: views.reef, side: THREE.BackSide })); sea.position.set(0, 2.1, -4.12); group.add(dims(sea)); sea.wet = true;
   const round = (map, r, x, y, z) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 48), new THREE.MeshBasicMaterial({ map })); m.position.set(x, y, z); m.rotation.y = Math.PI; group.add(m); prints.push([m, 1]); };
-  { const [c, g] = paint.canvas(1024, 1024); g.fillStyle = '#f3ead8'; g.beginPath(); g.arc(512, 512, 510, 0, 7); g.fill(); g.drawImage(seal, 6, 6, 1012, 1012); round(paint.texture(c), .415, 0, 3.08, 4.935); }
+  { const [c, g] = paint.canvas(1024, 1024); g.fillStyle = '#f3ead8'; g.beginPath(); g.arc(512, 512, 510, 0, 7); g.fill(); g.drawImage(seal, 6, 6, 1012, 1012); round(settle(paint.texture(c)), .415, 0, 3.08, 4.935); }
 
   { const [c, g] = paint.canvas(256, 256), q = g.createLinearGradient(0, 0, 256, 200); for (const [t, a] of [[0, .05], [.3, .08], [.36, .3], [.5, .24], [.54, .06], [.62, .2], [.68, .06], [1, .05]]) q.addColorStop(t, `rgba(255,246,226,${a})`); g.fillStyle = q; g.fillRect(0, 0, 256, 256); const glass = paint.texture(c); for (const { p, w, h } of CABINETS) for (const s of [-1, 1]) { const m = picture(glass, w / 2 - .03, h - .05, p[0] - .008, p[1], p[2] + s * w / 4, -Math.PI / 2, 0, 1); m.material.transparent = true; m.material.depthWrite = false; } } // cabinet doors
-  const menuOn = (m, { rows }, size) => { Object.assign(m.userData, { rows, size }); return m; }, wall = paint.wallMenu(seal), page = paint.menuBoard(seal);
+  const menuOn = (m, { rows }, size) => { Object.assign(m.userData, { rows, size }); return m; }, wall = paint.wallMenu(seal), page = paint.menuBoard(seal); settle(page.map); settle(wall.map);
   const { w, h, strip: low, p: [mx, my, mz], ry } = WALL_MENU, top = h - low, menu = menuOn(picture(wall.map, w, top, mx, my + low / 2, mz, ry, 0, .94), wall, [w, top]); // the drinks, or videos: see wall.js
   const strip = picture(null, w, low, mx, my - h / 2 + low / 2, mz, ry, 0, .94), film = picture(null, w, w * 9 / 16, mx + .006, my + h / 2 - w * 9 / 32, mz, ry, 0, 1); strip.userData.size = [w, low]; film.userData.shape = 16 / 9;
   const player = picture(null, PLAYER.w, PLAYER.h, PLAYER.p[0], PLAYER.p[1], PLAYER.p[2] - .003, Math.PI, PLAYER.tip, 1); player.userData.size = [PLAYER.w, PLAYER.h];
-  { const [c, g] = paint.canvas(300, 300); g.drawImage(seal, 4, 4, 292, 292); const m = picture(paint.texture(c), .2, .2, PLAYER.p[0], PLAYER.p[1] + .035, PLAYER.p[2] + .05, 0, -PLAYER.tip, .9); m.material.transparent = true; }
+  { const [c, g] = paint.canvas(300, 300); g.drawImage(seal, 4, 4, 292, 292); const m = picture(settle(paint.texture(c)), .2, .2, PLAYER.p[0], PLAYER.p[1] + .035, PLAYER.p[2] + .05, 0, -PLAYER.tip, .9); m.material.transparent = true; }
   const sheets = MENUS.map(({ p, ry, drink, set }) => { const m = menuOn(picture(page.map, .16, .16 * page.shape, ...p, ry, -Math.PI / 2, .86), page, [.16, .16 * page.shape]); m.material.side = THREE.DoubleSide; Object.assign(m.userData, { kind: 'sheet', drink, ry, set, home: { p: m.position.clone(), q: m.quaternion.clone() } }); return m; });
   return { menu, strip, film, player, sheets, anchor, prints: prints.filter(([m]) => m !== film && m !== player && !hung.includes(m)) }; // prints: signs and menus, which dim a little at last call
 }
