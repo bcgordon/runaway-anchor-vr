@@ -19,6 +19,7 @@ export function fromTouch(sources) {
 }
 
 const KEYS = { ArrowUp: UP, ArrowDown: DOWN, ArrowLeft: LEFT, ArrowRight: RIGHT, KeyX: A, KeyZ: B, Enter: START, ShiftRight: SELECT };
-export function keyboard(target = window) { // some small controllers pair as a keyboard, so this counts what arrives, too
-  const me = { down: 0, last: '', count: 0 }; target.addEventListener('keydown', (e) => { if (e.target.closest?.('input, button, a, label')) return; if (!e.repeat) { me.last = e.code || e.key; me.count++; } const b = KEYS[e.code]; if (b) { me.down |= b; e.preventDefault(); } }); target.addEventListener('keyup', (e) => { me.down &= ~(KEYS[e.code] || 0); }); target.addEventListener('blur', () => { me.down = 0; }); return me;
+export function keyboard(target = window, when = () => true) { // when: whether the keys are wanted just now
+  // some small controllers pair as a keyboard, so this counts what arrives, too
+  const me = { down: 0, last: '', count: 0 }; target.addEventListener('keydown', (e) => { if (!when() || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, button, a, label')) return; if (!e.repeat) { me.last = e.code || e.key; me.count++; } const b = KEYS[e.code]; if (b) { me.down |= b; e.preventDefault(); } }); target.addEventListener('keyup', (e) => { me.down &= ~(KEYS[e.code] || 0); }); target.addEventListener('blur', () => { me.down = 0; }); return me;
 }
