@@ -2,15 +2,15 @@ import { panel, picture, square, clock, INK } from './panel.js';
 import { plex, onPlex, signIn, cancel, wake, get, page, art, songUrl } from './plex.js';
 import { TUNES } from './house.js';
 
-// The music player behind the bar, for whoever is tending it, by the turntable in the listening room, and by the one in the office. Plays the house tunes, or the visitor's own Plex music.
-// How much gets through the walls, by where it was started. The bar and the listening room share one sound system; the office has its own.
-const HEARD = { house: { bar: 1, pit: 1, office: .22, landing: .16, berth: .3, well: .2, shell: .1, patio: .06, lodge: .06, course: .06 }, office: { office: 1, bar: .22, landing: .06, pit: .06, berth: .04, well: .12, shell: .3, patio: .16, lodge: .16, course: .16 } };
+// The music player behind the bar, for whoever is tending it, by the turntable in the listening room, by the one in the office, and by the CD stereo in the den. Plays the house tunes, or the visitor's own Plex music.
+// How much gets through the walls, by where it was started. The bar and the listening room share one sound system; the office and the den each have their own.
+const HEARD = { house: { bar: 1, pit: 1, office: .22, landing: .16, berth: .3, well: .2, rec: .1, shell: .1, patio: .06, lodge: .06, course: .06 }, office: { office: 1, bar: .22, landing: .06, pit: .06, berth: .04, well: .12, rec: .2, shell: .3, patio: .16, lodge: .16, course: .16 }, den: { rec: 1, office: .2, bar: .05 } };
 export function music(screen, { say, hushVideo }) {
   const ui = panel(1500, 1020), el = new Audio(); el.preload = 'auto'; screen.material.map = ui.map; Object.assign(screen.userData, { kind: 'panel', rows: ui.rows });
   const house = { title: 'House tunes', songs: true, load: async (s, n) => ({ items: TUNES.slice(s, s + n), total: TUNES.length }) };
   let picks = 0, tabs = [house], tab = 0, trail = [], list = null, asked = 0, soon = 0, queue = [], at = -1, converted = false, loud = .7, place = 'bar', home = 'house', note = '', missed = 0, from = null; // from: the record it was started from, if it was one
   let shelf = null, q = '', found = null, hunt = 0, pause = 0, listening = false; // shelf: the music library in their Plex. q: what is being searched for. found: what that turned up. listening: a real keyboard types into the search
-  const here = () => { home = place === 'office' ? 'office' : 'house'; level(); }; // it plays from wherever you last pressed play
+  const here = () => { home = { office: 'office', rec: 'den' }[place] || 'house'; level(); }; // it plays from wherever you last pressed play
   const song = () => queue[at], cover = (m) => (m.house ? null : m.thumb || m.composite || m.parentThumb || m.grandparentThumb);
   const who = (m) => (m.house ? m.by : m.type === 'track' ? m.originalTitle || m.grandparentTitle : m.type === 'album' ? m.parentTitle : m.type === 'playlist' ? `${m.leafCount || 0} songs` : '');
 
@@ -102,7 +102,7 @@ export function music(screen, { say, hushVideo }) {
     drawPlayer(); ui.done();
   }
   pickTab(0); level();
-  return { el, toggle, step, typed, deaf() { listening = false; }, quiet() { if (!el.paused) el.pause(); }, move(to) { place = to; listening = false; level(); if (to === 'bar' || to === 'pit' || to === 'office') wake(); }, playAlbum, playHouse,
+  return { el, toggle, step, typed, deaf() { listening = false; }, quiet() { if (!el.paused) el.pause(); }, move(to) { place = to; listening = false; level(); if (to === 'bar' || to === 'pit' || to === 'office' || to === 'rec') wake(); }, playAlbum, playHouse,
     attach(m, size) { m.material.map = ui.map; m.material.needsUpdate = true; Object.assign(m.userData, { kind: 'panel', rows: ui.rows, size }); }, get from() { return from; }, set from(r) { from = r; },
     get progress() { const m = song(); return m ? Math.min(1, (at + (el.currentTime / (el.duration || 1e9))) / queue.length) : 0; }, get song() { return song(); }, get playing() { return !el.paused; }, get list() { return list; }, get found() { return found; }, get asked() { return q; }, get queue() { return queue; }, get home() { return home; } };
 }
