@@ -59,9 +59,12 @@ export const copyUrl = (m) => at('/music/:/transcode/universal/start.mp3', { pat
 // ---- films: the same choice, with Plex sending the converted kind in short pieces (HLS)
 export function plain(m) { const f = m.Media?.[0], is = (v, a) => a.includes((v || '').toLowerCase()); return !!f?.Part?.[0]?.key && is(f.container, ['mp4', 'mov', 'm4v', 'mkv']) && is(f.videoCodec, ['h264', 'hevc']) && (!f.audioCodec || is(f.audioCodec, ['aac', 'mp3', 'opus', 'flac'])); }
 export const fileUrl = (m) => at(m.Media[0].Part[0].key);
-export const piecesUrl = (m, session) => at('/video/:/transcode/universal/start.m3u8', { path: `/library/metadata/${m.ratingKey}`, mediaIndex: 0, partIndex: 0, protocol: 'hls', fastSeek: 1, directPlay: 0, directStream: 1, directStreamAudio: 1, videoQuality: 100, maxVideoBitrate: [20000, 8000, 1500][plex.server.far], videoResolution: plex.server.far === 2 ? '1280x720' : '1920x1080', location: plex.server.far ? 'wan' : 'lan', session, 'X-Plex-Session-Identifier': session,
-  'X-Plex-Client-Profile-Extra': 'add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=aac&replace=true)' });
-export const stopPieces = (session) => quiet('/video/:/transcode/universal/stop', { session });
+export const piecesUrl = (m, session, more) => at('/video/:/transcode/universal/start.m3u8', { path: `/library/metadata/${m.ratingKey}`, mediaIndex: 0, partIndex: 0, protocol: 'hls', fastSeek: 1, directPlay: 0, directStream: 1, directStreamAudio: 1, videoQuality: 100, maxVideoBitrate: [20000, 8000, 1500][plex.server.far], videoResolution: plex.server.far === 2 ? '1280x720' : '1920x1080', location: plex.server.far ? 'wan' : 'lan', session, 'X-Plex-Session-Identifier': session,
+  'X-Plex-Client-Profile-Extra': 'add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts&videoCodec=h264&audioCodec=aac&replace=true)', ...more });
+export const stopPieces = (session, more) => quiet('/video/:/transcode/universal/stop', { session, ...more });
+// A smaller copy of a film, to pass on to a friend (src/matinee.js). Like the one for the piano it has a name of its own, so that it doesn't stop the one you are watching.
+const friend = () => ({ 'X-Plex-Client-Identifier': `${kept.id}-friend` });
+export const sharedUrl = (m, session) => piecesUrl(m, session, { maxVideoBitrate: 4000, videoResolution: '1280x720', ...friend() }), stopShared = (session) => stopPieces(session, friend());
 // Keeps your place, so a film can be picked up again here, in myStereo or in Plex.
 export const report = (m, state, time, length, session) => quiet('/:/timeline', { ratingKey: m.ratingKey, key: `/library/metadata/${m.ratingKey}`, state, time: Math.round(time * 1000), duration: Math.round((length || 0) * 1000) || m.duration, 'X-Plex-Session-Identifier': session });
 export const seen = (m) => quiet('/:/scrobble', { key: m.ratingKey, identifier: 'com.plexapp.plugins.library' });

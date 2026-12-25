@@ -4,7 +4,7 @@ import { known } from './looks.js'; import { link, newCode, tidy, whole, memory,
 // Voices and movements then go straight between the two of you (WebRTC, always encrypted). src/link.js makes the introduction. Nothing is recorded, and nothing is contacted until one of you asks.
 export const LONG = 10, PAIR = { salt: 'the runaway anchor lobby', sides: ['host', 'guest'] }, clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
 const myName = memory('runaway-anchor-name'), CALL = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
-const CAN = ['music'], SHARED = new Set(['room', 'ride', 'tune', 'turn', 'sleeve', 'roll']), VOICE = 40000, MUSIC = 160000; // CAN: what this copy of the page knows how to share, for a friend who has an older one. The last two in bits a second
+const CAN = ['music', 'film'], SHARED = new Set(['room', 'ride', 'tune', 'turn', 'sleeve', 'roll', 'film', 'cue', 'piece', 'drop']), VOICE = 40000, MUSIC = 160000; // CAN: what this copy of the page knows how to share, for a friend who has an older one. The last two in bits a second
 const stereo = ({ type, sdp }) => ({ type, sdp: sdp.replace(/(a=fmtp:\d+ .*useinbandfec=1)/g, `$1;stereo=1;sprop-stereo=1;maxaveragebitrate=${MUSIC}`) }); // a call is in mono unless you ask
 
 // status: idle, open (an invitation is out), knocking (as a guest), joining, here, lost (it keeps trying)
@@ -17,7 +17,7 @@ export function meet({ told, changed, ring, arrived, line: heardLine, left, pose
     get role() { return role; }, get look() { return own() || (role === 'guest' ? look('guest', me) : look('host')); }, get status() { return status; }, get code() { return code; }, get friend() { return friend; }, get knock() { return knock; }, get note() { return note; }, get micNote() { return micNote; }, get muted() { return muted; }, get mic() { return !!mic; }, get last() { return last; }, get name() { return myName.get(); }, get quietFor() { return last ? performance.now() - last.at : 1e9; },
     relook() { if (status === 'here') say(conn, { type: 'look', look: M.look }); }, // you chose another look while they are with you
     send(m) { if (status === 'here') say(conn, m); }, // something about the room you share
-    get shares() { return !!conn?.music; }, get pc() { return conn?.pc; }, sound(t) { music = t; conn?.music?.sender.replaceTrack(t).catch(() => {}); }, // the music you have on, for them to hear. shares: whether their copy of the page knows how
+    get shares() { return !!conn?.music; }, get pc() { return conn?.pc; }, get film() { return conn?.film || null; }, sound(t) { music = t; conn?.music?.sender.replaceTrack(t).catch(() => {}); }, // the music you have on, for them to hear. shares: whether their copy of the page knows how. film: a channel of its own, for the pieces of one
     rename(s) { myName.set(clean(s)); },
     async invite() { if (role) return; begin('host'); code = newCode(LONG); note = ''; set('open'); listen(); talk = setInterval(beat, 3000); await M.askAgain(); },
     async join(c) { c = tidy(c, LONG); if (role || !whole(c, LONG)) return false; begin('guest'); code = c; note = 'Knocking…'; set('knocking'); listen(); talk = setInterval(beat, 3000); await M.askAgain(); return true; },
@@ -85,9 +85,9 @@ export function meet({ told, changed, ring, arrived, line: heardLine, left, pose
     const c = open(cid); callers.set(cid, c); try { await c.pc.setRemoteDescription(sdp); await c.pc.setLocalDescription(); await gathered(c.pc); if (c.dead) return; c.hello = c.pc.localDescription; line?.send(c.hello, cid); } catch { lose(c); }
   }
   async function call(c) { // the host has said yes: now the voices, and then the movements
-    if (conn && conn !== c) hang(); conn = c; set('joining'); c.pc.addTransceiver(mic?.getAudioTracks()[0] || 'audio', { direction: 'sendrecv' }); if (c.can.includes('music')) c.music = c.pc.addTransceiver('audio', { direction: 'sendrecv' }); await c.pc.setLocalDescription(stereo(await c.pc.createOffer())); say(c, { type: 'offer', sdp: c.pc.localDescription.sdp, name: M.name, look: M.look });
+    if (conn && conn !== c) hang(); conn = c; set('joining'); c.pc.addTransceiver(mic?.getAudioTracks()[0] || 'audio', { direction: 'sendrecv' }); if (c.can.includes('music')) c.music = c.pc.addTransceiver('audio', { direction: 'sendrecv' }); await c.pc.setLocalDescription(stereo(await c.pc.createOffer())); say(c, { type: 'offer', sdp: c.pc.localDescription.sdp, name: M.name, look: M.look, can: CAN });
   }
-  const here = () => { tries = 0; note = ''; const [v, s] = conn.pc.getTransceivers(); most(v, VOICE); if (s) { most(s, MUSIC); if (music) s.sender.replaceTrack(music).catch(() => {}); } set('here'); }, most = (t, maxBitrate) => { try { const p = t.sender.getParameters(); p.encodings.forEach((e) => { e.maxBitrate = maxBitrate; }); t.sender.setParameters(p).catch(() => {}); } catch { /* then as much as the browser thinks best */ } };
+  const here = () => { tries = 0; note = ''; if (conn.can.includes('film')) conn.film ||= conn.pc.createDataChannel('film', { negotiated: true, id: 2 }); const [v, s] = conn.pc.getTransceivers(); most(v, VOICE); if (s) { most(s, MUSIC); if (music) s.sender.replaceTrack(music).catch(() => {}); } set('here'); }, most = (t, maxBitrate) => { try { const p = t.sender.getParameters(); p.encodings.forEach((e) => { e.maxBitrate = maxBitrate; }); t.sender.setParameters(p).catch(() => {}); } catch { /* then as much as the browser thinks best */ } };
   async function heard(c, m) {
     if (SHARED.has(m.type)) { if (c === conn && status === 'here') told(m); return; }
     if (m.type === 'look' && c === conn && friend && known(m.look)) { friend.look = m.look; dressed(friend); return; }
@@ -103,7 +103,7 @@ export function meet({ told, changed, ring, arrived, line: heardLine, left, pose
     if (m.type === 'no') end('Not right now, they said. Maybe another time.'); if (m.type === 'full') end('Somebody else is already here on this invitation.');
     if (m.type === 'wait') { friend = null; note = `Waiting for ${clean(m.name) || 'your friend'} to let you in.`; set('knocking'); }
     if (m.type === 'offer') {
-      friend = { id: 'host', name: clean(m.name), look: known(m.look) || 'reader' }; set('joining'); await c.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp }); const [t, s] = c.pc.getTransceivers(); t.direction = 'sendrecv'; if (s) { s.direction = 'sendrecv'; c.music = s; } if (mic) await t.sender.replaceTrack(mic.getAudioTracks()[0]); await c.pc.setLocalDescription(stereo(await c.pc.createAnswer())); if (c === conn) { say(c, { type: 'answer', sdp: c.pc.localDescription.sdp }); here(); }
+      c.can = Array.isArray(m.can) ? m.can : []; friend = { id: 'host', name: clean(m.name), look: known(m.look) || 'reader' }; set('joining'); await c.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp }); const [t, s] = c.pc.getTransceivers(); t.direction = 'sendrecv'; if (s) { s.direction = 'sendrecv'; c.music = s; } if (mic) await t.sender.replaceTrack(mic.getAudioTracks()[0]); await c.pc.setLocalDescription(stereo(await c.pc.createAnswer())); if (c === conn) { say(c, { type: 'answer', sdp: c.pc.localDescription.sdp }); here(); }
     }
   }
   return M;
