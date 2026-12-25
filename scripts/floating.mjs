@@ -1,0 +1,14 @@
+// Is anything hanging in the air? Looks at every shape on the island (or another place) and follows what touches what, starting from the ground. Whatever that never reaches is floating. What lies in the water may.
+// node scripts/floating.mjs [place] [gap in metres]. Takes about half a minute for the island.
+import * as THREE from 'three'; import { MeshBVH } from 'three-mesh-bvh'; import { PLACES } from '../src/places/index.js';
+const [name = 'island', gap = .02] = process.argv.slice(2), GAP = Number(gap), place = PLACES[name](), items = [];
+for (const [mat, list] of Object.entries(place.b.bins)) for (const { geo } of list) { if (mat === 'ghost') continue; const g = new THREE.BufferGeometry(); g.setAttribute('position', geo.attributes.position); if (geo.index) g.setIndex(geo.index.clone()); g.computeBoundingBox(); items.push({ mat, g, box: g.boundingBox.clone().expandByScalar(GAP), plan: mat.split(':').find((k) => place.plans?.includes(k)) }); }
+const tree = (it) => (it.tree ||= new MeshBVH(it.g)), P = new THREE.Vector3(), hit = {}, I = new THREE.Matrix4(), near = (a, b) => { const p = a.g.attributes.position; for (let i = 0; i < p.count; i++) { P.fromBufferAttribute(p, i); if (b.box.containsPoint(P) && tree(b).closestPointToPoint(P, hit, 0, GAP) && hit.distance <= GAP) return true; } return false; };
+const touch = (a, b) => a.box.intersectsBox(b.box) && (near(a, b) || near(b, a) || tree(a).intersectsGeometry(b.g, I));
+let bad = 0; for (const plan of place.plans || [undefined]) {
+  const here = items.filter((q) => !q.plan || q.plan === plan), size = (q) => q.box.getSize(new THREE.Vector3()), wide = (q) => { const s = size(q); return s.x * s.z; }, held = new Set(), next = here.filter((q) => q.mat.endsWith('sand') && wide(q) > 4 || wide(q) > 300); next.forEach((q) => held.add(q)); if (!next.length) next.push(here.reduce((a, q) => (wide(q) > wide(a) ? q : a)));
+  while (next.length) { const a = next.pop(); for (const q of here) if (!held.has(q) && touch(a, q)) { held.add(q); next.push(q); } }
+  const loose = here.filter((q) => !held.has(q)), groups = []; while (loose.length) { const g = [loose.pop()]; for (let i = 0; i < g.length; i++) for (let j = loose.length - 1; j >= 0; j--) if (touch(g[i], loose[j])) g.push(...loose.splice(j, 1)); if (Math.min(...g.map((q) => q.g.boundingBox.min.y)) > 0 || name !== 'island') groups.push(g); }
+  bad += groups.length; console.log(`${name} ${plan || ''}: ${here.length} shapes, ${groups.length} floating`); for (const g of groups) { const box = new THREE.Box3(); for (const q of g) box.union(q.g.boundingBox); const c = box.getCenter(new THREE.Vector3()), s = box.getSize(new THREE.Vector3()), f = (v) => v.toArray().map((n) => n.toFixed(2)).join(', '); console.log(`  ${g.length} of ${[...new Set(g.map((q) => q.mat))].join(', ')} at ${f(c)}, size ${f(s)}`); }
+}
+process.exit(bad ? 1 : 0);

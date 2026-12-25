@@ -15,6 +15,13 @@ function art(g, n, s) {
 }
 export const sleeves = () => { const [c, g] = canvas(2048, 2048); for (let i = 0; i < 64; i++) { g.save(); g.translate((i % 8) * 256, Math.floor(i / 8) * 256); g.beginPath(); g.rect(0, 0, 256, 256); g.clip(); art(g, i, 256); g.restore(); } return texture(c); };
 // the round rug in the listening room
+// Words painted on by hand, and worn since, with nothing behind them. lines: [text, how big]. rough: done in a hurry, with a wide brush
+export function lettering(lines, w, h, color, rough = false) {
+  const [c, g] = canvas(w, h), r = rnd, each = h / lines.length; g.fillStyle = g.strokeStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  lines.forEach(([text, k], i) => { let s = each * .78 * k; do { g.font = `${rough ? '' : 'italic '}900 ${s}px Lato, Georgia, serif`; s -= 2; } while (g.measureText(text).width > w * .92); g.save(); g.translate(w / 2, each * (i + .53)); if (rough) g.rotate((i % 2 ? 1 : -1) * .03); g.fillText(text, 0, 0); if (rough) { g.lineWidth = s * .05; g.strokeText(text, 0, 0); } g.restore(); });
+  g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < w * h / 2600; i++) { g.globalAlpha = .25 + r() * .5; g.beginPath(); g.ellipse(r() * w, r() * h, 1 + r() * (rough ? 26 : 9), 1 + r() * 2.5, 0, 0, 7); g.fill(); } return texture(c);
+}
+
 export function clubRug() { const [c, g] = canvas(1024, 1024); g.fillStyle = '#34302c'; g.fillRect(0, 0, 1024, 1024); ['#2f6a72', '#f2ebd9', '#2f6a72', '#d9a441', '#1f4550', '#f2ebd9', '#c8442b'].forEach((k, i) => { g.fillStyle = k; g.beginPath(); g.arc(512, 512, 470 - i * 34 - (i > 3 ? 24 : 0), 0, 7); g.fill(); }); return texture(c); }
 // The Music Room's rug: a made-up Persian pattern, drawn once in a corner and mirrored. big: the office's carpet, nearly wall to wall, with the same borders and a field of flowers round a larger medallion.
 export const carpet = () => persian(true);
