@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { canvas, texture } from '../paint.js';
-import { U, C, haze, addSky } from './sky.js';
+import { U, C, haze, addSky } from './sky.js'; import { solids } from './solid.js';
 
 // The big city below the patio. Made up: it is no real place. Everything is boxes in two draws, with the windows, the streets and the
 // traffic worked out in the shader, so it stays light enough for the headset. The dial sets the time of day.
@@ -10,8 +10,8 @@ export const STREET = -96, WATER = -98.5, NEAR = 345; // how far down the street
 function windows(w, h, mullion) { const [c, g] = canvas(1024, 1024), S = 64, x0 = (1 - w) / 2 * S, y0 = (1 - h) / 2 * S; g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 1024); for (let j = 0; j < 16; j++) { let run = 0; for (let i = 0; i < 16; i++) { run = rnd() < .55 ? run : rnd(); const on = run > .48 ? 120 + rnd() * 135 : rnd() < .12 ? 90 : 10, late = rnd() < .085 ? 150 + rnd() * 105 : 0; g.fillStyle = `rgb(255,${on | 0},${late | 0})`; g.fillRect(i * S + x0, j * S + y0, w * S, h * S); if (mullion) { g.fillStyle = 'rgba(0,0,0,.75)'; g.fillRect(i * S + S / 2 - 1.5, j * S + y0, 3, h * S); } g.fillStyle = `rgba(255,0,0,.22)`; if (rnd() < .4) g.fillRect(i * S + x0, j * S + y0, w * S, h * S * (.2 + rnd() * .5)); } } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
 
 class Boxes { // shapes for the city, with a colour, a number of its own, a kind of window (0 none, 1 set in stone, 2 a glass wall) and how much its crown glows
-  constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.k = []; this.i = []; }
-  add(geo, col, kind = 0, glow = 0, sd = rnd()) { const g = geo, P = g.attributes.position, N = g.attributes.normal, o = this.p.length / 3, c = C(col), u0 = Math.floor(sd * 997) / 16, v0 = Math.floor(sd * 499) / 16, W = kind === 2 ? 3 : 3.7, H = 3.9; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), nz = N.getZ(i); this.p.push(x, y, z); this.n.push(nx, N.getY(i), nz); this.uv.push(u0 + (Math.abs(nx) > Math.abs(nz) ? z : x) / W / 16, v0 + (y - STREET) / H / 16); this.c.push(c.r, c.g, c.b); this.k.push(sd, kind, glow); } const I = g.index; for (let i = 0; i < I.count; i++) this.i.push(o + I.getX(i)); }
+  constructor() { this.p = []; this.n = []; this.uv = []; this.c = []; this.k = []; this.i = []; this.solid = []; }
+  add(geo, col, kind = 0, glow = 0, sd = rnd()) { const g = geo, P = g.attributes.position, N = g.attributes.normal, o = this.p.length / 3, c = C(col), u0 = Math.floor(sd * 997) / 16, v0 = Math.floor(sd * 499) / 16, W = kind === 2 ? 3 : 3.7, H = 3.9; for (let i = 0; i < P.count; i++) { const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = N.getX(i), nz = N.getZ(i); this.p.push(x, y, z); this.n.push(nx, N.getY(i), nz); this.uv.push(u0 + (Math.abs(nx) > Math.abs(nz) ? z : x) / W / 16, v0 + (y - STREET) / H / 16); this.c.push(c.r, c.g, c.b); this.k.push(sd, kind, glow); } const I = g.index; for (let i = 0; i < I.count; i++) this.i.push(o + I.getX(i)); g.computeBoundingBox(); const { min: a, max: q } = g.boundingBox; if (g.type !== 'TubeGeometry') this.solid.push([a.x, a.y, a.z, q.x, q.y, q.z]); }
   box(x, y0, z, w, h, d, col, kind, glow, sd) { this.add(new THREE.BoxGeometry(w, h, d).translate(x, y0 + h / 2, z), col, kind, glow, sd); }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setAttribute('kind', new THREE.Float32BufferAttribute(this.k, 3)); g.setIndex(this.i); return g; }
 }
@@ -105,5 +105,7 @@ void main() { vec2 q = vAt.xz; vec3 v = normalize(vAt - cameraPosition); float s
   const plane = dots([0, 0, 0, 9, .5, 0], 0xffffff, 6, '1.', 0), wink = dots([4, 0, 0], 0xff4028, 9, '1.', 1); const jet = new THREE.Group(); jet.add(plane, wink); g.add(jet);
   tick.push((t) => { U.t.value = t; boat.position.x = ((t * 3.2 + 300) % 900) - 450; jet.position.set(((t * 26) % 3600) - 1800, 330, -1150); });
   addSky(g, tick, rnd);
-  return { group: g, tick, tris: [near, far, far, trim].reduce((a, q) => a + q.i.length / 3, 0), points: (k) => g.traverse((o) => { if (o.material?.uniforms?.scale) o.material.uniforms.scale.value = k; }) };
+  // for flying through it. The far side is turned, so there you are turned back before asking
+  const here = solids(), over = solids(), p = new THREE.Vector3(), q = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0); for (const b of [...near.solid, ...trim.solid]) here.box(b); for (const b of far.solid) over.box(b); const back = (v, to) => to.copy(v).applyAxisAngle(Y, -turn.rotation.y);
+  return { group: g, solid: (to, from) => here.into(to, from) || over.into(back(to, p), back(from, q)), tick, tris: [near, far, far, trim].reduce((a, q) => a + q.i.length / 3, 0), points: (k) => g.traverse((o) => { if (o.material?.uniforms?.scale) o.material.uniforms.scale.value = k; }) };
 }

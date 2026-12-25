@@ -45,7 +45,7 @@ export function cheer(place) {
   // Evergreen: many small sprigs, each a flat, pointed leaf shape.
   const sprig = new THREE.ConeGeometry(1, 1, 5, 1).translate(0, .5, 0), leaf = (p, dir, long, wide, dark) => things.add(sprig, PINE[n++ % 3], put(p, dir.normalize(), V(wide, long, wide * .55)), dark);
 
-  let solid = null;
+  let solid = null, tall = null; // where the tree is, for walking round it and for flying round it
   // a tree in a tub. at: where. H: how high. top(M): puts something on the tip. parcels: [along, ahead, turn, lean, size, paper, ribbon], from its middle
   const tree = (at, H, top, parcels) => {
     const base = .3, wideAt = (y) => .4 * (1 - (y - base) / (H - base)) ** .85, turn = (i) => i * 2.399963, inside = (p) => { const r = Math.hypot(p.x - at.x, p.z - at.z) / Math.max(.05, wideAt(Math.min(H - .02, Math.max(base, p.y)))); return .3 + .85 * Math.min(1, r) ** 1.6; };
@@ -58,7 +58,7 @@ export function cheer(place) {
     { const pts = []; for (let i = 0; i <= 150; i++) { const t = i / 150, y = base + .05 + (H - base - .16) * t, a = t * 6.5 * Math.PI * 2, r = wideAt(y) + .012; pts.push(V(at.x + Math.sin(a) * r, y + .03 * Math.sin(i * 1.3), at.z + Math.cos(a) * r)); if (i % 3 === 1) bulb(pts[i], { out: V(Math.sin(a), .2, Math.cos(a)).normalize(), size: .9, near: .085 }); } wire(pts); }
     for (let i = 0; i < 26; i++) { const t = 1 - Math.sqrt(1 - (i + .5) / 27), y = base + .02 + (H - base - .2) * t, a = turn(i) + .6, r = wideAt(y) + .012, s = .026 - .008 * t, p = V(at.x + Math.sin(a) * r, y, at.z + Math.cos(a) * r); things.add(new THREE.SphereGeometry(s, 14, 10), [RED, GOLD, CREAM][i % 3], put(p)); things.add(new THREE.CylinderGeometry(s * .25, s * .25, s * .4, 8), GOLD, put(p.clone().add(V(0, s * 1.1, 0)))); }
     { const [c, g] = canvas(64, 64), q = g.createRadialGradient(32, 32, 6, 32, 32, 32); q.addColorStop(0, 'rgba(12,6,3,.75)'); q.addColorStop(.5, 'rgba(12,6,3,.45)'); q.addColorStop(1, 'rgba(12,6,3,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); const under = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texture(c), transparent: true, depthWrite: false })); under.position.set(at.x - .06, .006, at.z + .04); root.add(under); } // its shadow on the floor
-    solid = [at.x - .3, at.z - .3, at.x + .3, at.z + .3];
+    solid = [at.x - .3, at.z - .3, at.x + .3, at.z + .3]; tall = [at.x - .16, 0, at.z - .16, at.x + .16, H + .1, at.z + .16];
   };
   const starfish = (x, y, z) => { const arm = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? .036 : .095; arm[i ? 'lineTo' : 'moveTo'](Math.sin(a) * r, Math.cos(a) * r); } const star = new THREE.ExtrudeGeometry(arm, { depth: .012, bevelEnabled: true, bevelThickness: .012, bevelSize: .014, bevelSegments: 2 }).translate(0, 0, -.006); things.add(star, 0xf5b83f, new THREE.Matrix4().makeRotationY(-.7).setPosition(x, y, z)); for (let i = 0; i < 5; i++) for (const r of [.03, .055, .076]) for (const s of [-1, 1]) { const a = i * Math.PI * .4; things.add(new THREE.SphereGeometry(.0055, 6, 4), 0xffe2a0, new THREE.Matrix4().makeRotationY(-.7).setPosition(x, y, z).multiply(new THREE.Matrix4().makeTranslation(Math.sin(a) * r, Math.cos(a) * r, s * .018))); } };
   const gold45 = (x, y, z) => { const M = (d) => new THREE.Matrix4().makeRotationY(Math.atan2(-x, -z)).setPosition(x, y + .02, z).multiply(new THREE.Matrix4().makeTranslation(0, 0, d)), disc = (r, long, c) => things.add(new THREE.CylinderGeometry(r, r, long, 40).rotateX(Math.PI / 2), c, M(0)); disc(.092, .008, 0xf5b83f); for (const r of [.05, .06, .07, .08]) for (const s of [-1, 1]) things.add(new THREE.TorusGeometry(r, .0012, 4, 40), 0xc48a28, M(s * .0042)); disc(.036, .0095, RED); disc(.013, .011, 0x24170f); }; // a gold record, facing the middle of the room
@@ -108,8 +108,8 @@ export function cheer(place) {
 
   const swap = (list, item, on) => { const i = list.indexOf(item); if (on && i < 0) list.push(item); if (!on && i >= 0) list.splice(i, 1); };
   const block = solid && new THREE.Mesh(new THREE.CylinderGeometry(.16, .42, 1.5, 12).translate(solid[0] + .3, .8, solid[1] + .3), new THREE.MeshBasicMaterial({ visible: false })); if (block) { block.userData.kind = 'wall'; root.add(block); }
-  const me = { place, on: true, over: false, root, plate, board,
-    set(on) { me.on = on && !me.over; root.visible = me.on; if (solid) { swap(place.solids, solid, me.on); swap(place.hits, block, me.on); } plate.visible = !me.over; swap(place.hits, board, !me.over); draw(); },
+  const me = { place, on: true, over: false, root, plate, board, tall,
+    set(on) { me.on = on && !me.over; root.visible = me.on; if (solid) { swap(place.solids, solid, me.on); swap(place.blocks, tall, me.on); swap(place.hits, block, me.on); } plate.visible = !me.over; swap(place.hits, board, !me.over); draw(); },
     check(now) { if (!me.over && !festive(now)) { me.over = true; me.set(false); return true; } return false; } }; // the holidays can end while you are in here
   me.set(kept.get() !== 'off'); return me;
 }
