@@ -431,6 +431,10 @@ await part('Music: search and albums', async () => {
     const { signOut } = await import('/src/plex.js'); signOut(); await T.frames(3); out.out = [m.list.title, !!m.list.search, m.asked]; return out; });
   check('in the office, a real keyboard types too, and Escape leaves', o.typed === 'wat' && o.less === 'wa' && o.shut, o); check('press what is playing to open its album; signing out clears it all away', o.now && o.out.join() === 'House tunes,false,', o);
 });
+await part('The framed picture', async () => {
+  const r = await run(async () => { const { app, THREE } = bar; app.show('bar'); await T.frames(4); const { photo, label, g } = app.room.framed, box = new THREE.Box3().setFromObject(photo), i = photo.material.map.image, q = photo.geometry.parameters; return { up: g.parent === app.room.group, whole: i.naturalWidth === i.naturalHeight && q.width === q.height, high: (box.min.y + box.max.y) / 2, free: app.room.hits.every((h) => !box.intersectsBox(new THREE.Box3().setFromObject(h)) || h.userData.kind === 'wall'), label: !!label.material.map }; });
+  check('it hangs by the office door at eye level, square like the photograph, with its label', r.up && r.whole && r.high > 1.5 && r.high < 1.8 && r.free && r.label, r);
+});
 await part('Trash cans', async () => {
   const r = await run(async () => {
     const { app, THREE } = bar, out = { rooms: [], away: [] }, W = (o) => o.getWorldPosition(new THREE.Vector3()), drinks = () => app.things.things.filter((t) => t.ordered).length; T.me(1.65);
