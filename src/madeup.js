@@ -1,0 +1,33 @@
+// Titles for the shelves that nobody ever wrote, filmed or sang. They fill whatever a visitor's own collection doesn't. Change them freely: nothing depends on how many there are.
+const list = (s) => s.trim().split(/\s*\|\s*/);
+export const BOOKS = list(`
+The Barnacle Ledger | A Brief History of Ice | Salt in the Sugar Bowl | Mrs. Pennywhistle Dives Alone | The Cartographer’s Hangover | Eleven Ways to Fold a Sail | The Lighthouse Keeps Office Hours | A Kraken in the Pantry | Knots for the Undecided
+The Admiral’s Other Hat | Low Tide at the Library | Notes from a Leaky Submarine | The Lemon Merchant of Port Dismal | Octopus Etiquette | The Year We Lost the Harbor | Seven Gulls and a Bishop | The Quiet Mutiny | How to Argue with a Compass | The Bartender’s Almanac
+Moonlight on the Bilge | A Field Guide to Fog | The Sardine Conspiracy | Captain Marrow’s Last Sensible Idea | Bitters | The Widow’s Periscope | Anchors I Have Known | The Mermaid Declines | Driftwood Arithmetic | The Clockmaker of Coral Street | A Tuesday in the Deep
+The Cabin Boy’s Revenge | The Unsinkable Aunt Maude | Small Boats, Large Opinions | The Pickled Herring Murders | Whale Song for Beginners | The Tide Table of Contents | Death Takes the Dinghy | Seasick in Seven Languages | The Oyster’s Side of It | The Man Who Alphabetized the Sea
+Nobody Waves at Submarines | The Ghost of Pier Nine | Rum, Rope and Regret | The Second Mate’s First Wife | A Portable Horizon | The Forgetful Navigator | Under the Boardwalk Moon | The Marmalade Heist | The Last Ferry to Nettle Island | Bubbles: A Memoir
+The Harbormaster’s Daughter-in-Law | The Slow Boat Back | Six Fathoms of Gossip | The Long Way to the Fridge | The Bottle That Wrote Back | The Inspector Can’t Swim | Turtles and Their Lawyers | The Perfectly Good Shipwreck | A Gentleman’s Guide to Drifting | Murder at Half Mast
+The Seahorse Derby | The Dishonest Barometer | A Room with a Porthole | Mutiny and Other Office Politics | The Lobster Who Knew | The Rainmaker’s Umbrella | Three Sheets | The Weather Owes Me Money | The Sleepless Buoy | What the Eel Said
+The Velvet Stowaway | Tangled: A Life in Rope | The Butler Went Overboard | Unreliable Maps | The Great Biscuit Voyage | The Museum of Lost Oars | The Secret Life of Coasters | Everyone Is a Pirate Before Noon | The Thimble Island Affair | Parrots Remember
+The Understudy’s Tide | Winter in the Boathouse | The Ambassador’s Snorkel | Letters to a Young Lobster | The Dockside Philosopher | Gravy Boat | The Captain Regrets | The Orchard Beneath the Bay | A Compass for Clara | The Fishmonger’s Opera
+The Night Shift at the Lighthouse | Blue Glass, Green Glass | The Lost Umbrella of Doctor Finch | Whittling for Insomniacs | The Harpoon Society | An Inconvenient Lagoon | The Pearl Accountant | The House on Stilts | A Shanty in Four Parts | The Diver’s Left Boot
+The Cook, the Crate and the Comet | Fathom This | The Tin Trumpet | Mild Peril | The Stowaway’s Cookbook | The Duchess of Driftwood | Barrel Aged | The Ordinary Sea Monster | The Man in the Yellow Slicker | Tea with the Tugboat Men
+The Hollow Oar | Good Knots, Bad Neighbors | The Riddle of the Ninth Wave | The Archivist of Sand | The Polite Pirate | Swim Between the Flags | The Curse of the Free Refill | The Sextant’s Shadow | A Pocketful of Ballast | The Hotel at the Bottom
+The Trouble with Tides | The Crab Went Sideways | Postcards from the Trench | The Ferryman’s Day Off | Beware of the Dogfish | The Lantern Room | The Orchid Smuggler | One Olive or Two | The Second Bottle | The Long Goodnight, Captain
+`.replace(/\n/g, '|')).filter(Boolean);
+export const WRITERS = list(`Odile Marrowby|T. S. Gantry|Barnaby Quill|Philippa Dreck|August Winterbourne-Pike|Hester Loam|J. P. Tolliver-Shaw|Ignatius Bream|Cordelia Vask|M. R. Underhay|Percival Stoat|Lottie Farthingale|Dashiell Oxtoby|Ruth Ambergate|Fenwick Mull|Sabine Orlock|Horatio Pym-Lister|Greta Halloway-Finn|Clement Trout|Winifred Oakapple|Ansel Drumgoole|Beatrix Coil|Rufus Tidewell|Marguerite Slate`);
+export const FILMS = list(`
+Revenge of the Bilge | The Submarine Always Rings Twice | Attack of the 50-Foot Clam | Kelp! | The Big Sleepover | Dial M for Mackerel | Two Tickets to Atlantis Heights | Night of the Living Bread | The Snorkel Identity Crisis | Honey, I Sank the Yacht
+Fathoms of Fury | Mutiny on the Bouncy Castle | The Good, the Bad and the Soggy | Lobster Boulevard | A Fistful of Dolphins | Tentacles of Tenderness | The Buoy Who Lived Next Door | Saturday Night Seaweed | The Last Slice | Barracuda High
+Moon Over Mildew | Some Like It Tepid | The Eel Deal | Space Plumbers | Space Plumbers II: The Drip | The Accidental Admiral | Werewolves of Wisconsin Avenue | Midnight at the Car Wash | The Cactus Kid Rides a Bus | Robot Prom
+Robot Prom II: Rust Never Dances | The Haunting of Unit 4B | My Cousin the Mermaid | Cannonball Summer | Killer Tomatillos | A Very Nautical Christmas | Thunder Pants | The Phantom of the Aquarium | Truckload of Trouble | The Wrong Trousseau
+Dad’s Got a Periscope | Laser Island | Laser Island: Reloaded | The Pelican Grief | Beach Blanket Bankruptcy | Karate Grandma | The Tuba Player | Escape from Lake Placidly | Cruise Control Freak | They Came from the Shallow End
+The Man Who Knew Enough | Prom Night at Pier Nine | Return to Laser Island | Yacht Rock: The Movie | The Lighthouse Has Eyes | Swamp Lawyer | The Maltese Pigeon | Hot Tub Detective | Shark Tango | The Secret of Mrs. Finch
+`.replace(/\n/g, '|')).filter(Boolean);
+export const RECORDS = list(`
+Songs for Sinking Slowly | Live at the Wet Dock | Greatest Hisses | Kelp Forest Lullabies | Tide Goes Electric | Anchors Aweigh Too Long | Blue Hour, Green Room | Barnacle Boogie | The Low End Fishery | Midnight Bilge
+Saltwater Soul | A Crab’s Christmas | Porthole Sessions | Yacht to Be in Pictures | Slow Boat, Fast Woman | Dub from the Deep | Hum Along with the Engine | Coral Fixation | Low and Slow and Under | Music to Polish Brass By
+Last Call for Clarinets | Bubbles in 5/4 | The Wurlitzer at Sea | Sardines in Stereo | Twelve-Inch Tides | Moon Pool | The Foghorn Suite | Submarine Samba | Songs the Mermaids Skipped | Drift
+Static and Starfish | One More for the Harbor | Deep Cuts | The Undertow Tapes | Ballads for Ballast | Surf’s Down | Night Swimming Pool | The Ice Bucket Recordings | Nautical Dusk | Needle Drop Bay
+`.replace(/\n/g, '|')).filter(Boolean);
+export const BANDS = list(`The Bilge Rats|Dottie Lagoon|The Sunken Four|Marlin Vance|Otis Fathom Trio|The Barnacles|Coral & the Reefs|Big Tuba Williamson|The Wet Suits|Pearl Mackerel|Captain Reverb|The Slow Leaks|Lena Driftwood|The Undertow of Pier 9|Professor Kelp|The Lost Oars`);

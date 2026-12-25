@@ -34,6 +34,7 @@ import { hiddenRoom, HIDDEN } from './worlds/bubble.js';
 import { play } from './worlds/play.js';
 import posterUrl from './poster.webp?inline';
 import { canvas, texture } from './paint.js';
+import { freshShelf, shelfNews } from './shelf.js'; import { sheets } from './spines.js';
 
 const $ = (id) => document.getElementById(id);
 const say = (t) => { $('status').textContent = t; };
@@ -514,7 +515,7 @@ async function start() {
   lookCard(yours, $('look')); meetCard = makeMeetCard(friends, { near: () => !!withMe(), joinThem, goToLobby: (byLift) => { wakeSound(); if (room.name !== 'landing') travel('landing', byLift ? 'lift' : 'start'); } });
   const first = meetCard.invited ? 'landing' : /^#\w+$/.test(location.hash) && document.querySelector(`#places [data-to="${location.hash.slice(1)}"]`)?.dataset.to || 'island'; arrive(first, meetCard.invited ? 'lift' : 'start'); renderer.setAnimationLoop(frame); document.body.classList.add('ready'); far = fetchLights().then(() => (lamps = true), (e) => { console.warn(e); return false; });
   for (const name of ['burrow', 'ride', 'landing', 'bar', 'pit', 'office', 'island', 'berth', 'well']) if (!places[name]) { await wait(60); makePlace(name); }
-  document.querySelectorAll('#places button').forEach((b) => { b.disabled = false; b.onclick = () => travel(b.dataset.to); }); $('lights').onclick = () => light((room.mood + 1) % room.moodNames.length); $('tunes').onclick = () => { music.deaf(); records.show(); }; $('meet-open').hidden = !window.RTCPeerConnection; if (meetCard.wanted) meetCard.open(true); $('golf').onclick = () => round.show(); document.body.classList.add('whole');
+  document.querySelectorAll('#places button').forEach((b) => { b.disabled = false; b.onclick = () => travel(b.dataset.to); }); $('lights').onclick = () => light((room.mood + 1) % room.moodNames.length); $('tunes').onclick = () => { music.deaf(); records.show(); }; $('meet-open').hidden = !window.RTCPeerConnection; if (meetCard.wanted) meetCard.open(true); $('golf').onclick = () => round.show(); document.body.classList.add('whole'); if (shelfNews()) say(shelfNews()); const ready = () => sheets.forEach((t) => renderer.initTexture(t)); ready(); freshShelf().then((s) => { ready(); if (s) say(s); }); // ready: the sheets of titles are big, so they go to the graphics chip now and not when a hidden door opens
   if (await Promise.race([far, wait(8000)])) await openHidden(); await setupVR(); far.then((ok) => { if (ok && !renderer.xr.isPresenting) openHidden(); }); // the room behind the clock comes last. On a slow line nobody is kept waiting for it
 }
 setInterval(() => { if (!busy) holidayOver(); }, 60000);

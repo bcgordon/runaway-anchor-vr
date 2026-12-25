@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { K, V, W, G, BR, C, mix } from './kit.js';
 import { nookTools } from './nookkit.js';
+import { SHEETS, COUNT } from '../shelving.js';
 import { captainsChair } from '../oldworld.js';
 import { harbour } from './ride.js';
 
@@ -46,9 +47,10 @@ export function burrow() {
   for (let i = 0; i < 14; i++) { const a = i * 2.4 + rnd() * .3, y = 3 - rnd() * 1.1, q = V(Math.sin(a), 0, Math.cos(a)), s = V(q.z, 0, -q.x), len = .8 + rnd() * 1.5; limb([q.clone().multiplyScalar(.7 + rnd() * .5).setY(y + .3), q.clone().multiplyScalar(1.5).setY(y - .25), q.clone().multiplyScalar(1.66).addScaledVector(s, .2).setY(y - len * .6), q.clone().multiplyScalar(1.68).addScaledVector(s, -.1).setY(y - len)], .085, .018, pick([0x8a6242, 0x7a5236]), { mat: 'bark' }, 12, 6, .05); }
 
   // ---- crooked shelves of books, from the first metre to where the floor comes up to meet you. [which way round, how high, how many shelves, how wide, how crooked]; half a turn is straight ahead
-  const lampAt = (x, y, z, k = 1.1) => t.lantern(x, y, z, 0, k, 1.4, 1.1), SHELF = .3;
-  const unit = (a, y, n, w, tilt) => { const p = on(mat(Math.sin(a) * 1.5, y, Math.cos(a) * 1.5, 0, a + PI, tilt)), h = n * SHELF; for (const s of [-1, 1]) p(RB(.035, h + .05, .21, .008, 1), [s * (w / 2), h / 2, 0], K.mid, { ...W, grain: 'y' }); for (let i = 0; i <= n; i++) p(RB(w + (i === n ? .1 : 0), .028, .22, .008, 1), [0, i * SHELF, 0], i === n ? K.light : K.mid, W); p(new THREE.PlaneGeometry(w, h, 4, n * 2), [0, h / 2, -.095], K.dark, W); for (let i = 0; i < n; i++) row(p, -w / 2 + .02, w / 2 - .02, i * SHELF + .014, SHELF - .03, { z: .01, d: .15 }); return p; };
+  const lampAt = (x, y, z, k = 1.1) => t.lantern(x, y, z, 0, k, 1.4, 1.1), SHELF = .3, seen = []; // seen: every book on them
+  const unit = (a, y, n, w, tilt) => { const p = on(mat(Math.sin(a) * 1.5, y, Math.cos(a) * 1.5, 0, a + PI, tilt)), h = n * SHELF; for (const s of [-1, 1]) p(RB(.035, h + .05, .21, .008, 1), [s * (w / 2), h / 2, 0], K.mid, { ...W, grain: 'y' }); for (let i = 0; i <= n; i++) p(RB(w + (i === n ? .1 : 0), .028, .22, .008, 1), [0, i * SHELF, 0], i === n ? K.light : K.mid, W); p(new THREE.PlaneGeometry(w, h, 4, n * 2), [0, h / 2, -.095], K.dark, W); for (let i = 0; i < n; i++) seen.push(...row(p, -w / 2 + .02, w / 2 - .02, i * SHELF + .014, SHELF - .03, { z: .01, d: .15 })); return p; };
   const tops = [[PI, .62, 3, 1.0, .05], [PI + .74, .05, 3, .92, -.07], [PI - .76, -.35, 4, .92, .06], [PI + 1.5, .5, 3, .9, .05], [PI - 1.52, .3, 3, .9, -.06], [PI + .03, -1.25, 3, .98, -.06], [PI + .8, -1.95, 3, .9, .07], [PI - .8, -2.35, 3, .9, -.05], [PI + 1.56, -1.5, 3, .86, -.05], [PI - 1.56, -1.7, 3, .86, .07], [PI + .02, -2.75, 2, .9, .05]].map((q) => [unit(...q), q[2] * SHELF + .014]);
+  seen.forEach((f, i) => t.title(f, i * 241 % COUNT(SHEETS.books))); // the whole sheet, well mixed: the visitor's own books turn up among the made-up ones
   // what stands on top of them
   const jar = (p, x, y) => { p(L([[0, 0], [.05, 0], [.054, .012], [.054, .1], [.046, .115], [.046, .128], [.05, .13], [.05, .145], [0, .147]], 20), [x, y, 0], 0xefe3c8); p(new THREE.CylinderGeometry(.0548, .0548, .055, 20, 1, true), [x, y + .055, 0], 0xd9782a); }; // orange marmalade, as in the book
   const books = (i, x, n) => t.stack(tops[i][0], x, tops[i][1], 0, n, .9);
