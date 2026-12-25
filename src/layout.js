@@ -19,14 +19,14 @@ export const WALL_MENU = { p: [-4.66, 2.028, .39], ry: Math.PI / 2, w: 2.5, h: 1
 export const COVER = { x: -4.58, z: WALL_MENU.p[2], w: 2.7, y0: .985, y1: 3.1, rise: 2.085, picture: { y: 2.01, w: .78, h: 1.17 }, lamp: [-4.72, 2.1, 2.14] };
 // The lamp on the other side of the screen changes how the floor is set out: the captain's table and two round ones (`table:`), or couches facing the screen (`den:`, in couches.js). See src/rearrange.js.
 export const PLANS = ['table', 'den'], LEVER = [-4.72, 2.1, -1.28];
-const BENCH = [-.9, .65, 2.2, 3.75], Q = Math.PI / 4, ROUND = [[-3.35, .95, [Q, 3 * Q, 5 * Q, 7 * Q], 'table'], [-3.15, 3.6, [Q, 3 * Q, 5 * Q, 7 * Q], 'table'], [1.95, 2.97, [0, 4 * Q, 6 * Q]], [2, .72, [Q, 3 * Q, 5 * Q, 7 * Q], 'den']]; // tables along the window, and round ones with the angles of their chairs, and which setting they belong to
+const BENCH = [-.9, .65, 2.2, 3.75], Q = Math.PI / 4, ROUND = [[-3.35, .95, [Q, 3 * Q, 5 * Q, 7 * Q], 'table'], [-3.15, 3.6, [Q, 3 * Q, 5 * Q, 7 * Q], 'table'], [1.95, 2.97, [0, 4 * Q], '', .42], [2, .72, [Q, 3 * Q, 5 * Q, 7 * Q], 'den']]; // tables along the window, and round ones with the angles of their chairs, and which setting they belong to
 // The captain's table: a long one across the room, along the bar, from x0 (the foot, left open) to x1 (the head). side: how many chairs down each side. It leaves the floor inside the door clear.
 export const LONG = { x0: -1.4, x1: 1.4, z: .95, w: .95, side: 4 };
 // Little menus to pick up: where each lies, which way it faces, and where a drink ordered from it is served.
 const at = (x, y, z, ry, drink, set) => ({ p: [x, y, z], ry, drink, set });
 export const MENUS = [
   ...BENCH.flatMap((t) => [at(3.81, .756, t + .19, -Math.PI / 2, [3.8, .751, t - .12]), at(4.18, .756, t - .19, Math.PI / 2, [4.18, .751, t + .14])]),
-  ...ROUND.flatMap(([x, z, as, set]) => [as[0], as[2]].map((a) => at(x + Math.sin(a) * .33, .756, z + Math.cos(a) * .33, a, [x + Math.sin(a + .75) * .33, .751, z + Math.cos(a + .75) * .33], set))),
+  ...ROUND.flatMap(([x, z, as, set, r = .55]) => [as[0], as[as.length >> 1]].map((a) => at(x + Math.sin(a) * (r - .22), .756, z + Math.cos(a) * (r - .22), a, [x + Math.sin(a + .75) * (r - .22), .751, z + Math.cos(a + .75) * (r - .22)], set))),
   ...[-1, 1].flatMap((s) => [.8, 2.0].map((d) => at(LONG.x0 + d, .756, LONG.z + s * .27, s < 0 ? Math.PI : 0, [LONG.x0 + d + .32, .751, LONG.z + s * .3], 'table'))),
   ...CHEST.menus.map((m) => at(...m, 'den')),
   ...[-1.8, 0, 1.8].map((x) => at(x + .22, 1.106, -1.88, 0, null)),
@@ -172,7 +172,7 @@ export function layout(mood = 'whiskey') {
   };
   const round = (x, z, r = .55) => { b.lathe([[.0, .03], [.06, .03], [.27, .015], [.28, 0]].reverse(), 24, C.iron, { at: [x, 0, z] }); b.lathe([[.045, 0], [.045, .66], [.2, .705]], 16, C.iron, { at: [x, .02, z] }); b.lathe([[0, .705], [r * .5, .705], [r - .01, .705], [r + .008, .715], [r + .008, .738], [r - .004, .75], [r * .8, .75], [r * .55, .75], [r * .3, .75], [0, .75]], 44, 0x8a4a26, { ...GW, at: [x, 0, z] }); const q = r * .72; b.block(x - q, .7, z - q, x + q, .74, z + q); candle(x + .06, .75, z - .04); };
   const setting = (set, f) => (set ? b.within(set, f, seats) : f());
-  for (const [cx, cz, as, set] of ROUND) setting(set, () => { round(cx, cz); for (const a of as) chair(cx + Math.sin(a) * .74, cz + Math.cos(a) * .74, a); dome(b, cx, 1.98, cz, 3.76); b.lamp(cx, 2.0, cz, 0xffc27a, 1.7, { spread: .1, pool: true }); }); // each with a low lamp over it
+  for (const [cx, cz, as, set, r = .55] of ROUND) setting(set, () => { round(cx, cz, r); for (const a of as) chair(cx + Math.sin(a) * (r + .19), cz + Math.cos(a) * (r + .19), a); dome(b, cx, 1.98, cz, 3.76); b.lamp(cx, 2.0, cz, 0xffc27a, 1.7, { spread: .1, pool: true }); }); // each with a low lamp over it
   setting('den', () => couches(b, seats, { C, candle }));
   setting('table', () => { // the captain's table: planks on two turned legs
     const { x0, x1, z, w, side } = LONG, L = x1 - x0, mid = (x0 + x1) / 2; for (let i = 0; i < 4; i++) soft(mid, .725, z + (i - 1.5) * w / 4, L, .05, w / 4 - .003, .01, 0x8a4a26, GW); b.span(x0 + .02, .7, z - w / 2 + .01, x1 - .02, .72, z + w / 2 - .01, C.dark, { ...W, step: .1 });

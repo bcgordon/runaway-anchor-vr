@@ -8,7 +8,8 @@ import { instrument, amp, INSTRUMENTS } from '../instruments.js';
 import { typewriter as machine, MACHINES } from '../typewriters.js';
 import * as old from '../oldworld.js';
 import { grand, DECK, SHELF } from '../grand.js';
-import { musicRoom, inDome, MIDDLE } from './musicroom.js';
+import { musicRoom, sideTable, inDome, MIDDLE } from './musicroom.js';
+import { bookTools } from './nookkit.js';
 
 // The back office: a submarine cabin with the furniture from the real one, wrapped in glass, with the sea and its sun rays all round.
 // Every picture is made up for this room (see pictures.js).
@@ -22,7 +23,7 @@ export const MOODS = moods({
   blue: { name: 'Blue', face: ['#3448b8', '#f6f1e4'], lamps: .16, rail: 0, sea: .2, sun: 0, rays: .3, strip: 1, dim: [.42, .5, .88], water: [.7, .9, 1.6] },
 });
 // Where things stand: x, z and which way they face (0 is towards the door).
-const P = { desk: [-1.86, -.75, Math.PI / 2], chair: [-1.04, -.75, -Math.PI / 2], dresser: [2.05, -1.62, -Math.PI / 2], music: [2.06, -.06, -Math.PI / 2], club: [-1.6, 1.5, Math.PI * .78], rug: [.25, .3], tower: [1.8, -2.84, -.75], clock: [2.3, 1.55, -Math.PI / 2] };
+const P = { desk: [-1.86, -.75, Math.PI / 2], chair: [-1.04, -.75, -Math.PI / 2], dresser: [2.05, -1.62, -Math.PI / 2], music: [2.06, -.06, -Math.PI / 2], club: [-1.6, 1.5, Math.PI * .78], rug: [0, -.54, 4.0, 5.1], shelf: [-2.1, -2.62, Math.PI / 2], tower: [1.8, -2.84, -.75], clock: [2.3, 1.55, -Math.PI / 2] };
 const R = 2.65, CY = 1.15, Z0 = -3.45, Z1 = 2.35, LOW = -.06, TOP = 1.34; // LOW and TOP: the side glass, as angles up the wall
 const BAYS = { [-1]: [-3.3, 1.62], 1: [-3.3, .95] }; // from and to along the room: port and starboard. The clock stands where the starboard glass stops.
 
@@ -76,7 +77,8 @@ export function office(mood = 'sunrays') {
   // a small print between the glass and the door
   { const s = -1, kind = 'print1', a = .36, z = 1.93, d = Math.cos(a) * (R - .11), y = CY + Math.sin(a) * (R - .11), q = kit(s * d, y, z, -s * Math.PI / 2), tip = [a, 0, 0]; q(RB(.47, .37, .03, .008, 1), [0, 0, 0], 0x3a2820, {}, tip); t.pics.push({ kind, w: .4, h: .297, p: [s * (d - Math.cos(a) * .018), y - Math.sin(a) * .018, z], r: [a, -s * Math.PI / 2, 0] }); }
 
-  t.rug(...P.rug, 2.5, 2.28); let arm, record, screen;
+  { const [x, z, w, d] = P.rug; b.add(new THREE.PlaneGeometry(w, d, 48, 60).rotateX(-Math.PI / 2), 0xffffff, { mat: 'carpet', ownUV: true, at: [x, .012, z] }); } // nearly wall to wall, under all the furniture
+  let arm, record, screen;
   // ---- the desk, seen from the chair. The computer in the middle, the typewriter off to the right.
   { const d = spot(P.desk), { p } = d, w = 1.2, top = .765; p(RB(w * 2, .035, .8, .01), [0, .7475, 0], wood, G); old.moulding(p, w * 2 - .06, -.36, .36, .698, old.CORNICE, wood); p(RB(w * 2 - .06, .035, .72, .004, 1), [0, .716, 0], wood, G);
     { const [ww, dd] = [1.12, .33]; p(new THREE.PlaneGeometry(ww * 2, dd * 2, 24, 8).rotateX(-Math.PI / 2), [0, top + .0012, 0], old.GREEN, { mat: 'hide' }); for (const k of [.018, .03]) { const t = k < .02 ? .005 : .0018; for (const s of [-1, 1]) { p(new THREE.PlaneGeometry(ww * 2 - k * 2, t, 24, 1).rotateX(-Math.PI / 2), [0, top + .0022, s * (dd - k)], K.brass, BR); p(new THREE.PlaneGeometry(t, dd * 2 - k * 2, 1, 8).rotateX(-Math.PI / 2), [s * (ww - k), top + .0022, 0], K.brass, BR); } } } // a green leather top with a gold line tooled round it
@@ -91,6 +93,15 @@ export function office(mood = 'sunrays') {
     p(new THREE.CapsuleGeometry(.03, .065, 6, 14), [-.84, top + .16, .06], 0xa3322c); p(new THREE.TorusGeometry(.045, .006, 7, 24), [-.84, top + .14, .06], ink); p(new THREE.CylinderGeometry(.05, .055, .015, 22), [-.84, top + .01, .06], ink); p(new THREE.CylinderGeometry(.006, .006, .1, 8), [-.84, top + .06, .06], ink);
     // to the right: the typewriter
     d.pic('mat', .66, .62, .85, top + .003, .02, -Math.PI / 2); machine(d.kit(.86, top + .006, -.05, 0, 1.08), (kind, w, h, at, rx) => d.pic(kind, w * 1.08, h * 1.08, .86 + at[0] * 1.08, top + .006 + at[1] * 1.08, -.05 + at[2] * 1.08, rx), MACHINES.baby, true); d.pic('envelope', .22, .096, .84, top + .008, .25, -Math.PI / 2, -.07); }
+
+  // ---- the bookcase, to the right of the desk: five shelves of books under a brass picture light. With a shelf of your own loaded, they are your books (src/shelving.js)
+  const books = bookTools(t); { const o = spot(P.shelf), { p } = o, w = 1.16, dp = .33, h = 1.94, ys = [.12, .5, .86, 1.21, 1.55], side = (x) => { p(new THREE.BoxGeometry(.045, h - .1, dp, 1, 14, 3), [x, (h + .02) / 2, 0], wood, { ...G, grain: 'y' }); };
+    p(new THREE.BoxGeometry(w, .1, dp, 8, 1, 3), [0, .05, 0], deep, G); old.moulding(p, w, -dp / 2, dp / 2, 0, old.PLINTH, wood); p(new THREE.BoxGeometry(w + .012, .008, dp + .012, 8, 1, 3), [0, .084, 0], K.brass, BR); p(new THREE.BoxGeometry(w - .04, h - .1, .016, 10, 16, 1), [0, (h + .02) / 2, -dp / 2 + .01], deep, W); for (const s of [-1, 1]) side(s * (w / 2 - .0225));
+    p(RB(w + .05, .035, dp + .05, .008, 1), [0, h, 0], wood, G); old.moulding(p, w, -dp / 2, dp / 2, h - .055, old.CORNICE, wood); p(new THREE.BoxGeometry(w - .09, .05, .02, 8, 1, 1), [0, h - .045, dp / 2 - .012], wood, G);
+    for (const s of [-1, 1]) { old.turned(p, s * (w / 2 - .022), .1, dp / 2 + .004, [[.019, 0], [.019, .05], [.012, .065], [.016, .5], [.012, 1.0], [.016, 1.4], [.012, 1.7], [.019, 1.715], [.019, 1.78]], wood, G, 10); const e = o.kit(s * w / 2, 0, 0, s * Math.PI / 2); for (const [y, v] of [[.5, .66], [1.36, .9]]) old.panel(e, 0, y, 0, dp - .08, v, 0x5a2d1a); }
+    for (const [i, y] of ys.entries()) { const top = ys[i + 1] ?? h - .06; if (i) { p(new THREE.BoxGeometry(w - .09, .024, dp - .03, 14, 1, 3), [0, y - .012, .005], wood, G); p(new THREE.BoxGeometry(w - .09, .004, .004, 8, 1, 1), [0, y - .012, dp / 2 - .009], K.brass, BR); } books.row(p, -w / 2 + .05, w / 2 - .05, y, top - y - .03, { z: .03, d: .17, flat: .05, gaps: .035 }); }
+    p(new THREE.CylinderGeometry(.014, .014, .62, 12).rotateZ(Math.PI / 2), [0, h + .05, dp / 2 + .1], K.brass, BR); p(new THREE.CylinderGeometry(.009, .009, .58, 10).rotateZ(Math.PI / 2), [0, h + .043, dp / 2 + .1], 0xffe2ac, { emit: .2 + 1.2 * power.lamps }); for (const s of [-1, 1]) t.tube([[s * .22, h + .015, dp / 2 - .02], [s * .22, h + .06, dp / 2 + .03], [s * .22, h + .055, dp / 2 + .1]].map(([x, y, z]) => { const [a, c] = o.at(x, z); return V(a, y, c); }), .006, K.brass, BR, 10, 6);
+    for (const x of [-.24, .24]) { o.lamp(x, h + .01, dp / 2 + .16, 0xffcf8c, .42, { spread: .08 }); o.lamp(x, 1.0, dp / 2 + .5, 0xffcf8c, .3, { spread: .15 }); } o.block(-w / 2 - .02, -dp / 2, w / 2 + .02, dp / 2 + .02, h); }
 
   // ---- the desk chair
   { old.captainsChair(spot(P.chair).p);
@@ -128,6 +139,9 @@ export function office(mood = 'sunrays') {
     old.footstool(o.kit(0, 0, at)); b.solids.push([fx - .27, fz - .25, fx + .27, fz + .25]);
     const lx = -2.05, lz = .82; old.readingLamp(kit(lx, 0, lz), power.lamps); lamp(lx, 1.24, lz, 0xffc98a, .9, { spread: .15 }); lamp(lx, 1.62, lz, 0xffc98a, .5, { spread: .15 }); b.solids.push([lx - .14, lz - .14, lx + .14, lz + .14]); }
 
+  // ---- an end table at the chair's other side, for a drink and what you are reading
+  { const [x, z] = spot(P.club).at(-.74, .06), p = kit(x, 0, z, P.club[2]); sideTable(b, p); b.solids.push([x - .24, z - .24, x + .24, z + .24]); books.stack(p, -.09, .56, -.07, 2, .8); }
+
   // ---- the grandfather clock, on a stretch of panelling. The clock and the panel behind it (`flap:`) swing out together, and there is a way through.
   const DOOR = { w: .9, h: 2.05 }; { const o = spot(P.clock), { p } = o, { w, h } = DOOR, top = 2.36, F = (g, at, c, k = {}, r) => p(g, at, c, { ...k, mat: `flap:${k.mat || 'plain'}` }, r), wide = (x0, x1, y0, y1, z0, z1, c, k = G) => p(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0, Math.max(1, Math.round((x1 - x0) / .12)), Math.max(1, Math.round((y1 - y0) / .12)), 3), [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], c, k);
     wide(-.585, -w / 2, 0, top, -.3, 0, wood); wide(w / 2, .75, 0, top, -.3, 0, wood); wide(-w / 2, w / 2, h, top, -.3, 0, wood); old.panel(p, 0, (h + top) / 2 - .02, 0, .8, .2, 0x6d3822);
@@ -142,7 +156,7 @@ export function office(mood = 'sunrays') {
 
   const cells = { hide: .028, plain: .02, metal: .02, brass: .011 }; // how fine each surface stays from the other room
   const ground = (x, z) => (Math.abs(x) < 2.15 && z > Z0 + .3 && z < Z1 - .25) || inDome(x, z) ? 0 : null; seats.push(...music.seats);
-  return { ...t, seats, otters, thin: { room: { mid: [0, 1.5, -.55], far: 4.1, cells, only: (x, z) => z > -2.4 }, dome: { mid: [0, 1.5, MIDDLE], far: 4.3, cells, only: (x, z) => z < -4.9 } }, // each room, drawn with fewer triangles while you are in the other one
+  return { ...t, backs: books.backs, seats, otters, thin: { room: { mid: [0, 1.5, -.55], far: 4.1, cells, only: (x, z) => z > -2.4 }, dome: { mid: [0, 1.5, MIDDLE], far: 4.3, cells, only: (x, z) => z < -4.9 } }, // each room, drawn with fewer triangles while you are in the other one
     // the grandfather clock and the panelling round it are waxed, not varnished: `calm` and the flap's own shine
     gate: music.gate, dials: [music.dial], walls: [music.glass], floors: [[-2.2, Z0 + .1, 2.2, Z1 - .1], [-.9, MIDDLE + 2.6, .9, Z0 + .1]], rounds: [[0, MIDDLE, 3]], dome: MIDDLE, parts: { ...music.parts, arm, flap: { p: [P.clock[0], 0, P.clock[1] + DOOR.w / 2], shine: { gloss: .14, brass: .6 } } }, record, deck: { screen }, under: [P.clock[0] - .27, P.clock[1] - .3, 2.4, P.clock[1] + .3], ground, size: R, exposure: 1.6, deep: power.deep, fill: power.fill || [.026, .03, .03].map((f) => f * (mood === 'blue' ? .6 : 1)), shine: { min: [-2.5, 0, Z0], max: [2.5, 3.7, Z1], eye: [0, 1.5, .1], amount: .8, calm: { min: [1.72, -.1, P.clock[1] - .85], max: [2.6, 2.6, P.clock[1] + .85], k: .18 } },
     sun: { dir: SUN, color: [2.6, 2.9, 2.3].map((c) => c * power.sun), soft: .05 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) }, aquarium: { p: [0, 1.2, -3.4], r: 9.6, span: 2, dir: SUN, shafts: [[-1.3, -8.2, .7], [.9, -8.6, .6], [-.5, -6.4, .6], [1.5, -6.9, .5], [-2, -6.6, .45], [-1.2, -1.3, .6], [.9, -1.5, .5], [-.9, .3, .5], [.35, .9, .7], [.2, -.6, .45], [1.0, 1.3, .4], [-.3, 1.5, .55]] },

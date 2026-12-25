@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { tools, V, K, W, G, BR } from './kit.js';
 import { moods } from '../moods.js';
 import { couch as lieOn } from '../lie.js';
+import * as old from '../oldworld.js';
 
 // Where the elevator lands: a long submarine lounge with a big window at the far end,
 // a door to the bar on the left and a door to the listening room on the right.
@@ -38,16 +39,16 @@ export function landing(mood = 'whiskey') {
   door(-1, 0x1e3f5c, K.brass); door(1, 0xb23a22, K.brass);
   t.pics.push({ kind: 'seal', w: .5, h: .5, p: [-2.075, 1.5, DOOR], r: [0, Math.PI / 2, 0] }, { kind: 'oym', w: .5, h: .5, p: [2.075, 1.5, DOOR], r: [0, -Math.PI / 2, 0] }, { kind: 'toBar', w: 1.29, h: .26, p: [-2.03, 2.38, DOOR], r: [0, Math.PI / 2, 0] }, { kind: 'toClub', w: 1.29, h: .26, p: [2.03, 2.38, DOOR], r: [0, -Math.PI / 2, 0] });
 
-  // somewhere to sit and look out
-  for (const s of [-1, 1]) { t.couch(s * 1.66, 0, -2.45, -s * Math.PI / 2, 2.6, 0x1f6f78, 0x267f88); const lie = lieOn(s * 1.66, -2.45, s * Math.PI / 2, 2.6, .48); for (const d of [-.72, 0, .72]) seats.push({ x: s * 1.5, z: -2.45 + d, y: .48, face: s * Math.PI / 2, wide: true, lie }); }
-  t.cushion(-1.68, .46, -3.2, Math.PI / 2, K.red); t.cushion(1.68, .46, -1.65, -Math.PI / 2, K.gold); t.cushion(1.68, .46, -3.25, -Math.PI / 2, K.cream);
+  // somewhere to sit and look out: the office's buttoned brown leather, with a couch for three on each side
+  for (const s of [-1, 1]) { old.readingChair(kit(s * 1.66, 0, -2.45, -s * Math.PI / 2), .9); const lie = lieOn(s * 1.66, -2.45, s * Math.PI / 2, 2.6, .5, .12); for (const d of [-.78, 0, .78]) seats.push({ x: s * 1.56, z: -2.45 + d, y: .5, face: s * Math.PI / 2, wide: true, lie }); }
+  t.cushion(-1.7, .49, -3.3, Math.PI / 2, K.red); t.cushion(1.7, .49, -1.6, -Math.PI / 2, K.gold); t.cushion(1.7, .49, -3.3, -Math.PI / 2, K.cream);
   b.block(-2.2, 0, -3.75, -1.25, .8, -1.15); b.block(1.25, 0, -3.75, 2.2, .8, -1.15);
-  t.rug(0, -2.35, 2.1, 2.7); b.lathe([[0, .38], [.42, .38], [.44, .365], [.42, .35], [.05, .34], [.05, .05], [.24, .03], [.25, 0]].reverse(), 36, K.walnut, { ...G, at: [0, 0, -2.35] }); b.block(-.36, 0, -2.71, .36, .4, -1.99);
+  t.rug(0, -2.35, 2.1, 2.7); old.lowTable(kit(0, 0, -2.35, 0)); b.block(-.36, 0, -2.71, .36, .4, -1.99);
   const helmet = divingHelmet(t, 0, .38, -2.35, !!power.pool);
   // a brass telescope by the glass
   { const p = kit(.72, 0, Z0 + .62, .5); for (let i = 0; i < 3; i++) { const a = i * 2.094; b.add(new THREE.TubeGeometry(new THREE.LineCurve3(new THREE.Vector3(.72, 1.08, Z0 + .62), new THREE.Vector3(.72 + Math.sin(a) * .3, 0, Z0 + .62 + Math.cos(a) * .3)), 6, .017, 7), K.walnut, G); } p(new THREE.CylinderGeometry(.034, .05, .5, 20), [0, 1.2, -.1], K.brass, BR, [-1.35, 0, 0]); p(new THREE.CylinderGeometry(.024, .024, .3, 16), [0, 1.13, .22], K.walnut, G, [-1.35, 0, 0]); p(new THREE.CylinderGeometry(.034, .034, .05, 16), [0, 1.1, .37], K.brass, BR, [-1.35, 0, 0]); b.block(.46, 0, Z0 + .37, .98, 1.3, Z0 + .89); }
   // a bench pulled back from the glass far enough for your knees, facing the sea
-  { const z = Z0 + .84, x = -.44; soft(x, .3, z, 1.3, .1, .42, .03, K.walnut, G); for (const s of [-.55, .55]) soft(x + s, .13, z, .08, .26, .36, .02, K.walnut, W); soft(x, .4, z, 1.26, .12, .4, .05, 0x1f6f78, { mat: 'velvet' }); b.block(x - .65, 0, z - .2, x + .65, .4, z + .2); for (const s of [-.31, .31]) seats.push({ x: x + s, z, y: .47, face: 0, wide: true }); }
+  { const z = Z0 + .84, x = -.44; old.bench(kit(x, 0, z, 0), 1.3); b.block(x - .65, 0, z - .2, x + .65, .45, z + .2); for (const s of [-.31, .31]) seats.push({ x: x + s, z, y: .52, face: 0, wide: true }); }
 
   // the elevator, set in the end wall
   b.add(new THREE.CircleGeometry(R, 56).rotateY(Math.PI), 0x2d5560, { at: [0, CY, Z1 - .02] }); t.cage(0, .01, LIFT, Math.PI, { h: 2.5 }); const lift = t.liftPanel(0, .01, LIFT, Math.PI); b.add(new THREE.CylinderGeometry(.84, .84, .14, 44), K.brass, { ...BR, at: [0, 2.6, LIFT] }); b.lathe([[.8, 2.66], [.7, 2.82], [.36, 3.0], [.07, 3.06], [.07, 3.6]], 40, 0x1e3f5c, { at: [0, 0, LIFT] });

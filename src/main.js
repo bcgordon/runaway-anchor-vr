@@ -17,13 +17,14 @@ import { deck as makeDeck } from './deck.js';
 import { computer as makeComputer } from './computer.js';
 import { desk as makeDesk } from './desk.js';
 import { otter, openOtters } from './otters.js';
-import { press, bell, door, tune, rush, wind, wakeSound } from './sounds.js';
+import { press, bell, door, tune, rush, wind, clink, wakeSound } from './sounds.js';
 import { meet } from './meet.js'; import { together, moving, same } from './together.js';
 import { stand as makeStand, card as makeMeetCard } from './stand.js';
 import { person } from './friend.js'; import { CREW } from './looks.js'; import { looks, lookCard } from './picker.js';
 import { voice } from './voice.js';
 import { myHands } from './hands.js';
 import { cheer, remember } from './cheer.js';
+import { bins } from './bins.js';
 import { clocks } from './clocks.js';
 import { thanks } from './thanks.js';
 import { ways } from './ways.js';
@@ -121,7 +122,7 @@ function show(list) { // highlight whatever is being pointed at
   for (const f of list) {
     if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = room.ground(f.h.point.x, f.h.point.z) + .03; }
     if (f?.kind === 'stool') { mark.visible = true; mark.position.set(f.u.stool.x, f.u.stool.y + (f.u.stool.bed ? .06 : .02), f.u.stool.z); }
-    if (f?.kind === 'door' || f?.kind === 'cover' || f?.kind === 'lever' || f?.kind === 'tee' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
+    if (f?.kind === 'door' || f?.kind === 'cover' || f?.kind === 'lever' || f?.kind === 'bin' || f?.kind === 'lamp' || f?.kind === 'tee' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'lie') { const { mid: [x, z], len, feet } = f.u.end; frameLines.visible = true; frameLines.position.set(x, f.u.lie.y + .06, z); frameLines.rotation.set(0, feet, 0); frameLines.scale.set(.5, .03, len); } // the length of you
     if (f?.kind === 'gate') { frameLines.visible = true; f.h.object.matrixWorld.decompose(frameLines.position, frameLines.quaternion, frameLines.scale); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'card') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
@@ -146,6 +147,8 @@ export function act(f, hand) {
   if (f.kind === 'cover') room.cover.press();
   if (f.kind === 'lever' && ![...jobs].some((j) => j.dial)) room.setting.press();
   if (f.kind === 'cheer') holiday(!room.cheer.on);
+  if (f.kind === 'bin') clearAway();
+  if (f.kind === 'lamp') reading(room);
   if (f.kind === 'menu') { const at = f.u.drink, reading = f.h.object === sheet && !held; if (reading) putBack(); serve(f.row.drink, at ? new THREE.Vector3(...at) : SPOT, f.u.ry); if (reading) lookAtDrink(); }
   if (f.kind === 'floor') { eye = EYE; goTo(...clear(f.h.point.x, f.h.point.z)); }
   if (f.kind === 'stool' && takeSeat(f.u.stool)) { if (seat.lie) say('Press a pillow or an arm of the couch to lie down.'); }
@@ -171,7 +174,12 @@ function pickUp(m, hand) {
 function putBack() { const m = sheet, { p, q } = m.userData.home; sheet = null; m.userData.kind = 'sheet'; m.removeFromParent(); bar.group.add(m); m.position.copy(p); m.quaternion.copy(q); m.scale.setScalar(1); m.renderOrder = 0; m.material.depthTest = true; m.material.transparent = false; m.material.color.setScalar(m.userData.lit ?? .86); glowRow.visible = false; }
 function lookAt(p, up = 0) { camera.getWorldPosition(head); yaw = Math.atan2(head.x - p.x, head.z - p.z); pitch = Math.max(-1.1, Math.atan2(p.y + up - head.y, Math.hypot(p.x - head.x, p.z - head.z))); }
 function lookAtDrink() { const p = served.g.position; if (p.distanceTo(SPOT) > .8) { lookAt(p, .22); return; } goTo(SPOT.x - .02, -1.28, 0); eye = 1.5; pitch = -.2; }
-const mine = myHands(), things = carry({ here: () => room, inHand: mine.take, palm: mine.palm, floorNear: (p) => { camera.getWorldPosition(head); const q = canStand(p.x, p.z) ? [p.x, p.z] : nearest(p.x, p.z) || [head.x, head.z]; return { x: q[0], y: room.ground(...q) ?? 0, z: q[1] }; } });
+const mine = myHands(), things = carry({ here: () => room, inHand: mine.take, palm: mine.palm, floorNear: (p) => { camera.getWorldPosition(head); const q = canStand(p.x, p.z) ? [p.x, p.z] : nearest(p.x, p.z) || [head.x, head.z]; return { x: q[0], y: room.ground(...q) ?? 0, z: q[1] }; }, binned: () => clink() });
+// Pressing a trash can clears away the cups you have left about in this room. What you are holding stays in your hand.
+function clearAway() {
+  const left = things.things.filter((t) => t.kind === 'drink' && (t.ordered || t.moved) && !t.bin && t.place === room && ![...hands.map((h) => h.c), camera].some((c) => things.of(c) === t)); for (const t of left) { if (t === served) putCard(false); things.remove(t); }
+  if (left.length) clink(); else press(); say(left.length ? `Cleared away ${left.length === 1 ? 'your cup' : `${left.length} cups`}.` : 'The trash can. Hold a cup over it and let go, or press it to clear away what you have left about.');
+}
 const KEEP = 6; // drinks you have carried off and left about. Past this, the oldest is cleared away
 function serve(d, at = SPOT, face = 0) { // face: which way the person ordering is from the table
   for (const t of [...things.things]) if (t.ordered && (t === served && !t.moved || (t.place === bar && t.g.parent === bar.group && t.g.position.distanceTo(at) < .13))) things.remove(t);
@@ -242,12 +250,12 @@ function secretAt(p, k) { p.secret.at++; p.secret.goal = k ? 1 : 0; p.secret.mov
 // The Music Room's double doors, which you open and shut by pressing them. They are drawn standing open, each turning about its own hinge.
 // p.gate: { open: 0..1, at and moving: as for the hidden doors }
 function doubleDoors(p) {
-  const { w, z, h, open } = p.def.gate, g = p.gate = { open: 1, at: 0, moving: false, bar: [-w, z - .03, w, z + .03], wall: [-w, 0, z - .03, w, h, z + .03], back: [-1, 1].map((s) => [Math.min(s * (w - .02), s * (w + .2)), z - w, Math.max(s * (w - .02), s * (w + .2)), z]) };
+  const { w, z, h, open } = p.def.gate, g = p.gate = { open: 1, at: 0, moving: false, bar: [-w, z - .03, w, z + .03], wall: [-w, 0, z - .03, w, h, z + .03], back: [-1, 1].map((s) => [Math.min(s * (w - .02), s * (w + .2)), z - w, Math.max(s * (w - .02), s * (w + .2)), z]), leaf: [-1, 1].map((s) => [Math.min(s * (w - .08), s * (w + .04)), 0, z - w, Math.max(s * (w - .08), s * (w + .04)), h, z]) };
   for (const [name, a] of [['left', open], ['right', Math.PI - open]]) { const size = new THREE.Vector3(w - .012, h, .07), m = new THREE.Mesh(new THREE.BoxGeometry(...size), solid()); m.rotation.y = a; m.position.set(Math.cos(a) * w / 2, h / 2, -Math.sin(a) * w / 2); m.userData = { kind: 'gate', size }; p.pieces[name].add(m); p.hits.push(m); }
   p.solids.push(...g.back); setGate(p, 0);
 }
-function setGate(p, k) { // k: how far open. Shut, they are a wall to walk into; open, there is one leaf to step round on each side
-  const g = p.gate, { open } = p.def.gate, swap = (list, q, on) => { const i = list.indexOf(q); if (on && i < 0) list.push(q); if (!on && i >= 0) list.splice(i, 1); }; g.open = k; p.pieces.left.rotation.y = -open * (1 - k); p.pieces.right.rotation.y = open * (1 - k); swap(p.solids, g.bar, k < .7); swap(p.blocks, g.wall, k < .7); for (const q of g.back) swap(p.solids, q, k >= .7);
+function setGate(p, k) { // k: how far open. Shut, they are a wall to walk into; open, there is one leaf to step round, or fly round, on each side
+  const g = p.gate, { open } = p.def.gate, swap = (list, q, on) => { const i = list.indexOf(q); if (on && i < 0) list.push(q); if (!on && i >= 0) list.splice(i, 1); }; g.open = k; p.pieces.left.rotation.y = -open * (1 - k); p.pieces.right.rotation.y = open * (1 - k); swap(p.solids, g.bar, k < .7); swap(p.blocks, g.wall, k < .7); for (const q of g.back) swap(p.solids, q, k >= .7); for (const q of g.leaf) swap(p.blocks, q, k >= .7);
 }
 async function useGate(p) {
   const g = p.gate, { w, z, ms } = p.def.gate, to = g.moving ? 1 - g.to : g.open ? 0 : 1; if (!to) { camera.getWorldPosition(head); if (Math.abs(head.x) < w + .1 && Math.abs(head.z - z) < .35) { say('Step out of the doorway first.'); return; } }
@@ -279,7 +287,9 @@ async function aroundYou(f) {
     if (away) { await wait(20); await fade(0, 260); }
   }); busy = false;
 }
-// The holiday decorations, in the lobby and the bar (src/cheer.js). One switch works them both, and they are gone once the holidays are over.
+// The lamp over the pillows in the Berth, on or off in any lighting. The light with it off was worked out ahead of time too, so nothing is lit here (`plans` in src/places/berth.js)
+function reading(p) { if ([...jobs].some((j) => j.dial)) return; press(); p.setPlan(p.plan === 'lamp' ? 'dark' : 'lamp'); p.lamp.on = p.plan === 'lamp'; things.relight(p); if (p === room) { mine.hide(); mark.visible = frameLines.visible = glowRow.visible = false; p.look?.(); } say(`Reading light ${p.lamp.on ? 'on' : 'off'}.`); }
+// The holiday decorations, in the lobby, the bar and the listening room (src/cheer.js). One switch works them all, and they are gone once the holidays are over.
 const decked = () => Object.values(places).filter((p) => p.cheer);
 function holiday(on) { press(); remember(on); for (const p of decked()) { p.cheer.set(on); p.cheer.stale = true; } fresher(); say(`Holiday lights ${on ? 'on' : 'off'}.`); }
 function holidayOver(now) { for (const p of decked()) if (p.cheer.check(now)) p.cheer.stale = true; fresher(); }
@@ -337,7 +347,7 @@ function whereIAm() { // what a friend needs to draw you
   const o = { p: room.name, f: Math.round((fly.on ? fly.floor : rig.position.y) * 1e3) / 1e3, h: seven(camera), ...(seat?.end && { b: Math.round(seat.end.feet * 1e3) / 1e3 }), ...(room === places.burrow && { c: room.pieces.chair.position.toArray().map((v) => Math.round(v * 1e3) / 1e3) }) }; if (renderer.xr.isPresenting) for (const h of hands) { const side = { right: 'r', left: 'l' }[h.src?.handedness]; if (side && h.fist.visible) o[side] = seven(h.fist, shut(h)); } return o;
 }
 const withMe = () => { const l = friends.status === 'here' && friends.last; return l && same(l.p, room.name) ? l : null; }; // your friend, if they are in the same place
-const shares = together({ friends, room: () => room, free: () => !busy && !riding && !hidden?.moving && ![...jobs].some((j) => j.dial), does: { pour, light, gate: useGate, branch: pull, cheer: holiday, secret(p, on) { const s = p.secret; if (on && !s.moving && !s.open) useSecret(p); if (!on && s.open && !s.moving) shutSecret(p); } } });
+const shares = together({ friends, room: () => room, free: () => !busy && !riding && !hidden?.moving && ![...jobs].some((j) => j.dial), does: { pour, light, gate: useGate, branch: pull, cheer: holiday, lamp: reading, secret(p, on) { const s = p.secret; if (on && !s.moving && !s.open) useSecret(p); if (!on && s.open && !s.moving) shutSecret(p); } } });
 // Two people can't stand on one spot, or sit on one seat.
 function aside(x, z, a, b) { for (const r of [.8, 1, 1.25, 1.6]) for (let i = 0; i < 16; i++) { const t = i * Math.PI / 8, p = [x + Math.sin(t) * r, z + Math.cos(t) * r]; if (canStand(...p) && Math.hypot(p[0] - a, p[1] - b) > .7) return p; } return null; } // the nearest free bit of floor that isn't too close to somebody at a, b
 function clear(x, z) { const l = withMe(); return l && Math.hypot(l.h[0] - x, l.h[2] - z) < .55 && Math.abs(l.f - (room.ground(x, z) ?? l.f)) < 1 ? aside(x, z, l.h[0], l.h[2]) || [x, z] : [x, z]; }
@@ -438,7 +448,7 @@ export function frame(t) {
   if (!calm.matches) { if (room === bar) bar.anchor.rotation.z = Math.sin(t / 2600) * .022; for (const f of room.tick) f(t / 1000); }
   for (const p of Object.values(places)) if (p.group.visible) p.clocks.tell();
   hidden?.tick(dt, t / 1000); round?.tick(dt, hands);
-  things.tick(dt); if (close && !calm.matches) close.g.rotation.y = Math.sin(t / 1400) * .7;
+  things.tick(dt); room.bins?.show(hands.map((h) => things.of(h.c)).filter((t) => t?.kind === 'drink').map((t) => t.g.getWorldPosition(new THREE.Vector3()))); if (close && !calm.matches) close.g.rotation.y = Math.sin(t / 1400) * .7;
   if (room === places.island) sway(t / 1000, dt); if (room.buttons) for (const b of Object.values(room.buttons)) { b.b.scale.setScalar(1 + .1 * b.glow); b.glow = Math.max(0, b.glow - dt * 6); }
   if (card?.mesh.visible) { camera.getWorldPosition(head); card.mesh.rotation.y = Math.atan2(head.x - card.mesh.position.x, head.z - card.mesh.position.z); }
   if (room === bar) { camera.getWorldPosition(head); wall.tick(t, head); }
@@ -508,7 +518,8 @@ function makePlace(name) {
     { const [x, y, z] = PLAYER.p; put(new THREE.BoxGeometry(PLAYER.w + .06, PLAYER.h + .1, .05), 'post', {}).position.set(x, y - .02, z + .09); } // the back of the music player: press it to go round behind the bar
     const c = makeCard(); card = { ...c, mesh: new THREE.Mesh(new THREE.PlaneGeometry(.64, .48), new THREE.MeshBasicMaterial({ map: c.map })) }; card.mesh.position.set(.56, 1.36, -2.3); card.mesh.visible = false; card.mesh.userData = { kind: 'card', size: [.64, .48] }; p.group.add(card.mesh);
   }
-  p.felt = feel(p); p.cheer = cheer(p); p.clocks = clocks(p); p.thanks = thanks(p);
+  if (name === 'berth') { const { p: at, size } = p.def.lamp; put(new THREE.BoxGeometry(...size), 'lamp', { size: new THREE.Vector3(...size) }).position.set(...at); p.lamp = { on: false }; }
+  p.felt = feel(p); p.bins = bins(p); p.cheer = cheer(p); p.clocks = clocks(p); p.thanks = thanks(p);
   const shown = room?.group.visible; if (room) room.group.visible = false; p.group.visible = true; scene.updateMatrixWorld(true); p.shine(renderer, scene); p.clocks.polish(); p.group.visible = false; if (room) room.group.visible = shown; if (hidden.has(name)) hidden.finish(p);
   if (name === 'course') round = play({ place: p, game: p.world.game, scene, camera, mine, say, me: {
     get room() { return room; }, get busy() { return busy; }, get inHeadset() { return renderer.xr.isPresenting; }, get heading() { return renderer.xr.isPresenting ? headYaw() : yaw; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get dragging() { return !!drag; }, get drifting() { return !!walking; }, get free() { return 1 - $('bar').offsetHeight / innerHeight; }, get tone() { return lightOn('mine', camera.getWorldPosition(head).setY(head.y - .35), 0); }, get origin() { return atS.set(rig.position.x, rig.rotation.y, rig.position.z); },

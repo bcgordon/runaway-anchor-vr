@@ -113,7 +113,7 @@ export function readingChair(p, E = 0) {
   for (const x0 of E ? [-1, 0, 1].map((k) => k * (.545 + 2 * E) / 3) : [0]) { const w = E ? (.545 + 2 * E) / 3 - .006 : .535, d = .585, h = .15, y = .335, z = .0725; p(cushion(w, h, d, .028, 10, 10, (i, j) => { const u = i / 5 - 1, v = j / 5 - 1; return [.02 * (1 - u * u) * (1 - v * v), 1 + .12 * (1 - Math.hypot(u, v) * .7)]; }), [x0, y, z], SEAT, LEATHER);
     const pipe = []; for (const [sx, sz, a0] of [[1, 1, 0], [-1, 1, PI / 2], [-1, -1, PI], [1, -1, PI * 1.5]]) for (const a of [0, PI / 4, PI / 2]) pipe.push(V(sx * (w / 2 - .028) + Math.cos(a0 + a) * .026, 0, sz * (d / 2 - .028) + Math.sin(a0 + a) * .026)); for (const yy of [y + h - .017, y + .012]) p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pipe, true, 'catmullrom', .1), 44, .005, 5, true), [x0, yy, z], PLUM, LEATHER); }
   // the rail under it, with a row of buttons and a brass knob
-  { const H = .2755 + E, spots = E ? Array.from({ length: 22 }, (_, i) => (i - 10.5) * .0725) : [-.215, -.145, -.0725, .0725, .145, .215], y0 = .165, y1 = .34, at = (x, y) => { let z = .345 + .014 * Math.sqrt(1 - Math.min(1, Math.abs((y - y0) / (y1 - y0) * 2 - 1)) ** 4), t = 1; for (const q of spots) { const f = Math.exp(-(((x - q) / .017) ** 2 + ((y - .236) / .02) ** 2)); z -= .013 * f; t -= .4 * f; } return [x, y, z, t]; };
+  { const H = .2755 + E, spots = E ? Array.from({ length: 2 * Math.floor(H / .0725) }, (_, i, n = Math.floor(H / .0725)) => (i - n + .5) * .0725) : [-.215, -.145, -.0725, .0725, .145, .215], y0 = .165, y1 = .34, at = (x, y) => { let z = .345 + .014 * Math.sqrt(1 - Math.min(1, Math.abs((y - y0) / (y1 - y0) * 2 - 1)) ** 4), t = 1; for (const q of spots) { const f = Math.exp(-(((x - q) / .017) ** 2 + ((y - .236) / .02) ** 2)); z -= .013 * f; t -= .4 * f; } return [x, y, z, t]; };
     leather(sheet(38 + Math.round(E * 138), 12, (i, j) => at(lerp(-H, H, i / (38 + Math.round(E * 138))), lerp(y0, y1, j / 12)), [0, 0, 1])); for (const q of spots) buttons.push([...at(q, .236).slice(0, 3), 0, 0, 1, .008]); for (const y of [.186, .292, .312]) for (const [x] of paced([[.0135 - H], [H - .0135]], .0187)) nails.push([x, y, at(x, y)[2], 0, 0, 1, .0058]); p(new THREE.SphereGeometry(.021, 16, 10), [0, .236, .372], K.brass, BR); buttons.push([0, .236, .358, 0, 0, 1, .026]); }
   p(studs(nails), [0, 0, 0], K.brass, BR); p(studs(buttons, 9, .7), [0, 0, 0], K.brass, BR);
   slab(p, .834 + 2 * E, .022, .812, .154, -.0245); for (const sx of [-1, 1]) for (const [z, kz] of [[.31, 1], [-.355, -1]]) claw(p, sx * (.345 + E), z, .145, .06, sx, kz); if (E) for (const [z, kz] of [[.31, 1], [-.355, -1]]) claw(p, 0, z, .145, .06, 0, kz);
@@ -144,10 +144,19 @@ export function captainsChair(p) {
   for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * PI + .3, s = Math.sin(a), c = Math.cos(a), at = (r, y) => V(s * r, y, c * r); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([at(.02, .16), at(.1, .165), at(.18, .115), at(.25, .062), at(.285, .068)]), 10, .019, 7), [0, 0, 0], DEEP, G); p(new THREE.SphereGeometry(.024, 10, 8), [s * .283, .072, c * .283], K.brass, BR); p(new THREE.CylinderGeometry(.024, .024, .022, 12).rotateZ(PI / 2).rotateY(a), [s * .283, .024, c * .283], K.brass, BR); }
 }
 
-// ---- the piano bench, 52 cm high
-export function bench(p) {
-  const w = .62, d = .34, top = buttoned(w, .085, d, .04, 5, 2, 3, .016, .008); p(top.geo, [0, .427, 0], HIDE, LEATHER); p(studs(top.list.map((q) => [...q, .009]), 9, .7), [0, .427, 0], K.brass, BR); p(studs(roundabout(w, d, .442, .021, .006)), [0, 0, 0], K.brass, BR);
-  p(cushion(w - .01, .055, d - .01, .008, 6, 4), [0, .372, 0], WOOD, G); for (const i of [-1, 1]) for (const j of [-1, 1]) turned(p, i * .265, 0, j * .125, LEG(.375, .026)); for (const i of [-1, 1]) p(new THREE.CylinderGeometry(.009, .009, .25, 8).rotateX(PI / 2), [i * .265, .1, 0], WOOD, G);
+// ---- the piano bench, 52 cm high. w: how wide, for one or for two
+export function bench(p, w = .62) {
+  const d = .34, e = w / 2 - .045, top = buttoned(w, .085, d, .04, Math.round(w / .124), 2, 3, .016, .008); p(top.geo, [0, .427, 0], HIDE, LEATHER); p(studs(top.list.map((q) => [...q, .009]), 9, .7), [0, .427, 0], K.brass, BR); p(studs(roundabout(w, d, .442, .021, .006)), [0, 0, 0], K.brass, BR);
+  p(cushion(w - .01, .055, d - .01, .008, 6, 4), [0, .372, 0], WOOD, G); for (const i of w > 1 ? [-1, 0, 1] : [-1, 1]) { for (const j of [-1, 1]) turned(p, i * e, 0, j * .125, LEG(.375, .026)); p(new THREE.CylinderGeometry(.009, .009, .25, 8).rotateX(PI / 2), [i * e, .1, 0], WOOD, G); }
+}
+
+// ---- the lobby's coffee table, 38 cm high: a round top laid with green leather, on a turned column and three carved feet
+export function lowTable(p, r = .46) {
+  p(new THREE.CylinderGeometry(r, r - .012, .034, 56, 1), [0, .363, 0], WOOD, G); p(new THREE.TorusGeometry(r, .0075, 6, 60).rotateX(PI / 2), [0, .364, 0], K.brass, BR); p(new THREE.CylinderGeometry(r - .03, r - .07, .03, 44, 1), [0, .331, 0], DEEP, G);
+  p(new THREE.RingGeometry(.02, r - .045, 56, 9).rotateX(-PI / 2), [0, .3812, 0], GREEN, LEATHER); for (const [a, b] of [[r - .05, r - .045], [r - .064, r - .062]]) p(new THREE.RingGeometry(a, b, 60, 1).rotateX(-PI / 2), [0, .382, 0], K.brass, BR);
+  p(studs(Array.from({ length: 72 }, (_, i) => { const a = i / 72 * 2 * PI; return [Math.sin(a) * (r - .034), .331, Math.cos(a) * (r - .034), Math.sin(a), 0, Math.cos(a), .0062]; })), [0, 0, 0], K.brass, BR);
+  turned(p, 0, .07, 0, [[.03, 0], [.075, .02], [.09, .05], [.06, .085], [.05, .1], [.085, .14], [.095, .175], [.06, .21], [.065, .225], [.13, .25]], WOOD, G, 22); p(new THREE.TorusGeometry(.056, .008, 7, 26).rotateX(PI / 2), [0, .168, 0], K.brass, BR);
+  for (let i = 0; i < 3; i++) { const a = i * 2 * PI / 3 + PI / 6, at = (d, y) => V(Math.sin(a) * d, y, Math.cos(a) * d); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([at(.03, .15), at(.13, .15), at(.22, .085), at(.29, .04), at(.33, .045)]), 14, .024, 8), [0, 0, 0], DEEP, G); p(new THREE.SphereGeometry(.03, 12, 9), at(.33, .03).toArray(), K.brass, BR); }
 }
 
 // ---- cabinet work
