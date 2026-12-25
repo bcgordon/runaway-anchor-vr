@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { C, K, V, W, BR, mix } from './kit.js';
 import { shipLantern } from '../fixtures.js';
 
-// The boat that ran aground on the island: a little charter cruiser called the Second Round. Her anchor ran away up the beach, and its chain still hangs from her bow.
+// The boat that ran aground on the island: a little charter cruiser called the Take It Slow. Her anchor ran away up the beach, and its chain still hangs from her bow.
 // She is built round her own keel: z runs from 0 at the stern to LONG at the bow, x is across, y is up from the keel. `placed` in island.js then sets her down, crooked.
 // Everything aboard stands on FLOOR or on something that does. If you add to it, start from there: the hold of the wreck that was here before had a floor of its own and furniture that didn't know about it, so it floated.
 const lerp = THREE.MathUtils.lerp, PI = Math.PI, LONG = 10.4, BEAM = 1.78, SOLE = .97, FLOOR = SOLE + .025, ROWS = 9;

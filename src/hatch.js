@@ -4,12 +4,11 @@ import { door } from './sounds.js';
 // The way down in the ground. Pull the anchor and it tips over on its chain, the sand round it runs away, and under the sand there is a brass lid, which swings up off the rabbit hole.
 // src/places/island.js makes the island twice over, `shut` and `open`, alike in every point but a few round the hatch. This moves the shapes and the light from the one to the other. Once open it stays open until you leave the site.
 const smooth = (t) => t * t * (3 - 2 * t), part = (t, a, b) => smooth(Math.min(1, Math.max(0, (t - a) / (b - a))));
-const LONG = 5200, TIP = [0, .3], SINK = [.2, .64], LIFT = [.66, 1], NEAR = 3.4; // LONG: how long it takes. The rest: which part of that the anchor, the sand and the lid have
-const JUT = 2.92; // from the foot of the anchor to its ring, where the chain is made fast
+const LONG = 5200, TIP = [0, .3], SINK = [.2, .64], LIFT = [.66, 1], NEAR = 5; // LONG: how long it takes. The rest: which part of that the anchor, the sand and the lid have
 
 // me: { over, still() (no motion wanted), say, clearOff(): gets you off the sand before it goes, follow(): keeps your feet on it while it sinks }
 export function hatch(place, me) {
-  const { def, group } = place, { now, hatch: h } = def, get = (name) => group.getObjectByName(name), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), M = new THREE.Matrix4(), ring = new THREE.Vector3();
+  const { def, group } = place, { now, hatch: h } = def, JUT = 2.92 * h.big, get = (name) => group.getObjectByName(name), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), M = new THREE.Matrix4(), ring = new THREE.Vector3();
   const pose = Object.fromEntries(['shut', 'open'].map((k) => { const p = new THREE.Vector3(), q = new THREE.Quaternion(); new THREE.Matrix4().fromArray(h.poses[k]).decompose(p, q, S); return [k, { p, q }]; })), back = new THREE.Matrix4().fromArray(h.poses.shut).invert();
   // Each shape that changes: how it is shut, and how it is open
   const pair = (rest) => { const a = get(`shut:${rest}`), b = get(`open:${rest}`), A = a.geometry.attributes, B = b.geometry.attributes; return { m: a, P: A.position, p0: A.position.array.slice(), p1: B.position.array, C: A.color, c0: A.color.array.slice(), c1: B.color.array }; };
@@ -32,7 +31,7 @@ export function hatch(place, me) {
   }
   const raise = (k) => { lid.rotation.x = SHUT * (1 - k); place.evening.open(k); };
 
-  const box = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.7, .7), new THREE.MeshBasicMaterial({ visible: false })); box.position.copy(pose.shut.p).add(P.set(0, 1.4, 0).applyQuaternion(pose.shut.q)); box.quaternion.copy(pose.shut.q); box.userData = { kind: 'anchor', size: new THREE.Vector3(2.3, 2.7, .7) }; group.add(box); place.hits.push(box);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(2.3 * h.big + .2, 2.7 * h.big + .2, .7), new THREE.MeshBasicMaterial({ visible: false })); box.position.copy(pose.shut.p).add(P.set(0, 1.5 * h.big, 0).applyQuaternion(pose.shut.q)); box.quaternion.copy(pose.shut.q); box.userData = { kind: 'anchor', size: new THREE.Vector3(2.3 * h.big + .2, 2.7 * h.big + .2, .7) }; group.add(box); place.hits.push(box);
   const hole = new THREE.Mesh(new THREE.CylinderGeometry(h.r, h.r, .06, 28), box.material); hole.position.set(h.p[0], h.p[1] + .1, h.p[2]); hole.userData = { kind: 'hole' }; group.add(hole);
   let goal = false, moving = false, heard = 3, stir = 0;
   const it = {
