@@ -4,7 +4,6 @@ import { PATIO } from '../places/patio.js';
 import { LODGE } from '../places/lodge.js';
 import { city } from './city.js';
 import { mountains } from './mountains.js';
-import { rails } from './rails.js';
 import { TEA } from '../places/garden.js';
 import { rain } from './rain.js';
 import { setTime, blendTime } from './sky.js';
@@ -15,7 +14,7 @@ import { tune } from '../sounds.js'; import { FIRST } from '../moods.js';
 // all standing on the same spot. Put a bottle on the brass stage and a bubble grows out of it: inside the bubble you see the space, outside it still the empty room.
 // Here: the bubble, the bottles, everything out of doors that isn't baked, and keeping the four of them in the same light.
 const V = (...a) => new THREE.Vector3(...a), ease = (t) => t * t * (3 - 2 * t), KEYS = ['whiskey', 'sunrays', 'late', 'last', 'blue'];
-const SPACES = { patio: { bottle: 'city', far: city, fire: PATIO.fire, k: 1 }, lodge: { bottle: 'mountain', far: mountains, fire: LODGE.fire, k: 1.15 }, train: { bottle: 'train', far: rails }, garden: { bottle: 'garden', far: rain, fire: TEA.fire, k: .62 } }; // far: the view, which is not baked
+const SPACES = { patio: { bottle: 'city', far: city, fire: PATIO.fire, k: 1 }, lodge: { bottle: 'mountain', far: mountains, fire: LODGE.fire, k: 1.15 }, garden: { bottle: 'garden', far: rain, fire: TEA.fire, k: .62 } }; // far: the view, which is not baked
 export const HIDDEN = ['shell', ...Object.keys(SPACES)], spaceIn = (kind) => Object.keys(SPACES).find((k) => SPACES[k].bottle === kind);
 const STAGE = V(...onStand([STAND.stage[0], STAND.stage[1] + .14, STAND.stage[2]])), WHOLE = 6.9, bub = { o: { value: STAGE }, r: { value: 0 }, t: { value: 0 } }; // WHOLE: how wide the bubble is once nothing of the empty room is left
 const FRONT = `uniform vec3 bubO; uniform float bubR, bubT; varying vec3 vBub;
