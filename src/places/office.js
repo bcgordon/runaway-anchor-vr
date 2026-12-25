@@ -7,6 +7,7 @@ import { shipLantern, goose } from '../fixtures.js';
 import { instrument, amp, INSTRUMENTS } from '../instruments.js';
 import { typewriter as machine, MACHINES } from '../typewriters.js';
 import * as old from '../oldworld.js';
+import { officeDoor } from '../officedoor.js';
 import { grand, DECK, SHELF } from '../grand.js';
 import { musicRoom, sideTable, inDome, MIDDLE } from './musicroom.js';
 import { bookTools } from './nookkit.js';
@@ -66,12 +67,11 @@ export function office(mood = 'sunrays') {
   for (const s of [-1, 1]) for (const z of [-2.8, -1.7, -.6, .6, ...(s < 0 ? [1.7] : [])]) b.lamp(s * 2.18, .82, z, 0xffb45e, .3 * power.rail, { spread: .12 });
   // ship's lanterns hung from the brass arch either side of the far doors, and one at the door end over each corner
   for (const [x, z, y] of [[-1.5, Z0 + .16, 2.42], [1.5, Z0 + .16, 2.42], [-2.05, .4, 2.2], [2.05, -.1, 2.2]]) { shipLantern(b, x, y, z, CY + Math.sqrt((R - .06) ** 2 - x * x), shine); lamp(x * .9, y - .12, z + (z < -1 ? .16 : 0), 0xffc07a, .85, { spread: .1 }); }
-  goose(kit(0, 0, Z1 - .02, Math.PI), 2.32, shine); lamp(0, 2.24, Z1 - .28, 0xffc98a, .55, { spread: .1 });
+  goose(kit(0, 0, Z1 - .02, Math.PI), 2.6, shine); lamp(0, 2.5, Z1 - .28, 0xffc98a, .55, { spread: .1 });
 
-  // ---- the door end: a hatch in place of a door, and the posters
+  // ---- the door end: the door to the bar, and the posters
   b.add(new THREE.CircleGeometry(R, 72).rotateY(Math.PI), hue, { at: [0, CY, Z1 - .01] }); b.add(new THREE.RingGeometry(.1, R, 110, 40).rotateY(Math.PI), hue, { at: [0, CY, Z1 - .015] }); b.span(-2.4, 0, Z1 - .05, 2.4, .92, Z1, 0x5f3b26, { ...W, grain: 'y', step: .16 }); b.span(-2.4, .92, Z1 - .08, 2.4, .97, Z1, K.light, G);
-  { const s = new THREE.Shape(), w = .46, h = 2.02; s.moveTo(-w, 0); s.lineTo(w, 0); s.lineTo(w, h - w); s.absarc(0, h - w, w, 0, Math.PI, false); s.lineTo(-w, 0); const p = kit(0, 0, Z1, Math.PI), edge = [V(-.52, 0, .1), V(-.52, .8, .1), V(-.52, h - w, .1)]; for (let i = 1; i < 12; i++) { const a = Math.PI * (1 - i / 12); edge.push(V(Math.cos(a) * .52, h - w + Math.sin(a) * .52, .1)); } edge.push(V(.52, h - w, .1), V(.52, .8, .1), V(.52, 0, .1));
-    p(new THREE.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false, curveSegments: 18 }), [0, 0, .07], 0x1e3f5c); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(edge), 60, .055, 9), [0, 0, 0], K.brass, BR); p(new THREE.TorusGeometry(.17, .03, 9, 36), [0, 1.52, .12], K.brass, BR); p(new THREE.TorusGeometry(.13, .014, 8, 30), [0, .98, .19], K.brass, BR); for (let i = 0; i < 3; i++) p(new THREE.CylinderGeometry(.009, .009, .26, 7).rotateZ(i * Math.PI / 3), [0, .98, .19], K.brass, BR); p(new THREE.CylinderGeometry(.022, .03, .09, 12).rotateX(Math.PI / 2), [0, .98, .15], K.brass, BR); }
+  officeDoor(kit(0, 0, Z1 - .12, Math.PI), 'office');
   const wall = spot([0, Z1 - .02, Math.PI]), frame = (o, kind, w, h, lx, y, c = 0x3a2820) => { const p = o.kit(lx, y, 0); for (const s of [-1, 1]) { p(RB(w + .1, .05, .045, .008, 1), [0, s * (h / 2 + .025), .022], c); p(RB(.05, h, .045, .008, 1), [s * (w / 2 + .025), 0, .022], c); } p(new THREE.BoxGeometry(w, h, .012), [0, 0, .006], c); o.pic(kind, w, h, lx, y, .015); };
   // four posters for BC's writing, two each side of the door, each under its own brass light
   for (const [kind, x] of [['dumb', -1.87], ['letters', -1.21], ['enough', 1.21], ['meet', 1.87]]) { const w = .5, h = .75, y = 1.54, top = y + h / 2 + .15; frame(wall, kind, w, h, x, y); const p = wall.kit(x, top, 0), turn = [0, 0, Math.PI / 2]; p(new THREE.CylinderGeometry(.03, .03, .012, 18), [0, 0, .008], K.brass, BR, [Math.PI / 2, 0, 0]); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0, .01), V(0, .07, .07), V(0, .055, .15)]), 12, .008, 7), [0, 0, 0], K.brass, BR); p(new THREE.CylinderGeometry(.017, .017, .36, 12), [0, .046, .155], K.brass, BR, turn); p(new THREE.CylinderGeometry(.011, .011, .32, 10), [0, .033, .157], 0xffe3b4, { emit: shine }, turn); wall.lamp(x, top - .02, .24, 0xffd2a0, .62, { spread: .1 }); }
@@ -161,7 +161,7 @@ export function office(mood = 'sunrays') {
     // the grandfather clock and the panelling round it are waxed, not varnished: `calm` and the flap's own shine
     gate: music.gate, dials: [music.dial], walls: [music.glass], floors: [[-2.2, Z0 + .1, 2.2, Z1 - .1], [-.9, MIDDLE + 2.6, .9, Z0 + .1]], rounds: [[0, MIDDLE, 3]], dome: MIDDLE, parts: { ...music.parts, arm, flap: { p: [P.clock[0], 0, P.clock[1] + DOOR.w / 2], shine: { gloss: .14, brass: .6 } } }, record, deck: { screen }, under: [P.clock[0] - .27, P.clock[1] - .3, 2.4, P.clock[1] + .3], ground, size: R, exposure: 1.6, deep: power.deep, fill: power.fill || [.026, .03, .03].map((f) => f * (mood === 'blue' ? .6 : 1)), shine: { min: [-2.5, 0, Z0], max: [2.5, 3.7, Z1], eye: [0, 1.5, .1], amount: .8, calm: { min: [1.72, -.1, P.clock[1] - .85], max: [2.6, 2.6, P.clock[1] + .85], k: .18 } },
     sun: { dir: SUN, color: [2.6, 2.9, 2.3].map((c) => c * power.sun), soft: .05 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) }, aquarium: { p: [0, 1.2, -3.4], r: 9.6, span: 2, dir: SUN, shafts: [[-1.3, -8.2, .7], [.9, -8.6, .6], [-.5, -6.4, .6], [1.5, -6.9, .5], [-2, -6.6, .45], [-1.2, -1.3, .6], [.9, -1.5, .5], [-.9, .3, .5], [.35, .9, .7], [.2, -.6, .45], [1.0, 1.3, .4], [-.3, 1.5, .55]] },
-    lookouts: [{ p: [0, 1.52, Z1 - .143], ry: Math.PI, r: .17, bend: 1, door: 0x6b4128 }],
+    lookouts: [{ p: [0, 1.52, Z1 - .143], ry: Math.PI, r: .17, bend: 1, door: 0x6a3420 }],
     // the grandfather clock opens: press it and its hands go to five. way: the opening. peek: where the room behind stands, seen from here
     secret: { to: 'shell', clock: { ms: 2600 }, flap: { open: 1.85, ms: 2400 }, way: { p: [P.clock[0] - .02, DOOR.h / 2, P.clock[1]], ry: P.clock[2], size: [DOOR.w, DOOR.h, .5] }, peek: { p: [P.clock[0] + .3 + FACE + .3, 0, P.clock[1]], ry: -Math.PI / 2 }, found: 'The hands go round to five, and the clock swings open on the Mind Palace.', seal: { p: [2.338, 1.03, P.clock[1]], size: [.004, 2.06, .93] } },
     // the back corner of the rug hides a trapdoor to the den (src/trapdoor.js). hole: the opening. left: where the rug's edge is by the bookcase. reach: how far along each edge it rolls. board: the colour of the floor

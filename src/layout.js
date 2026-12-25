@@ -5,6 +5,7 @@ import { Baker } from './baker.js';
 import { outside } from './outside.js';
 import { globe, dome, wheel, goose } from './fixtures.js';
 import { couches, CHEST } from './couches.js';
+import { officeDoor } from './officedoor.js';
 
 // The room itself, in metres: every wall, stool and bottle. No pictures or lettering here (see room.js).
 // After changing anything in this file, run `npm run bake -- bar <mood>` and `npm run bake -- bar <mood> den` for every lighting, so the light matches.
@@ -259,10 +260,9 @@ export function layout(mood = 'whiskey') {
   { const { p: [x, y, z], tip, w, h } = PLAYER, p = kit(x, z, Math.PI), RB = (a, c, d, r) => new RoundedBoxGeometry(a, c, d, 2, r); p(RB(w + .04, h + .04, .03, .012), [0, y, -.02], C.walnut, GW, [tip, 0, 0]); p(RB(w + .012, h + .012, .012, .005), [0, y, -.005], C.brass, BR, [tip, 0, 0]); p(RB(.05, .16, .05, .01), [0, B.top + .09, -.05], C.brass, BR); p(RB(.24, .018, .16, .008), [0, B.top + .009, -.03], C.brass, BR); }
 
   // ---------- the office door
-  b.span(3.6, 0, -4.22, 3.72, 2.2, -3.94, C.mid, { ...W, grain: 'y' }); b.span(4.68, 0, -4.22, 4.8, 2.2, -3.94, C.mid, { ...W, grain: 'y' }); b.span(3.56, 2.15, -4.22, 4.84, 2.28, -3.92, C.mid, W);
-  b.box(4.2, 1.07, -4.06, .97, 2.16, .06, C.walnut, { ...W, grain: 'y', step: .16 }); for (const [y, h] of [[.52, .72]]) for (const s of [-1, 1]) { soft(4.2 + s * .33, y, -4.025, .025, h, .02, .006, C.brass, BR); soft(4.2, y + s * h / 2, -4.025, .68, .025, .02, .006, C.brass, BR); } b.add(new THREE.TorusGeometry(.2, .028, 9, 40), C.brass, { ...BR, at: [4.2, 1.56, -4.025] }); b.add(new THREE.SphereGeometry(.034, 14, 10), C.brass, { ...BR, at: [3.83, 1.04, -3.985] });
+  officeDoor(kit(4.2, -4.03, 0), 'bar');
 
-  goose(kit(4.2, -3.92, 0), 2.76); b.lamp(4.2, 2.64, -3.66, 0xffc98a, .7);
+  goose(kit(4.2, -3.92, 0), 2.76); b.lamp(4.2, 2.64, -3.66, 0xffc98a, 1.5);
 
   // ---------- a porthole by the back bar
   // That porthole's ring turns (`wheel:`), and the wall round it swings in (`flap:`) to a short passage. Shut, it is flush with the rest.
