@@ -122,7 +122,7 @@ function find(rc) {
   return out;
 }
 function show(list) { // highlight whatever is being pointed at
-  mark.visible = glowRow.visible = frameLines.visible = false; if (room === places.pit) records?.point(list.find((f) => f?.kind === 'record')?.u.spot);
+  mark.visible = glowRow.visible = frameLines.visible = false; if (room === bar || room.roll?.down) wall?.point(list); if (room === places.pit) records?.point(list.find((f) => f?.kind === 'record')?.u.spot);
   for (const f of list) {
     if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = room.ground(f.h.point.x, f.h.point.z, f.h.point.y) + .03; }
     if (f?.kind === 'hole') { mark.visible = true; mark.position.copy(f.h.point).y += .03; }
