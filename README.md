@@ -24,6 +24,7 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 | Hide the big screen | Press the wall lamp to the left of it. A piece of wall comes down over it, with a picture on it; press the lamp again to take it up. A film pauses. The little menus on the tables and the bar still work. | Click it |
 | Bring out the couches | Press the wall lamp to the right of the big screen. The lamps sink low, the captain's table goes, and there is a living room facing the screen: two couches, a wing chair with a footstool, two leather stools, and a sea chest with menus. If the wall is down over the screen, it goes up. Press the lamp again for the table, and the wall is back as you had it. | Click it |
 | Videos | Press Videos under the big menu on the wall | Same |
+| Just the film | Four seconds after a film starts, its title and the buttons go dark by themselves, in the bar and in the den. Point at the screen and they are back. They stay while the film is paused. | Move the mouse over the screen |
 | Music | Go behind the bar. Or point at the back of the music screen on it, from any seat or wherever you are, and pull the trigger: you are stood in front of it. | Same |
 | Albums, on any music screen | Signed in to Plex, press *Albums* for the covers, eight at a time. *A to Z* jumps to a letter. Press a cover for its songs, then a song, *Play album* or *Shuffle*. Press what is playing, at the bottom left, to open its album. | Same |
 | Search for music | Press *Search* and point at the letters, with either hand. The closest artist, album and song come up as you type; *All* opens the rest. | Click the letters, or just type. Escape leaves. |
@@ -47,7 +48,7 @@ It runs in the Quest's own browser, so there is nothing to install. It also open
 
 ## Videos and music
 The wall and the music player play from the visitor's own Plex, the same library myStereo uses. Pressing *Sign in to Plex* shows a short code to type at plex.tv/link on a phone. The sign-in is kept in that browser only. **There is no account, key or address in this code, and none should be added.** Before anyone signs in there is a sample film and three house tunes, all made for this bar (`scripts/tunes.py` writes the tunes).
-- `src/plex.js`: signing in, finding the server, and asking it for things. `src/wall.js`: the wall screen. `src/music.js`: the player, with its albums and search. `src/panel.js`: buttons and lists drawn on a screen.
+- `src/plex.js`: signing in, finding the server, and asking it for things. `src/wall.js`: the wall screen. `REST` at its top is how long the title and the buttons stay while a film plays. `src/music.js`: the player, with its albums and search. `src/panel.js`: buttons and lists drawn on a screen.
 - Search asks Plex for names with those letters in them, the most played first. *A to Z* only shows if Plex's count for each letter adds up to the whole list.
 - Files a browser can't play are converted by the Plex server on the way.
 

@@ -18,7 +18,7 @@ export function roll(place, me) {
   const cloth = lit(sheet, V(x, 1.4, z + .25)), hem = lit(rod, V(x, 1.4, z + .25)); hem.position.z = .006;
 
   const show = (W, H, at, o = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial(o)); m.position.set(x, y - EDGE - at, z + .006); m.visible = false; place.group.add(m); return m; };
-  const menu = show(w, high, high / 2), strip = show(w, low, high + low / 2), film = show(w, w * 9 / 16, w * 9 / 32); film.position.z += .006; menu.userData.size = [w, high]; strip.userData.size = [w, low]; film.userData.shape = 16 / 9;
+  const menu = show(w, high, high / 2), strip = show(w, low, high + low / 2), film = show(w, w * 9 / 16, (high + low) / 2); film.position.z += .006; menu.userData.size = [w, high]; strip.userData.size = [w, low]; film.userData.shape = 16 / 9;
   const size = V(.3, .34, .16), ring = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshBasicMaterial({ visible: false })); ring.userData = { kind: 'roll', size }; ring.position.set(x, 0, z + .02); place.group.add(ring); place.hits.push(ring);
   const front = new THREE.Mesh(new THREE.BoxGeometry(w + EDGE * 2, long, .02), new THREE.MeshBasicMaterial({ visible: false })); front.position.set(x, y - long / 2, z - .02); front.userData = { kind: 'wall' }; place.group.add(front);
   const solid = [x - w / 2 - .06, z - .08, x + w / 2 + .06, z + .05], block = [solid[0], y - long, solid[1], solid[2], y, solid[3]], swap = (list, q, on) => { const i = list.indexOf(q); if (on && i < 0) list.push(q); if (!on && i >= 0) list.splice(i, 1); };
