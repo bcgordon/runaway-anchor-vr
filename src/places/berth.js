@@ -14,6 +14,7 @@ export const MOODS = moods({
   sunrays: { lamps: .3, sea: 3, rays: 1.6, dim: [1, 1, 1] },
   late: { lamps: .08, pool: .28, sea: 1, rays: .45 },
   last: { lamps: .03, pool: .36, sea: .03 }, // pool: the reading lamp, and the little lights round the arch
+  blue: { lamps: .3, pool: .24, sea: .75, rays: .4, fill: [.014, .02, .042] },
 });
 const READ = 4.5; // how bright the reading lamp is when it is on, the same in every lighting
 export function berth(mood = 'whiskey') {

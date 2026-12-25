@@ -8,12 +8,13 @@ import { HOLES, TOWER, MID, SEA, land, ground, floorAt, toHole, toWorld, onDeck,
 
 // The third bottle: nine holes of mini golf on an island, half of them about the bar and half about owning your media.
 // Where the holes are and what the ball does on them is in holes.js. This is what they look like. The sea and sky are in ocean.js and are not baked.
-const SUN = { whiskey: V(-.86, .36, -.36), sunrays: V(-.5, .74, .45), late: V(.5, .62, -.4), last: V(.5, .62, -.4) };
+const SUN = { whiskey: V(-.86, .36, -.36), sunrays: V(-.5, .74, .45), late: V(.5, .62, -.4), last: V(.5, .62, -.4), blue: V(.5, .62, -.4) };
 export const MOODS = moods({
   whiskey: { ...SUNDOWN, lamps: .8, dim: [1, .93, .86], fill: [.05, .042, .05], sunny: [2.7, 1.38, .6], low: [.62, .4, .32], high: [.3, .28, .44], ground: [.16, .12, .08] },
   sunrays: { lamps: .03, dim: [1, 1, 1], sunny: [2.8, 2.6, 2.15], low: [.55, .72, .84], high: [.4, .64, 1.0], ground: [.3, .28, .2] },
   late: { lamps: .55, dim: [.4, .6, .54], fill: [.012, .03, .026], sunny: [.05, .12, .1], low: [.03, .16, .12], high: [.02, .12, .1], ground: [.01, .06, .045] },
   last: { lamps: .7, dim: [.34, .33, .38], sunny: [.05, .06, .1], low: [.022, .028, .05], high: [.012, .018, .04], ground: [.01, .012, .016] },
+  blue: { lamps: .45, dim: [.46, .52, .78], fill: [.012, .017, .034], sunny: [.05, .08, .2], low: [.08, .13, .34], high: [.05, .09, .3], ground: [.02, .03, .06] },
 });
 export const COURSE = { flag: 1.9 };
 const NAVY = 0x1e3f5c, CREAM = 0xf2ebd9, INK = 0x24211f, GOLD = 0xe0a83c, RED = 0xc8402c, GREEN = 0x5aa650, TEAL = 0x2f9a86, ORANGE = 0xe8641c;
@@ -130,6 +131,6 @@ export function course(mood = 'whiskey') {
   stand(t, lamp, glow);
   // where you can walk: anywhere dry, but not through the lighthouse or behind the deck's wall
   const tower = toWorld(HOLES[8], 0, 0, TOWER.v), walk = (x, z) => { if (z > 2.45 || Math.hypot(x - tower[0], z - tower[2]) < 1.05) return null; const y = ground(x, z); return y < SEA + .12 ? null : y; };
-  return { ...t, parts, tower: [tower[0], tower[2]], seats: [], dial, moods: MOODS, first: 'whiskey', deep: power.deep, ground: walk, size: 18, fill: power.fill || [.045, .05, .05], exposure: { whiskey: 1.35, sunrays: 1.05, late: 1.9, last: 2.0 }[mood], shine: { eye: [0, 1.7, -1.5], amount: .7 },
+  return { ...t, parts, tower: [tower[0], tower[2]], seats: [], dial, moods: MOODS, first: 'whiskey', deep: power.deep, ground: walk, size: 18, fill: power.fill || [.045, .05, .05], exposure: { whiskey: 1.35, sunrays: 1.05, late: 1.9, last: 2.0, blue: 1.8 }[mood], shine: { eye: [0, 1.7, -1.5], amount: .7 },
     sun: { dir: SUN[mood].clone().normalize().toArray(), color: power.sunny, soft: .02 }, sky: { low: power.low, high: power.high, sea: power.ground }, doors: [{ to: 'office', at: 'shell', name: 'Back to the office', box: [-.45, 0, FACE - .05, .45, 2.05, FACE + .2] }], spots: { start: [0, 1.9, 0] } };
 }

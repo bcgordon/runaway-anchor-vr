@@ -10,11 +10,12 @@ export const MOODS = moods({
   sunrays: { lamps: .22, small: .5, sea: 1.15, sun: 1, rays: .75, dim: [1, 1, 1] },
   late: { lamps: .07, small: .5, sea: .55, sun: .12, rays: .35 },
   last: { lamps: .05, cove: .012, small: .95, sea: .015, sun: 0 }, // small: the lamp over the bottles and the one over the door
+  blue: { lamps: .1, cove: .16, small: .42, sea: .05, sun: 0, rays: .2, fill: [.008, .012, .03] },
 });
 const RIBS = 28, TURN = 2.32, TOP = 3.75, EYE = .62; // the ribs, where the wall starts to curve over, and the skylight
 export function shell(mood = 'sunrays') {
-  const t = tools(), { b } = t, power = MOODS[mood], lamp = (x, y, z, c, p, o) => b.lamp(x, y, z, c, p * (o?.cove ? power.cove ?? power.lamps : power.lamps), o), small = (x, y, z, c, p, o) => b.lamp(x, y, z, c, p * (power.small ?? power.lamps), o), water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1)), TAU = Math.PI * 2;
-  const C = (h) => new THREE.Color(h), cream = C(0xefe6d9), blush = C(0xecd3c6), aqua = C(0xc4dedb), lilac = C(0xd9d0dc), groove = C(0xcfa996);
+  const t = tools(), { b } = t, power = MOODS[mood], lamp = (x, y, z, c, p, o) => b.lamp(x, y, z, c, p * (o?.cove ? power.cove ?? power.lamps : power.lamps), o), small = (x, y, z, c, p, o) => b.lamp(x, y, z, c, p * (power.small ?? power.lamps), { ...o, warm: true }), water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1)), TAU = Math.PI * 2;
+  b.hue = power.hue; const C = (h) => new THREE.Color(h), cream = C(0xefe6d9), blush = C(0xecd3c6), aqua = C(0xc4dedb), lilac = C(0xd9d0dc), groove = C(0xcfa996);
   const tone = (x, y, z) => { const a = Math.atan2(x, z), rib = Math.abs(Math.sin(a * RIBS / 2)), c = cream.clone().lerp(blush, THREE.MathUtils.smoothstep(y, .2, 1.7) * .7).lerp(lilac, THREE.MathUtils.smoothstep(y, 1.7, 2.7) * .7).lerp(aqua, THREE.MathUtils.smoothstep(y, 2.6, 3.6) * .8).lerp(groove, .5 * Math.exp(-((rib / .16) ** 2))), g = 1 - .07 * Math.max(0, Math.sin(y * 26 + rib * 3)) ** 3; return [c.r * g, c.g * g, c.b * g]; }; // darker along each rib, with faint growth rings that sag between them
   // the wall, from the floor to the skylight, scooped out between the ribs
   const path = []; for (let i = 0; i <= 26; i++) path.push([R, .1 + (TURN - .1) * i / 26]); for (let i = 1; i <= 26; i++) { const e = i / 26 * Math.PI / 2, k = Math.sin(e); path.push([EYE + (R - EYE) * Math.cos(e) ** .92, TURN + (TOP - TURN) * k]); }

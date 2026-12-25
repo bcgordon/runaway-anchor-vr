@@ -5,12 +5,13 @@ import { shipLantern } from '../fixtures.js';
 import { threshold, stand, FACE } from './shellkit.js';
 
 // The second bottle: the deck of a log lodge above a lake, with big mountains all round. The mountains are in mountains.js and are not baked.
-const SUN = { whiskey: V(-.9, .23, .36), sunrays: V(-.62, .6, .5), late: V(.86, .5, .12), last: V(.72, .5, -.2) };
+const SUN = { whiskey: V(-.9, .23, .36), sunrays: V(-.62, .6, .5), late: V(.86, .5, .12), last: V(.72, .5, -.2), blue: V(.72, .5, -.2) };
 export const MOODS = moods({
   whiskey: { ...SUNDOWN, lamps: .85, fire: 1, dim: [1, 1, 1], fill: [.045, .042, .055], sunny: [2.6, 1.15, .55], low: [.5, .36, .4], high: [.26, .28, .5], ground: [.12, .11, .08] },
   sunrays: { lamps: .04, fire: .12, dim: [1, 1, 1], sunny: [2.9, 2.7, 2.25], low: [.55, .72, .84], high: [.4, .64, 1.0], ground: [.2, .24, .12] },
   late: { lamps: .4, fire: .95, dim: [.4, .56, .54], fill: [.012, .024, .024], sunny: [.05, .12, .1], low: [.03, .14, .1], high: [.03, .2, .14], ground: [.012, .03, .02] },
   last: { lamps: .06, fire: .95, dim: [.3, .33, .42], sunny: [.05, .065, .1], low: [.03, .036, .055], high: [.014, .02, .042], ground: [.012, .014, .014] },
+  blue: { lamps: .24, fire: .95, dim: [.5, .55, .8], fill: [.012, .017, .034], sunny: [.05, .08, .2], low: [.08, .13, .34], high: [.05, .09, .3], ground: [.018, .026, .05] },
 });
 export const LODGE = { x: 4.3, z: -3.5, fire: [-.35, .42, -1.85], tub: [-2.88, .8, -2.12], places: [.785, 2.356, 3.927, 5.498] };
 
@@ -58,6 +59,6 @@ export function lodge(mood = 'whiskey') {
   // small lanterns on the two front corners of the rail
   for (const s of [-1, 1]) { const x = s * (X - .08), z = Z + .08; shipLantern(b, x, 1.3, z, 1.44, .25 + 1.2 * glow, 1); lamp(x - s * .1, 1.34, z + .1, 0xffb866, .34, { spread: .08 }); }
   stand(t, lamp, glow);
-  return { ...t, seats, dial, moods: MOODS, first: 'whiskey', deep: power.deep, ground: (x, z) => Math.abs(x) < X - .4 && z < FACE - .35 && z > Z + .4 ? 0 : null, size: 4, fill: power.fill || [.045, .05, .05], exposure: { whiskey: 1.45, sunrays: 1.05, late: 1.8, last: 1.8 }[mood], shine: { eye: [0, 1.6, -.6], amount: .7 },
+  return { ...t, seats, dial, moods: MOODS, first: 'whiskey', deep: power.deep, ground: (x, z) => Math.abs(x) < X - .4 && z < FACE - .35 && z > Z + .4 ? 0 : null, size: 4, fill: power.fill || [.045, .05, .05], exposure: { whiskey: 1.45, sunrays: 1.05, late: 1.8, last: 1.8, blue: 1.7 }[mood], shine: { eye: [0, 1.6, -.6], amount: .7 },
     sun: { dir: SUN[mood].clone().normalize().toArray(), color: power.sunny, soft: .02 }, sky: { low: power.low, high: power.high, sea: power.ground }, doors: [{ to: 'office', at: 'shell', name: 'Back to the office', box: [-.45, 0, FACE - .05, .45, 2.05, FACE + .2] }], spots: { start: [0, 1.9, 0] } };
 }

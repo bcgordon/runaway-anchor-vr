@@ -30,7 +30,7 @@ export function bookTools({ b, rnd }) {
 // power: how strong each kind of light is. A lamp marked pool stays on at last call, one marked on is as bright in every lighting, and one marked sea is daylight through the water.
 export function nookTools(power) {
   const t = tools(), { b, rnd, RB, L } = t, tint = (h) => new THREE.Color(h).multiply(new THREE.Color(...(power.water || [1, 1, 1]))), of = (o) => (o?.on ? 1 : (o?.pool && power.pool) || power.lamps);
-  { const lamp = b.lamp, add = b.add; b.lamp = (x, y, z, c, p, o) => lamp.call(b, x, y, z, o?.sea ? tint(c) : c, p * (o?.sea ? power.sea : of(o)), o); b.add = (g, c, o = {}) => add.call(b, g, o.mat === 'ghost' ? tint(c) : c, o.emit ? { ...o, emit: o.emit * (o.mat === 'ghost' ? power.sea : .12 + .88 * of(o)) } : o); }
+  b.hue = power.hue; { const lamp = b.lamp, add = b.add; b.lamp = (x, y, z, c, p, o) => lamp.call(b, x, y, z, o?.sea ? tint(c) : c, p * (o?.sea ? power.sea : of(o)), o); b.add = (g, c, o = {}) => add.call(b, g, o.mat === 'ghost' ? tint(c) : c, o.emit ? { ...o, emit: o.emit * (o.mat === 'ghost' ? power.sea : .12 + .88 * of(o)) } : o); }
   // a place to build round, from any matrix
   const on = (M) => (g, at, c, o = {}, r = [0, 0, 0]) => b.add(g, c, { ...o, at: M.clone().multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...r)).setPosition(...at)) });
   const mat = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')).setPosition(x, y, z);
@@ -45,6 +45,6 @@ export function nookTools(power) {
   // a gathered curtain
   const curtain = (p, x0, x1, y0, y1, z, c, folds = 7, tie = 0) => { const nx = folds * 10, ny = 22, pos = [], idx = []; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const u = i / nx, v = j / ny, pull = tie * Math.exp(-(((v - .36) / .16) ** 2)) , mid = tie > 0 ? 0 : 1, x = x0 + (x1 - x0) * (u + (mid - u) * Math.abs(pull)); pos.push(x, y0 + (y1 - y0) * v, z + Math.sin(u * folds * Math.PI * 2) * .034 * (1 - v * .35) + Math.sin(u * 5 + v * 3) * .008); if (i && j) { const q = j * (nx + 1) + i, w = q - nx - 1; idx.push(w - 1, w, q, w - 1, q, q - 1); } } if (x1 < x0) for (let i = 0; i < idx.length; i += 3) [idx[i], idx[i + 1]] = [idx[i + 1], idx[i]]; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); p(g, [0, 0, 0], c, { mat: 'drape' }); };
   const pillow = (p, x, y, z, w, h, c, r = [-.25, 0, 0], d = .15) => { const g = new THREE.SphereGeometry(1, 26, 18), P = g.attributes.position, f = (v, k) => Math.sign(v) * Math.abs(v) ** k; for (let i = 0; i < P.count; i++) { const a = P.getX(i), e = P.getY(i), q = P.getZ(i); P.setXYZ(i, f(a, .5) * w / 2, f(e, .5) * h / 2, q * d / 2); } g.computeVertexNormals(); p(g, [x, y, z], c, { mat: 'velvet' }, r); };
-  const lantern = (x, y, z, top, k = 1, glow = 1.5, s = 1.25) => { shipLantern(b, x, y, z, top, glow, s); b.lamp(x, y - .2, z, 0xffb866, k, { spread: .1 }); };
+  const lantern = (x, y, z, top, k = 1, glow = 1.5, s = 1.25) => { shipLantern(b, x, y, z, top, glow, s); b.lamp(x, y - .2, z, 0xffb866, k, { spread: .1, warm: true }); };
   return { ...t, on, mat, backs, row, cases, title, spine, lying, stack, open, mug, reader, bulb, curtain, pillow, lantern };
 }
