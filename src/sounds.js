@@ -42,6 +42,14 @@ export function swing(c, name, loud = .5, long = 1.6) {
   if (name === 'near') leaves(0, .9, .5);
   if (name === 'branch') { leaves(0, .65, .8); knock(.4, .3, [[150, 1, .035], [240, .4, .02]]); }
 }
+// The air going past while you fly (src/fly.js). Told all the time how fast you go, 0 to 1. Once you have hung still for a while it lets go of everything.
+let blow = null;
+export function wind(k) {
+  if (!k && !blow) return; const c = on(); if (c?.state !== 'running') return; const now = c.currentTime;
+  if (!blow) { if (!hiss.has(c)) { const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; hiss.set(c, b); } const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = hiss.get(c); s.loop = true; f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = 200; g.gain.value = 0; s.connect(f).connect(g).connect(c.destination); s.start(); blow = { s, f, g, k: 0, at: now }; }
+  if (k) blow.at = now; else if (now - blow.at > 1.5) { blow.s.stop(); blow.g.disconnect(); blow = null; return; }
+  if (Math.abs(k - blow.k) > .02 || (!k && blow.k)) { blow.k = k; blow.g.gain.setTargetAtTime(.2 * k, now, .12); blow.f.frequency.setTargetAtTime(200 + 620 * k, now, .16); }
+}
 export function press(loud = .4) { const c = on(); if (!c || c.state !== 'running') return; const n = Math.floor(c.sampleRate * .09), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) { const s = i / c.sampleRate; d[i] = Math.exp(-s * 90) * (Math.sin(s * 6.2832 * 210) + .5 * (Math.random() * 2 - 1) * Math.exp(-s * 300)) + (s > .035 ? .4 * Math.exp(-(s - .035) * 160) * Math.sin(s * 6.2832 * 520) : 0); } play(c, buf, loud, 3000); }
 export function bell(loud = .5) { const c = on(); if (!c || c.state !== 'running') return; const n = Math.floor(c.sampleRate * 2.2), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0); for (const at of [0, .34]) for (let i = Math.floor(at * c.sampleRate); i < n; i++) { const s = i / c.sampleRate - at; for (const [f, a, k] of [[1180, .5, 2.6], [1187, .3, 2.2], [2790, .3, 5], [4710, .16, 9]]) d[i] += a * Math.exp(-s * k) * Math.sin(s * 6.2832 * f) * Math.min(1, s * 900) * .6; } play(c, buf, loud, 7000); } // a ship's bell, struck twice: somebody is at the door
 function play(c, buf, loud, top) { const s = c.createBufferSource(), g = c.createGain(), f = c.createBiquadFilter(); s.buffer = buf; f.type = 'lowpass'; f.frequency.value = top; g.gain.value = loud; s.connect(f).connect(g).connect(c.destination); s.start(); }
