@@ -18,6 +18,7 @@ const AIR = {
   office: { ...indoors, inside(x, y, z, p) { const mid = p.def.dome, r = hyp(x, z - mid); return (p.ground(x, z) !== null && r > 2.9 && y < 1.15 + Math.sqrt(Math.max(0, 2.35 ** 2 - x * x))) || (Math.abs(x) < .6 && y < 1.98 && z < 0 && z > mid && r > 2.3) || (r < 2.8 && y < .82 + 2.75 * Math.sqrt(Math.max(0, 1 - (r / 2.95) ** 2))); } },
   berth: { ...indoors, inside: (x, y, z, p) => p.ground(x, z) !== null && y < 2.2 },
   well: { ...indoors, inside: (x, y, z) => hyp(x, z) < 1.35 && y < 6.7 },
+  rec: { ...indoors, inside: (x, y, z, p) => p.ground(x, z) !== null && y < 2.05 },
   shell: { ...indoors, inside: (x, y, z) => hyp(x, z) < 2.55 && y < 3.3 },
   island: { ...out, reach: 29, top: 20, pace: (x, y, z) => Math.min(14, 4.5 + .16 * hyp(x, y, z)), floor: (x, z, p, y) => Math.max(0, p.def.under(x, z, y)), inside: (x, y, z) => hyp(x, z) < 75 && y < 34 }, // floor's y: how high your feet are, because here one floor can be over another
   course: { ...out, low: -.6, pace: (x, y, z) => Math.min(14, 4.5 + .16 * hyp(x, y, z)), floor: (x, z, p) => p.ground(x, z) ?? p.world.far.floor(x, z), inside: (x, y, z) => hyp(x, z + 12) < 75 && y < 32 && !(Math.abs(x) < 3.8 && z > 2.65 && z < 11.1 && y < 5.1) }, // the clubhouse is an empty shell
