@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import * as paint from './paint.js';
 import * as pic from './pictures.js';
 import * as posters from './posters.js';
-import * as nk from './nookpics.js'; import { sheet } from './spines.js';
+import * as nk from './nookpics.js'; import { sheet, stocked } from './spines.js'; import { rearrange } from './shelving.js'; import { onShelf } from './shelf.js';
 import { deep } from './deep.js';
 import { PLACES } from './places/index.js';
 import { hangPictures } from './room.js';
@@ -92,6 +92,7 @@ export function buildPlace(name, images) {
     if (piece) { const P = def.parts[piece].p; pieces[piece] ||= new THREE.Group(); pieces[piece].position.set(...P); g.translate(-P[0], -P[1], -P[2]); pieces[piece].add(less(def.thin?.[piece])); group.add(pieces[piece]); } else group.add(less(def.thin?.room));
     if (set) { (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } gloss.push([m.material, s.shine * (buffed(piece, surface)) || 0]);
   }
+  if (def.backs) { const geo = Object.fromEntries(['books', 'cases'].map((k) => [k, group.getObjectByName(k)?.geometry])), stock = () => rearrange(def.backs, geo, stocked()); stock(); onShelf(stock); } // the visitor's own titles, or the made-up ones
   if (at !== light.length) console.warn(`${name} has changed since its light was worked out. Run: npm run bake -- ${name}`);
 
   const flat = (geo, map, o = {}) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, ...o })), add = (m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); group.add(m); return m; };
