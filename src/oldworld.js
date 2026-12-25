@@ -144,10 +144,10 @@ export function captainsChair(p) {
   for (let i = 0; i < 5; i++) { const a = i / 5 * 2 * PI + .3, s = Math.sin(a), c = Math.cos(a), at = (r, y) => V(s * r, y, c * r); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([at(.02, .16), at(.1, .165), at(.18, .115), at(.25, .062), at(.285, .068)]), 10, .019, 7), [0, 0, 0], DEEP, G); p(new THREE.SphereGeometry(.024, 10, 8), [s * .283, .072, c * .283], K.brass, BR); p(new THREE.CylinderGeometry(.024, .024, .022, 12).rotateZ(PI / 2).rotateY(a), [s * .283, .024, c * .283], K.brass, BR); }
 }
 
-// ---- the piano bench, 52 cm high. w: how wide, for one or for two
-export function bench(p, w = .62) {
+// ---- the piano bench, 52 cm high. w: how wide, for one or for two. wood, o: its frame's colour and surface
+export function bench(p, w = .62, wood = WOOD, o = G) {
   const d = .34, e = w / 2 - .045, top = buttoned(w, .085, d, .04, Math.round(w / .124), 2, 3, .016, .008); p(top.geo, [0, .427, 0], HIDE, LEATHER); p(studs(top.list.map((q) => [...q, .009]), 9, .7), [0, .427, 0], K.brass, BR); p(studs(roundabout(w, d, .442, .021, .006)), [0, 0, 0], K.brass, BR);
-  p(cushion(w - .01, .055, d - .01, .008, 6, 4), [0, .372, 0], WOOD, G); for (const i of w > 1 ? [-1, 0, 1] : [-1, 1]) { for (const j of [-1, 1]) turned(p, i * e, 0, j * .125, LEG(.375, .026)); p(new THREE.CylinderGeometry(.009, .009, .25, 8).rotateX(PI / 2), [i * e, .1, 0], WOOD, G); }
+  p(cushion(w - .01, .055, d - .01, .008, 6, 4), [0, .372, 0], wood, o); for (const i of w > 1 ? [-1, 0, 1] : [-1, 1]) { for (const j of [-1, 1]) turned(p, i * e, 0, j * .125, LEG(.375, .026), wood, o); p(new THREE.CylinderGeometry(.009, .009, .25, 8).rotateX(PI / 2), [i * e, .1, 0], wood, o); }
 }
 
 // ---- the lobby's coffee table, 38 cm high: a round top laid with green leather, on a turned column and three carved feet
