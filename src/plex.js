@@ -49,7 +49,7 @@ async function connect() {
 const at = (path, o = {}, platform) => `${plex.server.uri}${path}?${qs({ ...me(platform), 'X-Plex-Token': plex.server.token, ...o })}`;
 export async function get(path, o) { try { return (await req(at(path, o))).MediaContainer || {}; } catch (e) { if (e.status === 401) signOut(); throw Object.assign(e, { say: why(e) }); } }
 export const page = (path, o = {}) => async (start, size) => { const m = await get(path, { ...o, 'X-Plex-Container-Start': start, 'X-Plex-Container-Size': size }), items = m.Metadata || []; return { items, total: m.totalSize ?? start + items.length }; };
-export const art = (thumb, w, h) => at('/photo/:/transcode', { width: w, height: h, minSize: 1, upscale: 1, url: thumb });
+export const art = (thumb, w, h) => (thumb.startsWith('data:') ? thumb : at('/photo/:/transcode', { width: w, height: h, minSize: 1, upscale: 1, url: thumb })), hasArt = (thumb) => !!thumb && (thumb.startsWith('data:') || !!plex.server); // one a friend sent along is a picture already
 const quiet = (path, o) => { fetch(at(path, o)).catch(() => {}); };
 
 // ---- songs: the file itself if this browser can play it, otherwise a converted one

@@ -48,7 +48,7 @@ export function pianola(place, keys, music, { say }) {
   const screen = lean(.6, .408, .012, .078, null), tag = panel(900, 90), shut = lean(.6, .06, .012, .078, tag.map); music.attach(screen, [.6, .408]); shut.geometry.translate(0, .414, 0); Object.assign(shut.userData, { kind: 'panel', rows: tag.rows, size: [.6, .06] }); tag.clear(INK.deep); tag.button('Back to the songbook', 0, 0, 590, 90, () => show('book'), { size: 46 }); tag.button('Put away', 602, 0, 298, 90, () => show('rest'), { size: 46 }); tag.done();
   const touch = new THREE.Mesh(new THREE.BoxGeometry(WIDE, .05, .17), new THREE.MeshBasicMaterial({ visible: false })); touch.position.set(0, .76, .26); touch.userData = { kind: 'piano', size: new THREE.Vector3(WIDE, .05, .17) }; keys.g.add(touch); place.hits.push(touch, book);
   const rest = lean(.19, .247, .137, -.112, null); { const one = rest.geometry.translate(0, -.1235, 0), two = one.clone(); rest.geometry = mergeGeometries([one.translate(-.0945, 0, 0), two.translate(.0945, 0, 0)]); Object.assign(rest.userData, { kind: 'piano', book: true, size: new THREE.Vector3(.39, .26, .012) }); }
-  let desk = 'book', at = 0, last = -1, read = null, song = null, busy = null, shown = null, page = 0; const lost = new Set(), PAGE = 10; // lost: the songs that can't be listened to here
+  let desk = 'book', at = 0, last = -1, read = null, song = null, going = false, busy = null, shown = null, page = 0; const lost = new Set(), PAGE = 10; // lost: the songs that can't be listened to here
  
   const stands = { book: [book], choose: [screen, shut], rest: [rest] }, each = Object.values(stands).flat(); for (const m of each) m.visible = m === book;
   function show(what) { // what is on the music desk: the songbook, the screen to choose songs on, or only sheet music
@@ -56,9 +56,9 @@ export function pianola(place, keys, music, { say }) {
     for (const m of each) { m.visible = stands[desk].includes(m); const i = place.hits.indexOf(m); if (i >= 0) place.hits.splice(i, 1); } place.hits.push(...stands[desk]);
     if (desk === 'choose') say('Open an album, or play a song, and press the little piano keys to put it on the piano.'); if (desk === 'rest') say('Press the sheet music to bring the songbook back.');
   }
-  const list = () => (songs.length ? songs : TUNES), here = () => (music.home === 'piano' ? music.song : null), ready = (m) => m.house || plex.status === 'in', find = (m) => list().findIndex((s) => s.ratingKey === m?.ratingKey);
+  const list = () => (songs.length ? songs : TUNES), here = () => (music.home === 'piano' ? music.song : null), ready = (m) => m.house || (!m.guest && plex.status === 'in'), find = (m) => list().findIndex((s) => s.ratingKey === m?.ratingKey);
   function play(i) { const all = list(); if (ready(all[i])) { music.playBook(all, i); return; } if (plex.status === 'finding') { say('Finding your Plex server. Try again in a moment.'); return; } show('choose'); say('Sign in to Plex to hear your songs.'); }
-  const press = () => (here() ? music.playBook() : play(0)), step = (d) => { const n = list().length; play(here() ? (find(here()) + d + n) % n : 0); }; // press: the keys themselves, or the button. Starts and stops it
+  const press = () => (here() ? music.playBook() : play(0)), step = (d) => { const n = list().length; if (music.guest && here()) { music.step(d); return; } play(here() ? (find(here()) + d + n) % n : 0); }; // press: the keys themselves, or the button. Starts and stops it
   const same = (all) => { let n = all.length > 1 ? all[0].title.length : 0; for (const { title } of all) while (n && title.slice(0, n) !== all[0].title.slice(0, n)) n--; while (n && !/[^.\s]\s$/.test(all[0].title.slice(0, n))) n--; return n; }; // how much of the front all the names share, in whole words, such as "Piano Sonata"
   function name(t, x, y, w, by) { // a song's name, 68 high. A long one goes on two lines, with the movement of a sonata on the second
     const wide = (s, size) => { ui.g.font = `700 ${size}px Lato`; return ui.g.measureText(s).width; }; if (wide(t, 42) <= w) { const end = ui.text(t, x, y + 47, { size: 42, color: paper.ink }); if (by && w - end > 120) ui.text(by, x + end + 18, y + 47, { size: 32, weight: 400, color: paper.soft, max: w - end - 18 }); return; }
@@ -69,13 +69,13 @@ export function pianola(place, keys, music, { say }) {
     const all = list(), now = here(), half = W / 2, pages = Math.ceil(all.length / PAGE); if (now !== shown) { shown = now; if (now && find(now) >= 0) page = Math.floor(find(now) / PAGE); } page = Math.min(page, pages - 1);
     ui.clear(paper.page); { const g = ui.g, s = g.createLinearGradient(half - 90, 0, half + 90, 0); s.addColorStop(0, 'rgba(120,96,60,0)'); s.addColorStop(.5, 'rgba(120,96,60,.42)'); s.addColorStop(1, 'rgba(120,96,60,0)'); g.fillStyle = s; g.fillRect(half - 90, 0, 180, H); }
     const one = songs.length && all.every((m) => m.parentRatingKey && m.parentRatingKey === all[0].parentRatingKey) && all[0], skip = one ? same(all) : 0; ui.text(one ? one.parentTitle : 'The piano plays', 40, 70, { size: 46, weight: 900, color: paper.ink, max: half - 100 });
-    const news = now && !roll(now) ? (lost.has(now.ratingKey) ? 'The keys can’t follow this one' : 'The keys are learning this one…') : one ? one.grandparentTitle : songs.length ? '' : 'Three house tunes, until you choose'; ui.text(news, W - 40, 68, { size: 34, weight: 400, align: 'right', color: paper.soft, max: half - 100 });
+    const news = now && !roll(now) ? (music.guest ? '' : lost.has(now.ratingKey) ? 'The keys can’t follow this one' : 'The keys are learning this one…') : one ? one.grandparentTitle : songs.length ? '' : 'Three house tunes, until you choose'; ui.text(news, W - 40, 68, { size: 34, weight: 400, align: 'right', color: paper.soft, max: half - 100 });
     all.slice(page * PAGE, page * PAGE + PAGE).forEach((m, i) => { const x = (i < PAGE / 2 ? 0 : half) + 30, y = 98 + i % (PAGE / 2) * 74, w = half - 60; if (now && m.ratingKey === now.ratingKey) ui.box(x, y, w, 68, paper.on, 12); name(m.title.slice(skip), x + 16, y, w - 32, one || m.house ? '' : m.originalTitle || m.grandparentTitle); ui.zone(x, y, w, 68, () => play(page * PAGE + i)); });
     const on = now && music.playing; ui.button('', 30, 482, 110, 96, () => step(-1), { icon: 'last' }); ui.button('', 152, 482, 140, 96, press, { icon: on ? 'pause' : 'play', on }); ui.button('', 304, 482, 110, 96, () => step(1), { icon: 'next' }); if (pages > 1) ui.button(`Page ${page + 1} of ${pages}`, 440, 482, 220, 96, () => { page = (page + 1) % pages; draw(); }, { size: 36 });
     ui.button('Choose songs', 716, 482, 234, 96, () => show('choose'), { size: 33 }); if (now && has(now)) ui.button('Take this off', 962, 482, 212, 96, () => say(put([now])), { size: 33 }); ui.button('Put away', 1186, 482, 184, 96, () => show('rest'), { size: 33 }); ui.done();
   }
   function study() { // works out the keys for what is playing, and then for what comes next, so that they are there in time. Never more than that, so the headset isn't kept busy
-    const now = here(); if (busy || !now) return; const all = music.queue, m = [now, all[(all.indexOf(now) + 1) % all.length]].find((s) => s && ready(s) && !roll(s) && !lost.has(s.ratingKey)); if (!m) return;
+    const now = here(); if (busy || !now || music.guest) return; const all = music.queue, m = [now, all[(all.indexOf(now) + 1) % all.length]].find((s) => s && ready(s) && !roll(s) && !lost.has(s.ratingKey)); if (!m) return;
     busy = listen(m).then((bytes) => keepRoll(m, bytes), (e) => { console.warn(`The piano can't follow this one: ${e.message}`); lost.add(m.ratingKey); }).finally(() => { busy = null; draw(); study(); });
   }
   onBook(() => { draw(); study(); }); for (const e of ['play', 'pause']) music.el.addEventListener(e, () => { draw(); if (here()) study(); }); draw();
@@ -83,9 +83,9 @@ export function pianola(place, keys, music, { say }) {
     away() { if (desk === 'choose') show('book'); }, // you have left the room
     tick(dt) {
       keys.wear(); const [a, b] = keys.light, lit = Math.min(1, Math.max(.3, (a.g + b.g) * .62)); book.material.color.setScalar(lit); rest.material.color.setScalar(lit);
-      const m = here(), r = m && roll(m); if (m !== song || r !== read) { song = m; read = r; last = -1; }
+      const m = here(), r = m && roll(m); if (m !== song || r !== read || going !== music.playing) { if (music.guest || m !== song) draw(); song = m; read = r; going = music.playing; last = -1; }
       if (!r || !music.playing) goal.fill(0); else {
-        const now = music.el.currentTime * TICK, when = (i) => r[i * 4] + r[i * 4 + 1] * 256, n = r.length / 4; if (now < last || now - last > TICK) { until.fill(0); let lo = 0, hi = n; while (lo < hi) { const mid = lo + hi >> 1; if (when(mid) < now - 5) lo = mid + 1; else hi = mid; } at = lo; } last = now;
+        const now = music.time * TICK, when = (i) => r[i * 4] + r[i * 4 + 1] * 256, n = r.length / 4; if (now < last || now - last > TICK) { until.fill(0); let lo = 0, hi = n; while (lo < hi) { const mid = lo + hi >> 1; if (when(mid) < now - 5) lo = mid + 1; else hi = mid; } at = lo; } last = now;
         for (; at < n && when(at) <= now; at++) { const k = r[at * 4 + 2]; if (until[k] > now - 2) keys.at[k] *= .3; until[k] = when(at) + r[at * 4 + 3]; } for (let k = 0; k < 88; k++) goal[k] = until[k] > now ? 1 : 0; // the same key again: it comes up a little first
       }
       keys.move(goal, dt);
