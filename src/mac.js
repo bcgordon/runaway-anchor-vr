@@ -20,25 +20,25 @@ async function offer() {
   const rank = (c) => ['video/VP9', 'video/H264', 'video/AV1', 'video/VP8'].indexOf(c.mimeType) + 1 || 9; try { tr.setCodecPreferences(RTCRtpSender.getCapabilities('video').codecs.sort((a, b) => rank(a) - rank(b))); } catch { /* the browser's own order will do */ } // VP9 keeps small text sharp, and the headset has a chip for it
   const lost = () => {
     if (pc !== mine) return; hang(); timer = setTimeout(offer, 1500);
-    if (was) { note({ Result: 'lost' }); say('Lost the headset. It will reconnect when you are back in the office.'); } else { note({ Result: 'no way through' }); help(true); say('Found the headset, but this Mac can’t reach it. Still trying.'); }
+    if (was) { note({ Result: 'lost' }); say('Lost the headset. It will reconnect when you are back at the office computer or the captain’s table.'); } else { note({ Result: 'no way through' }); help(true); say('Found the headset, but this Mac can’t reach it. Still trying.'); }
   };
   mine.onconnectionstatechange = () => { if (mine.connectionState === 'failed') lost(); }; via.addEventListener('close', lost);
   mine.answered = async (sdp) => {
     clearTimeout(timer); timer = setTimeout(lost, 15000); clearTimeout(quiet); if (facts.Headset !== 'found') say('Found the headset. Connecting…'); note({ Headset: 'found', 'Headset offers': routes(sdp), Result: 'trying' });
     try {
       await mine.setRemoteDescription({ type: 'answer', sdp }); await line.prove(mine, via); if (pc !== mine) return; clearTimeout(timer); was = true;
-      via.addEventListener('message', (e) => { if (e.data === 'bye' && pc === mine) stop('Put away from the office.'); });
+      via.addEventListener('message', (e) => { if (e.data === 'bye' && pc === mine) stop('Put away in the headset.'); });
       await tr.sender.replaceTrack(track); const p = tr.sender.getParameters(); if (p.encodings?.[0]) { p.encodings[0].maxBitrate = 12e6; p.degradationPreference = 'maintain-resolution'; tr.sender.setParameters(p).catch(() => {}); }
-      saved.set(code); help(false); note({ Result: 'connected' }); say('This screen is on the office computer. Leave this tab open.');
+      saved.set(code); help(false); note({ Result: 'connected' }); say('This screen is in the Runaway Anchor. Leave this tab open.');
     } catch { lost(); }
   };
   await mine.setLocalDescription(); await gathered(mine); if (pc !== mine) return; note({ 'This Mac offers': routes(mine.localDescription.sdp) }); line.send(mine.localDescription, mine.name); timer = setTimeout(offer, 6000);
 }
 $('form').addEventListener('submit', async (e) => {
-  e.preventDefault(); if (stream) return; code = tidy($('code').value); if (!whole(code)) { say('Type the eight letters and numbers on the office computer.'); $('code').focus(); return; }
+  e.preventDefault(); if (stream) return; code = tidy($('code').value); if (!whole(code)) { say('Type the eight letters and numbers you see in the headset.'); $('code').focus(); return; }
   try { stream = await navigator.mediaDevices.getDisplayMedia({ video: { width: { max: 1920 }, height: { max: 1200 }, frameRate: { max: 30 } }, audio: false, selfBrowserSurface: 'exclude', monitorTypeSurfaces: 'include' }); } catch (x) { say(x.name === 'NotAllowedError' ? 'Nothing was shared. If the Mac blocked it, turn on Chrome in System Settings, Privacy & Security, Screen & System Audio Recording, then open Chrome again.' : 'The screen could not be shared. Try again.'); return; }
-  const [track] = stream.getVideoTracks(); track.contentHint = 'detail'; track.addEventListener('ended', () => stop()); show(true); help(false); facts = {}; note({ Service: 'not yet', Headset: 'not yet' }); say('Looking for the headset. Go into the office and press Connect my Mac.');
-  quiet = setTimeout(() => { if (facts.Service === 'reached') say('No headset is answering to this code yet. Check that the office computer shows the same code. The headset sleeps when you take it off, so put it back on.'); }, 20000);
+  const [track] = stream.getVideoTracks(); track.contentHint = 'detail'; track.addEventListener('ended', () => stop()); show(true); help(false); facts = {}; note({ Service: 'not yet', Headset: 'not yet' }); say('Looking for the headset. In the office, press Connect my Mac. In the bar, sit at the captain’s table and press Work on my Mac.');
+  quiet = setTimeout(() => { if (facts.Service === 'reached') say('No headset is answering to this code yet. Check that the screen in the headset shows the same code. The headset sleeps when you take it off, so put it back on.'); }, 20000);
   const mine = line = link(code, 'mac', {
     state(s) { if (line !== mine) return; if (s === 'taken') { stop('This code is already sharing from another tab.'); return; } note({ Service: s === 'on' ? 'reached' : 'not reached' }); if (pc?.connectionState === 'connected') return; if (s === 'on') offer(); else say('Can’t reach the service that introduces the two. Trying again…'); },
     heard(m) { if (line === mine && m.connectionId === pc?.name && pc.signalingState === 'have-local-offer') pc.answered(m.sdp.sdp); },

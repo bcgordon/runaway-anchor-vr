@@ -15,7 +15,7 @@ import { MENU } from './menu.js';
 import { carry } from './carry.js';
 import { deck as makeDeck } from './deck.js'; import { pianoKeys, pianola } from './pianola.js';
 import { computer as makeComputer } from './computer.js';
-import { desk as makeDesk } from './desk.js';
+import { desk as makeDesk } from './desk.js'; import { tableMac } from './tablemac.js';
 import { otter, openOtters } from './otters.js';
 import { through, allOfIt } from './portal.js';
 import { press, bell, door, tune, rush, wind, shore, clink, wakeSound } from './sounds.js';
@@ -49,7 +49,7 @@ const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .05, 18
 const EYE = 1.62, SEATED = .77; // eye height standing, and from the top of a seat to the eyes of whoever is sitting on it
 let eye = EYE, seat = null, sunk = 0, fresh = false, yaw = 0, pitch = -.03;
 
-let images, room = null, bar, card, served = null, held = null, sheet = null, close = null, wall = null, music = null, records = null, deck = null, computer = null, hidden = null, round = null, tele = null, cds = null, piano = null; // piano: the one that plays by itself, in the Music Room. tele, cds: the television and the CD stereo in the den. hidden: the room behind the office clock, and what it turns into. round: the golf, once there is a course. room: the place you are in. served: the drink last ordered. sheet: the little menu being read, if any. close: the otter being looked at, on a screen
+let images, room = null, bar, card, served = null, held = null, sheet = null, close = null, wall = null, music = null, records = null, deck = null, computer = null, hidden = null, round = null, tele = null, cds = null, piano = null, table = null; // table: the Mac at the captain's table in the bar. piano: the one that plays by itself, in the Music Room. tele, cds: the television and the CD stereo in the den. hidden: the room behind the office clock, and what it turns into. round: the golf, once there is a course. room: the place you are in. served: the drink last ordered. sheet: the little menu being read, if any. close: the otter being looked at, on a screen
 const places = {}, ray = new THREE.Raycaster();
 const solid = () => new THREE.MeshBasicMaterial({ visible: false });
 
@@ -58,7 +58,7 @@ const glowRow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasi
 const frameLines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), new THREE.LineBasicMaterial({ color: 0xffd98a })); frameLines.visible = false; scene.add(frameLines);
 const dark = new THREE.Mesh(new THREE.SphereGeometry(.3, 16, 12), new THREE.MeshBasicMaterial({ color: 0x07161d, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false, fog: false })); dark.renderOrder = 99; dark.visible = false; camera.add(dark);
 
-const realDesk = makeDesk({ camera, scene }); let mixed = false; // the window onto your real desk. mixed: this headset can show the real room
+const realDesk = makeDesk({ camera, scene }); let mixed = false, keysAt = null; // the window onto your real desk. mixed: this headset can show the real room. keysAt: the chair in the bar it was asked for in, if it was there
 
 // ---- where you can stand
 const R = .2;
@@ -111,7 +111,7 @@ function drift(to, y1, p1, fast) {
 
 // ---- pointing
 function find(rc) {
-  const all = rc.intersectObjects(room.hits, false).filter((q) => q.object.userData.kind !== 'tray' || realDesk.open); let h = all[0]; if (!h) return null;
+  const all = rc.intersectObjects(room.hits, false).filter((q) => !['tray', 'pane'].includes(q.object.userData.kind) || realDesk.open); let h = all[0]; if (!h) return null;
   if (seat && h.object.userData.kind === 'wall' && h.distance < .6) h = all.find((q) => q.object.userData.kind !== 'wall' || q.distance >= .6) || h; // pointing out over the arms of the chair you are in
   if (h.object.userData.kind === 'wall') h = all.find((q) => ['stool', 'dial', 'cheer', 'lie', 'piano'].includes(q.object.userData.kind) && q.distance - h.distance < .5) || h; // a couch is solid, but you can still point at its seats, and at a dial on a curved wall
   if (h.object.userData.kind === 'stool') h = all.find((q) => q.object.userData.kind === 'lie' && q.distance - h.distance < .45) || h; // the pillow or the arm just past a seat
@@ -200,7 +200,14 @@ function serve(d, at = SPOT, face = 0) { // face: which way the person ordering 
   const left = things.things.filter((t) => t.ordered && ![...hands].some((h) => things.of(h.c) === t)); if (left.length >= KEEP) things.remove(left[0]);
   served = things.add(makeDrink(d, bar.env), { place: bar, at: at.toArray(), grow: true, r: .042, tall: .15 }); served.ordered = true;
   if (at === SPOT) card.mesh.position.set(.56, 1.36, -2.3); else card.mesh.position.set(at.x - Math.sin(face) * .2, at.y + .33, at.z - Math.cos(face) * .2); card.mesh.scale.setScalar(at === SPOT ? 1 : .55);
-  card.draw(d); putCard(true); say(`${d.name}. ${d.with}. ${d.notes}`);
+  roomForKeys(); card.draw(d); putCard(true); say(`${d.name}. ${d.with}. ${d.notes}`);
+}
+// The window onto your keyboard has just opened in the captain's table, or a drink has been served there: whatever stands in it moves beside it.
+function roomForKeys() {
+  const s = table?.seat; if (!s || !realDesk.open) return; const on = things.things.filter((t) => t.place === bar && t.g.parent === bar.group && Math.abs((t.to ?? t.g.position.y) - .75) < .03), at = new THREE.Vector3();
+  for (const t of on.filter((q) => realDesk.covers(q.g.position, q.r))) for (const [x, z] of [.52, -.52, .64, -.64].flatMap((a) => [0, -.12, .12].map((b) => [a, b]))) {
+    realDesk.tray.localToWorld(at.set(x, 0, z)).setY(.76); const spot = things.surface(bar, at, t.r); if (!spot || Math.abs(spot.y - .75) > .012 || Math.hypot(spot.x - at.x, spot.z - at.z) > .01 || on.some((o) => o !== t && Math.hypot(o.g.position.x - at.x, o.g.position.z - at.z) < o.r + t.r + .02)) continue; things.move(t, at.setY(spot.y)); break;
+  }
 }
 function putCard(on) { if (!card) return; card.mesh.visible = on; const i = bar.hits.indexOf(card.mesh); if (on && i < 0) bar.hits.push(card.mesh); if (!on && i >= 0) bar.hits.splice(i, 1); } // the card with the drink's story. Press it to put it away; it also goes when you put the drink down
 function putDown(leaving = false) { // the little menu or the record in your hand
@@ -424,7 +431,7 @@ function lull(h, dt) { // every frame. Out of the headset's sight, where a contr
 }
 const asleep = (h) => performance.now() - h.rest.since > LULL;
 const shut = (h) => held === h.c || !!things.of(h.c) || h.pinch || !!h.src?.gamepad?.buttons.some((b, i) => i < 2 && b.pressed); // is this hand closed?
-const working = () => room === places.office && computer?.status === 'live'; // the Mac is on the office computer
+const working = () => (room === places.office || !!table?.up) && computer?.status === 'live'; // the Mac is on the office computer, or in front of you at the captain's table
 const LOW = .38; // bare hands this far under your eyes, sitting with the Mac on, are on a keyboard
 function typing(h) { h.c.getWorldPosition(head); if (realDesk.over(head)) return true; const y = head.y; return working() && !!seat && !seat.end && camera.getWorldPosition(head).y - y > LOW; }
 const lights = { mine: {}, theirs: {} }; // the light on somebody, looked up ten times a second and when the room or its lighting changes
@@ -496,6 +503,7 @@ export function frame(t) {
   if (room.def.feet && !seat) room.def.feet.y = rig.position.y; if (room.hatch) { camera.getWorldPosition(head); room.hatch.tick(t / 1000, dt, head); } hearIsland(); if (room.buttons) for (const b of Object.values(room.buttons)) { b.b.scale.setScalar(1 + .1 * b.glow); b.glow = Math.max(0, b.glow - dt * 6); }
   if (card?.mesh.visible) { camera.getWorldPosition(head); card.mesh.rotation.y = Math.atan2(head.x - card.mesh.position.x, head.z - card.mesh.position.z); }
   if (room === bar || room.roll?.down) { camera.getWorldPosition(head); wall?.tick(t, head); }
+  table?.tick(dt);
   if (room.secret?.open) { const q = places[room.def.secret.to], s = room.secret; if (!calm.matches) for (const f of q.tick) f(t / 1000); if (!s.moving && !busy && !room.def.secret.ajar) { camera.getWorldPosition(head); s.left = Math.hypot(head.x - s.way.position.x, head.z - s.way.position.z) > 2.6 ? s.left + dt : 0; if (s.left > 20) shutSecret(room); } } // left open and walked away from, it closes itself
   if (room.trap?.open) { const t = room.trap; if (!t.moving && !busy) { camera.getWorldPosition(head); t.left = Math.hypot(head.x - t.hole.x, head.z - t.hole.z) > 2.6 ? t.left + dt : 0; if (t.left > 20) shutTrap(room); } } room.trap?.tick();
   if (room === places.rec) { tele?.tick(); cds?.tick(dt); }
@@ -524,11 +532,13 @@ async function setupVR() {
   if (!await can('immersive-vr')) { btn.hidden = true; $('novr').hidden = false; return; }
   mixed = await can('immersive-ar'); btn.hidden = false; btn.onclick = () => enter(false); $('atdesk').onclick = () => enter(true);
 }
-// atDesk: a mixed reality visit in the office chair, with a window in the desk onto your real one.
+// Where the window onto your real desk goes: in the captain's table, if that is where your Mac is, and otherwise in the office desk, between its screen and the chair
+let officeKeys = null; const keySpot = (s) => (s ? [bar, table.keys(s)] : [places.office, officeKeys]);
+// atDesk: a mixed reality visit in the office chair, or in your chair in the bar, with a window in the desk or the table onto your real one.
 async function enter(atDesk) {
   try {
     const s = await navigator.xr.requestSession(atDesk ? 'immersive-ar' : 'immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: atDesk ? ['hand-tracking'] : ['hand-tracking', 'bounded-floor'] });
-    if (sheet) putBack(); if (close) putAway(); wakeSound(); if (atDesk) { if (room !== places.office) arrive('office', 'start'); sit(places.office.stools[0]); realDesk.begin(); $('atdesk').hidden = true; }
+    if (sheet) putBack(); if (close) putAway(); wakeSound(); if (atDesk) { const s = room === bar && bar.stools.includes(keysAt) ? keysAt : null; if (!s && room !== places.office) arrive('office', 'start'); sit(s || places.office.stools[0]); realDesk.fit(...keySpot(s)); realDesk.begin(); table?.tick(0); roomForKeys(); $('atdesk').hidden = true; }
     if (fly.on) goTo(...fly.under()); fresh = true; const from = { x: rig.position.x, z: rig.position.z, yaw }; round?.show(false); await renderer.xr.setSession(s); outdoors(); rig.rotation.y = from.yaw; document.body.classList.add('vr'); computer?.draw();
     if (atDesk) renderer.xr.getReferenceSpace()?.addEventListener?.('reset', () => { fresh = true; }); // you held the Meta button to face forward again
     s.addEventListener('end', () => { document.body.classList.remove('vr'); realDesk.end(); camera.getWorldPosition(head); const a = headYaw(); rig.rotation.set(0, 0, 0); eye = EYE; goTo(...(fly.on ? fly.under() : [head.x, head.z]), a); yaw = a; if (held) putDown(); round?.show(false); dots.visible = false; hands.forEach((h) => { h.arc = null; letDrop(h.c); }); hands.forEach((h) => { h.dot.visible = false; }); camera.fov = 62; dispatchEvent(new Event('resize')); computer?.draw(); });
@@ -537,7 +547,7 @@ async function enter(atDesk) {
 // The button under the Mac's picture. A visit can't change its kind, so the first press ends this one and starts the other straight away.
 // The headset only allows that just after a press has been let go, and if it says no there is a button for it on the page.
 function seeKeyboard() {
-  if (realDesk.on) { realDesk.toggle(); computer.draw(); return; }
+  keysAt = table?.seat || null; if (realDesk.on) { const spot = keySpot(keysAt); if (realDesk.open && realDesk.at(...spot)) realDesk.shut(); else { realDesk.fit(...spot); realDesk.reveal(); roomForKeys(); } computer.draw(); return; }
   const s = renderer.xr.getSession(); if (!s) return; say('Press See my keyboard to go on.');
   s.addEventListener('select', async () => { $('atdesk').hidden = false; const over = new Promise((ok) => { s.addEventListener('end', ok, { once: true }); }); await s.end(); await over; enter(true); }, { once: true });
 }
@@ -595,7 +605,8 @@ function makePlace(name) {
     blink } });
   if (!records && music && places.pit) records = makeRecords(places.pit, { music, say, calm });
   if (name === 'pit') { const menu = MENU.sections.flatMap((s) => s.drinks); [[0, 'coupe'], [2, 'rocks']].forEach(([i, glass]) => things.add(makeDrink(menu.find((q) => q.glass === glass) || menu[0], p.env), { place: p, at: p.def.drinks[i], r: .042, tall: .15 })); } // a drink left on two of the tables
-  if (name === 'office') { computer = makeComputer(p, { say, keyboard: { get can() { return mixed && renderer.xr.isPresenting; }, get open() { return realDesk.open; }, press: seeKeyboard, shut: () => realDesk.shut() } }); realDesk.fit(p, p.monitor); if (room === p) computer.moved(name); }
+  if (name === 'office') { computer = makeComputer(p, { say, keyboard: { get can() { return mixed && renderer.xr.isPresenting; }, get open() { return realDesk.open && realDesk.room === room; }, press: seeKeyboard, shut: () => realDesk.shut() } }); { const { position: m, quaternion } = p.monitor, out = new THREE.Vector3(0, 0, 1).applyQuaternion(quaternion); officeKeys = [m.x + out.x * .565, .812, m.z + out.z * .565, Math.atan2(out.x, out.z)]; realDesk.fit(...keySpot()); } if (room === p) computer.moved(name); }
+  if (!table && computer && bar) table = tableMac(bar, computer, { seated: () => (room === bar ? seat : null), inBar: () => room === bar, still: () => calm.matches, shut: () => { if (realDesk.open) { realDesk.shut(); computer.draw(); } } });
   if (!cds && music && places.rec) cds = cdPlayer(places.rec, music);
   if (!deck && music && places.office) { deck = makeDeck(places.office, music); piano = pianola(places.office, places.office.keys, music, { say }); }
   if (hidden.has(name) && room === p) hidden.enter(name);
@@ -614,6 +625,6 @@ async function start() {
   const last = async () => { await openHidden(); if (!places.rec) { await wait(60); makePlace('rec'); } }; if (await Promise.race([far, wait(8000)])) await last(); await setupVR(); far.then((ok) => { if (ok && !renderer.xr.isPresenting) last(); }); // the room behind the clock comes last. On a slow line nobody is kept waiting for it
 }
 setInterval(() => { if (!busy) holidayOver(); }, 60000);
-export const app = { pressLamp, fly, speed, every, get hidden() { return hidden; }, get round() { return round; }, pour, yours, holiday, holidayOver, secretAt, useSecret, shutSecret, useGate, get ajar() { return ajar; }, set ajar(v) { ajar = v; }, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, lie, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get piano() { return piano; }, get tele() { return tele; }, get cds() { return cds; }, trapAt, useTrap, shutTrap, get computer() { return computer; }, realDesk, friends, shares, joinThem, takeSeat, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
+export const app = { pressLamp, fly, speed, every, get hidden() { return hidden; }, get round() { return round; }, pour, yours, holiday, holidayOver, secretAt, useSecret, shutSecret, useGate, get ajar() { return ajar; }, set ajar(v) { ajar = v; }, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, lie, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get piano() { return piano; }, get tele() { return tele; }, get cds() { return cds; }, trapAt, useTrap, shutTrap, get computer() { return computer; }, get table() { return table; }, realDesk, friends, shares, joinThem, takeSeat, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
 if (import.meta.env.DEV) window.bar = { app, frame, canStand, unpacked, THREE };
 start().catch((e) => { console.error(e); $('loading').textContent = 'The island did not load. Refresh to try again.'; });

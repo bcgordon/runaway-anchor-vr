@@ -166,8 +166,8 @@ export function buildPlace(name, images) {
   place.shine = (renderer, scene) => {
     if (place.env) return; const target = new THREE.WebGLCubeRenderTarget(name === 'bar' ? 512 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), eye = new THREE.CubeCamera(.1, evening ? 900 : 200, target); eye.position.set(...def.shine.eye); eye.update(renderer, scene); place.env = target.texture;
     for (const [m, shine, blur, box] of shiny) polish(m, target.texture, shine, blur, box);
-    let next; place.look = () => { // take the new look into a second picture, since the one in use can't be drawn into
-      next ||= target.clone(); const was = eye.renderTarget, now = next; eye.renderTarget = now; eye.update(renderer, scene); next = was; place.env = now.texture; group.traverse((o) => { if (o.material?.envMap) o.material.envMap = now.texture; }); // glasses standing in the room too
+    let next; place.look = () => { // unseen: what must not show in a reflection. Take the new look into a second picture, since the one in use can't be drawn into
+      next ||= target.clone(); const was = eye.renderTarget, now = next, out = (place.unseen || []).filter((o) => o.visible); for (const o of out) o.visible = false; eye.renderTarget = now; eye.update(renderer, scene); for (const o of out) o.visible = true; next = was; place.env = now.texture; group.traverse((o) => { if (o.material?.envMap) o.material.envMap = now.texture; }); // glasses standing in the room too
     };
   };
   if (moods) { // lighting you can change: the light for each mood was worked out ahead of time, so this only blends from one to the next
