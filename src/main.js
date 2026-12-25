@@ -6,7 +6,7 @@ import sealUrl from './seal.png?inline'; import oymUrl from './oym.png?inline'; 
 import { buildPlace, openLights, fetchLights, unpacked } from './place.js'; import { NEXT, SAID } from './lamps.js'; import { PLACES } from './places/index.js';
 import { SPOT } from './room.js';
 import { card as makeCard } from './paint.js';
-import { makeDrink } from './drink.js'; import { trapdoor, LIFT } from './trapdoor.js'; import { television } from './den.js'; import { cdPlayer } from './cd.js'; import { roll } from './roll.js';
+import { makeDrink } from './drink.js'; import { trapdoor, LIFT } from './trapdoor.js'; import { television } from './den.js'; import { cdPlayer } from './cd.js'; import { roll } from './roll.js'; import { fridge } from './fridge.js';
 import { wall as makeWall } from './wall.js';
 import { music as makeMusic } from './music.js';
 import { records as makeRecords } from './records.js';
@@ -132,7 +132,7 @@ function show(list) { // highlight whatever is being pointed at
     if (f?.kind === 'stool') { mark.visible = true; mark.position.set(f.u.stool.x, f.u.stool.y + (f.u.stool.bed ? .06 : .02), f.u.stool.z); }
     if (f?.kind === 'door' || f?.kind === 'cover' || f?.kind === 'lever' || f?.kind === 'bin' || f?.kind === 'lamp' || f?.kind === 'post' || f?.kind === 'anchor' || f?.kind === 'ladder' || f?.kind === 'tee' || f?.kind === 'trap' || f?.kind === 'tv' || f?.kind === 'roll' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'lie') { const { mid: [x, z], len, feet } = f.u.end; frameLines.visible = true; frameLines.position.set(x, f.u.lie.y + .06, z); frameLines.rotation.set(0, feet, 0); frameLines.scale.set(.5, .03, len); } // the length of you
-    if (f?.kind === 'gate' || f?.kind === 'piano') { frameLines.visible = true; f.h.object.matrixWorld.decompose(frameLines.position, frameLines.quaternion, frameLines.scale); frameLines.scale.copy(f.u.size); }
+    if (f?.kind === 'gate' || f?.kind === 'piano' || f?.kind === 'fridge') { frameLines.visible = true; f.h.object.matrixWorld.decompose(frameLines.position, frameLines.quaternion, frameLines.scale); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'card') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
     if (f?.kind === 'lift') f.u.button.glow = 1;
     if (f?.kind === 'bottle') hidden.point(f.h.object);
@@ -155,6 +155,7 @@ export function act(f, hand) {
   if (f.kind === 'cover') room.cover.press();
   if (f.kind === 'tv') tele.press();
   if (f.kind === 'roll') room.roll.press();
+  if (f.kind === 'fridge') room.fridge.press();
   if (f.kind === 'piano') { if (f.u.book) piano?.show('book'); else piano?.press(); }
   if (f.kind === 'trap') { if (f.u.what === 'way') travel(room.def.trap.to); else if (room.trap.open === 1) shutTrap(room); else useTrap(room); }
   if (f.kind === 'lever' && ![...jobs].some((j) => j.dial)) room.setting.press();
@@ -392,7 +393,7 @@ function whereIAm() { // what a friend needs to draw you
   const o = { p: room.name, f: Math.round((fly.on ? fly.floor : rig.position.y) * 1e3) / 1e3, h: seven(camera), ...(seat?.end && { b: Math.round(seat.end.feet * 1e3) / 1e3 }), ...(room === places.burrow && { c: room.pieces.chair.position.toArray().map((v) => Math.round(v * 1e3) / 1e3) }) }; if (renderer.xr.isPresenting) for (const h of hands) { const side = { right: 'r', left: 'l' }[h.src?.handedness]; if (side && h.fist.visible) o[side] = seven(h.fist, shut(h)); } return o;
 }
 const withMe = () => { const l = friends.status === 'here' && friends.last; return l && same(l.p, room.name) ? l : null; }; // your friend, if they are in the same place
-const shares = together({ friends, room: () => room, free: () => !busy && !riding && !hidden?.moving && ![...jobs].some((j) => j.dial), does: { roll(p, on) { if (p.roll.goal !== on) p.roll.press(); }, pour, light, gate: useGate, hatch: () => places.island.hatch.pull(), cheer: holiday, lamp: reading, lamps: setLamps, secret(p, on) { const s = p.secret; if (on && !s.moving && !s.open) useSecret(p); if (!on && s.open && !s.moving) shutSecret(p); }, trap(p, on) { const t = p.trap; if (on && !t.moving && !t.open) useTrap(p); if (!on && t.open && !t.moving) shutTrap(p); } } });
+const shares = together({ friends, room: () => room, free: () => !busy && !riding && !hidden?.moving && ![...jobs].some((j) => j.dial), does: { roll(p, on) { if (p.roll.goal !== on) p.roll.press(); }, fridge(p, on) { if (p.fridge.goal !== on) p.fridge.press(); }, pour, light, gate: useGate, hatch: () => places.island.hatch.pull(), cheer: holiday, lamp: reading, lamps: setLamps, secret(p, on) { const s = p.secret; if (on && !s.moving && !s.open) useSecret(p); if (!on && s.open && !s.moving) shutSecret(p); }, trap(p, on) { const t = p.trap; if (on && !t.moving && !t.open) useTrap(p); if (!on && t.open && !t.moving) shutTrap(p); } } });
 // Two people can't stand on one spot, or sit on one seat.
 function aside(x, z, a, b, y) { for (const r of [.8, 1, 1.25, 1.6]) for (let i = 0; i < 16; i++) { const t = i * Math.PI / 8, p = [x + Math.sin(t) * r, z + Math.cos(t) * r]; if (canStand(...p, room, y) && Math.hypot(p[0] - a, p[1] - b) > .7) return p; } return null; } // the nearest free bit of floor that isn't too close to somebody at a, b
 function clear(x, z, y) { const l = withMe(); return l && Math.hypot(l.h[0] - x, l.h[2] - z) < .55 && Math.abs(l.f - (room.ground(x, z, y) ?? l.f)) < 1 ? aside(x, z, l.h[0], l.h[2], y) || [x, z] : [x, z]; }
@@ -505,7 +506,7 @@ export function frame(t) {
   if (room === bar || room.roll?.down) { camera.getWorldPosition(head); wall?.tick(t, head); }
   table?.tick(dt);
   if (room.secret?.open) { const q = places[room.def.secret.to], s = room.secret; if (!calm.matches) for (const f of q.tick) f(t / 1000); if (!s.moving && !busy && !room.def.secret.ajar) { camera.getWorldPosition(head); s.left = Math.hypot(head.x - s.way.position.x, head.z - s.way.position.z) > 2.6 ? s.left + dt : 0; if (s.left > 20) shutSecret(room); } } // left open and walked away from, it closes itself
-  if (room.trap?.open) { const t = room.trap; if (!t.moving && !busy) { camera.getWorldPosition(head); t.left = Math.hypot(head.x - t.hole.x, head.z - t.hole.z) > 2.6 ? t.left + dt : 0; if (t.left > 20) shutTrap(room); } } room.trap?.tick();
+  if (room.trap?.open) { const t = room.trap; if (!t.moving && !busy) { camera.getWorldPosition(head); t.left = Math.hypot(head.x - t.hole.x, head.z - t.hole.z) > 2.6 ? t.left + dt : 0; if (t.left > 20) shutTrap(room); } } room.trap?.tick(); room.fridge?.tick();
   if (room === places.rec) { tele?.tick(); cds?.tick(dt); }
   if (room === places.pit && records) { camera.getWorldPosition(head); records.tick(t, dt, head); }
   if (room === places.office) { deck?.tick(dt); piano?.tick(dt); } else piano?.away();
@@ -580,6 +581,7 @@ function makePlace(name) {
   if (p.def.secret) secretDoor(p);
   if (p.def.gate) doubleDoors(p);
   if (p.def.trap) trapHits(p);
+  if (p.def.fridge) p.fridge = fridge(p, { say, over, calm, things, held: (t) => [...hands.map((h) => h.c), camera].some((c) => things.of(c) === t) });
   if (p.def.roll) p.roll = roll(p, { say, over, calm, tele: () => tele, away: () => wall?.away(), near: ([a, b, c, d]) => { if (room !== p) return false; const h = camera.getWorldPosition(head); return h.x > a - .2 && h.x < c + .2 && h.z > b - .2 && h.z < d + .35; }, shown: (down) => { if (down) wall?.begin(); tele?.glass.material.color.setScalar(down ? .06 : 1); } }); // the television goes dark behind it
   if (name === 'rec') tele = television(p, { say, camera, session: () => renderer.xr.getSession(), flat: () => !renderer.xr.isPresenting, quiet: () => { music?.quiet(); wall?.away(); }, choose: chooseGame, begun() { keys.clear(); for (const h of hands) h.arc = null; mark.visible = false; if (fly.on) fly.land(); } });
   if (p.def.hatch) fitHatch(p);
