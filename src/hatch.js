@@ -6,7 +6,7 @@ import { door } from './sounds.js';
 const smooth = (t) => t * t * (3 - 2 * t), part = (t, a, b) => smooth(Math.min(1, Math.max(0, (t - a) / (b - a))));
 const LONG = 5200, TIP = [0, .3], SINK = [.2, .64], LIFT = [.66, 1], NEAR = 5; // LONG: how long it takes. The rest: which part of that the anchor, the sand and the lid have
 
-// me: { over, still() (no motion wanted), say, clearOff(): gets you off the sand before it goes, follow(): keeps your feet on it while it sinks }
+// me: { over, still() (no motion wanted), say, clearOff(): gets you off the sand before it goes, follow(): keeps your feet on it while it sinks, settled(): waits for the light to stop changing }
 export function hatch(place, me) {
   const { def, group } = place, { now, hatch: h } = def, JUT = 2.92 * h.big, get = (name) => group.getObjectByName(name), P = new THREE.Vector3(), Q = new THREE.Quaternion(), S = new THREE.Vector3(), M = new THREE.Matrix4(), ring = new THREE.Vector3();
   const pose = Object.fromEntries(['shut', 'open'].map((k) => { const p = new THREE.Vector3(), q = new THREE.Quaternion(); new THREE.Matrix4().fromArray(h.poses[k]).decompose(p, q, S); return [k, { p, q }]; })), back = new THREE.Matrix4().fromArray(h.poses.shut).invert();
@@ -38,7 +38,7 @@ export function hatch(place, me) {
     hole, get goal() { return goal; }, get open() { return goal && !moving; }, get moving() { return moving; }, opened() {},
     over: (p) => goal && !moving && Math.hypot(p.x - h.p[0], p.z - h.p[2]) < h.r, // is this over the hole?
     async pull() {
-      if (goal) return; goal = moving = true; place.hits.splice(place.hits.indexOf(box), 1); await me.clearOff(); me.say('The anchor tips over on its chain, and the sand begins to run.');
+      if (goal) return; goal = moving = true; place.hits.splice(place.hits.indexOf(box), 1); await me.clearOff(); await me.settled(); for (const q of [sand, chain, ...pull]) q.c0 = q.C.array.slice(); me.say('The anchor tips over on its chain, and the sand begins to run.');
       const light = place.easePlan('open'), long = me.still() ? 60 : LONG; let heard = 0, sent = 0; const cue = (n, t, f) => { if (heard === n && t >= f) { heard++; return !me.still(); } return false; }; for (const m of early) m.visible = true; raise(0); now.plan = 'open';
       await me.over(long, (t) => {
         if (cue(0, t, 0)) door('chain', .5, LONG * .3 / 1000); if (cue(1, t, SINK[0])) door('sand', .5, LONG * (SINK[1] - SINK[0]) / 1000); if (cue(2, t, LIFT[0])) door('lid', .5, LONG * (LIFT[1] - LIFT[0]) / 1000);

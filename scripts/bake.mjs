@@ -1,5 +1,6 @@
 // Works out the light in the room and saves it to src/light/<place>.bin. Run with: npm run bake -- bar whiskey
 // A room that can be set out in more than one way is done once for each: npm run bake -- bar whiskey den
+// The island too, by day's end and by night: npm run bake -- island sunset shut, then island sunset open, and the same for night
 // The lamps you can press (src/lamps.js) are left out of that, and have light of their own, all of a room's at once: npm run bake -- office sunrays lamps
 // A lighting where every lamp has a tone needs its own: npm run bake -- office whiskey lamps. The rest share one.
 // Direct light with soft shadows from every lamp, then two bounces gathered over the hemisphere,
@@ -44,7 +45,7 @@ if (isMainThread) {
   if (LAMPS) { saveLamps(lit, c); console.log(`${SCENE} ${MOOD || ''} lamps: ${WIRES.join(', ')}, ${((Date.now() - t0) / 1000).toFixed(0)}s`); process.exit(0); }
   const out = []; for (const name of names) { if (name === 'ghost') continue; const s = start[name], m = parts[name].pos.length / 3, u = new Uint8Array(m * 3); if (!gone(name)) for (let i = 0; i < m; i++) for (let k = 0; k < 3; k++) { const v = s + i, base = AVG[name.split(':').at(-1)] ? 1 : mix[v * 4 + k], e = mix[v * 4 + 3], L = lit[v * 3 + k] + c[v * 3 + k] + FILL[k]; u[i * 3 + k] = Math.round(255 * Math.pow(1 - Math.exp(-EXPOSURE * base * (L + e)), DEEP / 2.2)); } out.push(u); }
   const file = (end) => new URL(`../src/light/${SCENE}${end}.bin`, import.meta.url); let all = Buffer.concat(out), end = `${PLAN === PLANS[0] ? '' : '-' + PLAN}${MOOD ? '@' + MOOD : ''}`;
-  if (!MOOD && PLAN !== PLANS[0]) { const first = gunzipSync(readFileSync(file(''))); if (first.length !== all.length) throw new Error(`Bake ${PLANS[0]} first.`); all = all.map((v, i) => v - first[i]); end = '-near'; } // the two are the same but for a few metres, so only the difference is kept
+  if (PLACE.near && PLAN !== PLANS[0]) { const only = MOOD ? '@' + MOOD : '', first = gunzipSync(readFileSync(file(only))); if (first.length !== all.length) throw new Error(`Bake ${PLANS[0]} first.`); all = all.map((v, i) => v - first[i]); end = '-near' + only; } // the two are the same but for a few metres, so only the difference is kept
   writeFileSync(file(end), gzipSync(all, { level: 9 })); console.log(`${SCENE} ${MOOD || ''} ${PLAN || ''}: ${NV} points, ${idxs.length / 3} triangles, ${((Date.now() - t0) / 1000).toFixed(0)}s`);
   // How much each lamp adds at each corner, before exposure, for src/lamps.js. A corner it hardly reaches is left out
   function saveLamps(lit, c) {
