@@ -3,7 +3,7 @@ import { roll, keepRoll } from './songbook.js'; import { picture, square } from 
 // One music for the two of you. What either of you plays, both hear, each as loud as it is where they are. Whoever pressed play last has it, and the other's stops.
 // Only the sound itself is sent, live, over the connection you already have, with the names, a small picture of the sleeve, and the piano's keys. The file, its address, the Plex sign-in and the library never are.
 // So it plays on one side only. Pause and skip on the other are asked for with a word, which that side follows.
-const DRIFT = 1.2, PIC = 256, MOST = { pic: 90000, keys: 240000 }; // DRIFT: how far off the time may run before it is told again, in seconds. MOST: the longest the picture and the keys may be, as text
+const DRIFT = .15, LATE = .2, PIC = 256, MOST = { pic: 90000, keys: 240000 }; // DRIFT: how far off the time may run before it is told again. LATE: about how long the sound is on its way, for the piano's keys. In seconds. MOST: the longest the picture and the keys may be, as text
 
 // The sound of an <audio>, to send. How loud it is set here makes no difference to it.
 // Most browsers can tap it as it plays. Safari can't, so there it is led through a mixer, once somebody is there to hear it.
@@ -45,7 +45,7 @@ export function duet({ friends, music, say }) {
       const c = num(m.c); if (mine && (c < turn || (c === turn && friends.role === 'host'))) return; turn = Math.max(turn, c); if (mine) over(); // both at once: the host's counts
       const who = friends.friend?.name || 'Your friend', h = TUNES[m.tune], a = num(m.a), d = num(m.d, 1e5), n = Math.max(1, num(m.n)), key = `theirs-${num(m.s)}`, was = music.guest?.key;
       const song = h || { ratingKey: key, type: 'track', guest: true, title: words(m.title) || 'A song', grandparentTitle: words(m.by), parentTitle: words(m.album), parentRatingKey: `theirs-album-${a}`, parentThumb: pics.get(a) };
-      const it = { key, who, song, on: m.on === true, home: m.home, a, t: num(m.t, 1e5), d, i: Math.min(n - 1, num(m.i)), n, at: performance.now(), made: h && Number.isInteger(m.made) ? num(m.made, 200) : null, fresh: a !== album || !!h }; album = a; music.theirs(it);
+      const it = { key, who, song, on: m.on === true, home: m.home, a, t: Math.max(0, num(m.t, 1e5) - LATE), d, i: Math.min(n - 1, num(m.i)), n, at: performance.now(), made: h && Number.isInteger(m.made) ? num(m.made, 200) : null, fresh: a !== album || !!h }; album = a; music.theirs(it);
       if (it.on && was !== key && music.level > 0) say(`${who} put on ${song.title}${song.house ? '' : song.grandparentTitle ? `, ${song.grandparentTitle}` : ''}.`);
     },
     left() { if (sink) { sink.srcObject = null; sink = null; } over(); turn = 0; pics.clear(); album = 0; if (music.guest) music.theirs(null); },
