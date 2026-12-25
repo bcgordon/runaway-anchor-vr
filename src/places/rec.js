@@ -9,7 +9,7 @@ import { couch as lieOn } from '../lie.js';
 // tube: the glow of the television. neon: the anchor on the wall, the lava lamp and the arcade machine. led: strips of blue light along the ceiling.
 export const MOODS = moods({
   whiskey: { lamps: .3, tube: .8, neon: .7 },
-  sunrays: { lamps: .62, tube: .6, neon: .5, dim: [.9, .93, .94] },
+  sunrays: { lamps: .74, tube: .6, neon: .5, dim: [.9, .93, .94] },
   late: { lamps: .1, tube: 1, neon: .8 },
   last: { lamps: .035, tube: 1.1, neon: .55 },
   blue: { name: 'Blue', face: ['#3448b8', '#f6f1e4'], lamps: .07, tube: 1, neon: .5, led: 1, dim: [.42, .5, .88], fill: [.012, .016, .034] },
