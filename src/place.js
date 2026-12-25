@@ -42,7 +42,7 @@ const SURFACES = { // map: texture. shine: how much of the room it reflects. blu
   pearl: { shine: .025, blur: 5 }, pale: { shine: .16, blur: 3 }, inlay: { shine: .3, blur: 3 }, paver: { map: 'paver' }, brick: { map: 'brick' }, plaid: { map: 'plaid', both: true }, // the hidden room and its spaces
   tiffany: { map: 'tiffany', shine: .05, blur: 2 }, // stained glass
   ebony: { shine: .07, blur: 3 }, // the piano. Black shows every reflection, so it has less than half of what waxed wood has
-  shag: {}, panel: { map: 'panel' }, labels: { map: 'labels' }, arcade: { map: 'arcade', shine: .05, blur: 2 }, // the den
+  shag: {}, panel: { map: 'panel' }, paint: {}, labels: { map: 'labels' }, arcade: { map: 'arcade', shine: .05, blur: 2 }, // the den
   enamel: { shine: .08 }, chrome: { shine: .5, blur: 1.2 }, top_oym: { map: 'top_oym', shine: .025, blur: 1.5 }, top_type: { map: 'top_type', shine: .025, blur: 1.5 }, // the record players
 };
 const linear = Float32Array.from({ length: 256 }, (_, i) => 65535 * (i / 255) ** 2.2), vec = (a) => `vec3(${a.map((n) => n.toFixed(2)).join(', ')})`;
