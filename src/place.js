@@ -15,7 +15,7 @@ import * as slabs from './worlds/surfaces.js'; import * as rec from './recpics.j
 import { lookout } from './sea/lookout.js';
 import { lightAt } from './lightat.js';
 import { thinned } from './thin.js';
-import { sundown } from './sundown.js';
+import { sundown } from './sundown.js'; import { settle } from './lean.js';
 
 // Puts a place on screen: shapes from places/, light from light/, pictures from paint.js and pictures.js.
 const packed = import.meta.glob(['./light/*.bin', '!./light/{shell,patio,lodge,course,bar-den,rec}@*.bin'], { query: '?inline', import: 'default', eager: true }), lights = {};
@@ -24,12 +24,12 @@ const apart = import.meta.glob('./light/{shell,patio,lodge,course,bar-den,rec}@*
 const unzip = async (stream) => new Uint8Array(await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
 export const openLights = () => Promise.all(Object.entries(packed).map(async ([k, data]) => { lights[k] = await unzip(new Blob([Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0))]).stream()); })).then(() => { for (const k in lights) { const m = /^(.*)-near\.bin$/.exec(k); if (m) { const a = lights[`${m[1]}.bin`], b = lights[k]; for (let i = 0; i < b.length; i++) b[i] += a[i]; } } }); // `-near`: only what differs from the first way the place is set out
 export const fetchLights = () => Promise.all(Object.entries(apart).map(async ([k, url]) => { const r = await fetch(url); if (!r.ok) throw new Error(`${k}: ${r.status}`); lights[k] = await unzip(r.body); }));
-const once = (f) => { let v; return () => (v ??= f()); };
+const once = (f, still = true) => { let v; return () => (v ??= still ? settle(f()) : f()); }; // still: nothing paints on it again, so its canvas can go
 const TEX = {
   labels: once(rec.labels), panel: once(rec.panel), arcade: once(rec.arcade), paver: once(slabs.paver), brick: once(slabs.brick), plaid: once(slabs.plaid),
-  top_oym: once(() => playerTop('oym')), top_type: once(() => playerTop('type')),
-  books: once(() => sheet('books')), cases: once(() => sheet('cases')), spines: once(() => sheet('spines')), quilt: once(nk.quilt), print: once(nk.print),
-  wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), rug: once(paint.rug), clubRug: once(pic.clubRug), persian: once(pic.persian), carpet: once(pic.carpet), sleeves: once(pic.sleeves),
+  top_oym: once(() => playerTop('oym'), false), top_type: once(() => playerTop('type'), false),
+  books: once(() => sheet('books'), false), cases: once(() => sheet('cases'), false), spines: once(() => sheet('spines'), false), quilt: once(nk.quilt), print: once(nk.print),
+  wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), rug: once(paint.rug), clubRug: once(pic.clubRug), persian: once(pic.persian), carpet: once(pic.carpet), sleeves: once(pic.sleeves, false),
   sand: once(() => pic.speck(.16, 5000, 2.2)), bark: once(() => paint.wood(16, .3)), reef: once(() => deep({ mirror: true, sun: .5 })), open: once(() => deep({ mirror: true, sun: .5, reef: false })), beams: once(pic.beams),
   wide: once(() => deep({ W: 2048, H: 586, reef: false, sun: [.56, .2, .84, .37, .72, .05, .95] })),
 };
@@ -77,11 +77,11 @@ const PICTURES = {
   toClub: () => paint.sign('Own Your Media Club', { w: 1290, h: 260, size: 130, bg: '#f2ebd9', fg: '#1c1b19', font: 'Lato', weight: 900 }),
   posterClam: rec.posterClam, posterTrawler: rec.posterTrawler, posterReef: rec.posterReef, views: rec.views, display: rec.display, player: pic.player, meters: pic.meters, flip: pic.flip, harp: pic.harp, longcase: pic.longcase, monitor: ({ seal }) => pic.monitor(seal), clock: pic.clock, ...Object.fromEntries(['sunburst', 'blue', 'mahogany', 'cedar', 'cherry'].map((k) => [k, pic.front(k)])), keysDark: () => pic.keys('#1f1d1b'), keysLight: () => pic.keys('#f3ead8'), mat: pic.deskMat, envelope: ({ seal }) => pic.envelope(seal), sheet: pic.sheetMusic, letters: posters.letters, enough: posters.findEnough, dumb: posters.goDumb, meet: posters.meetYourself, print1: () => pic.print(1), keys: pic.typeKeys,
 };
-const drawn = {};
+const drawn = {}, LIVE = ['monitor', 'clock', 'display']; // LIVE: what is painted on again, or copied from
 
 export function buildPlace(name, images) {
   const def = PLACES[name](), parts = def.b.merge(), group = new THREE.Group(), shiny = [], pieces = {}, tick = [], gloss = [];
-  group.name = name;
+  group.name = name; def.b.bins = {}; // every shape it was put together from, now that they are in `parts`. They took more memory than everything else in the room
   const read = (mood, plan) => lights[`./light/${name}${plan && plan !== def.plans[0] ? '-' + (moods ? plan : 'near') : ''}${mood ? '@' + mood : ''}.bin`], sets = {}, moods = def.moods && Object.keys(def.moods), first = def.first ? moods.indexOf(def.first) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
   const buffed = (piece, surface) => { const k = def.parts?.[piece]?.shine; return k?.[surface] ?? (typeof k === 'number' ? k : def.shine.amount ?? 1); }; // how much of its polish a surface has here: a piece can have its own, for everything or by surface
   const after = def.plans && !moods && read(undefined, def.plans[1]); // what is only there set out the second way has its light from that
@@ -101,7 +101,7 @@ export function buildPlace(name, images) {
   const flat = (geo, map, o = {}) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, ...o })), add = (m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); group.add(m); return m; };
   let screen = null; for (const q of def.pics || []) {
     if (q.kind === 'port' && q.view) { const tube = add(new THREE.Mesh(new THREE.CylinderGeometry(q.w / 2, q.w / 2, .13, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0, -.06), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: pic.tunnel() })), ...q.p); tube.name = 'porthole'; hung.push(tube); tube.rotation.set(...q.r, 'YXZ'); continue; } // the wall is open here: see pierce
-    const m = add(flat(new THREE.PlaneGeometry(q.w, q.h), drawn[q.kind] ||= PICTURES[q.kind](images), { transparent: true, color: q.kind === 'seal' ? 0xe8dcc8 : 0xffffff }), ...q.p); if (q.kind === 'monitor') screen = m; if (q.kind === 'display') m.name = 'display'; if (!['monitor', 'clock', 'toLobby', 'views', 'display'].includes(q.kind)) hung.push(m); m.lamplit = name === 'landing' || ['letters', 'enough', 'dumb', 'meet', 'sunburst', 'blue', 'mahogany', 'cedar', 'cherry', 'keys', 'envelope', 'meters', 'flip', 'oym', 'longcase', 'posterClam', 'posterTrawler', 'posterReef'].includes(q.kind); if (q.set) { m.name = `${q.set}:picture`; const set = q.set.split(':')[0]; (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } if (q.piece) pieces[q.piece].add(m), m.position.sub(pieces[q.piece].position); // a picture on something that swings goes with it
+    const m = add(flat(new THREE.PlaneGeometry(q.w, q.h), drawn[q.kind] ||= LIVE.includes(q.kind) ? PICTURES[q.kind](images) : settle(PICTURES[q.kind](images)), { transparent: true, color: q.kind === 'seal' ? 0xe8dcc8 : 0xffffff }), ...q.p); if (q.kind === 'monitor') screen = m; if (q.kind === 'display') m.name = 'display'; if (!['monitor', 'clock', 'toLobby', 'views', 'display'].includes(q.kind)) hung.push(m); m.lamplit = name === 'landing' || ['letters', 'enough', 'dumb', 'meet', 'sunburst', 'blue', 'mahogany', 'cedar', 'cherry', 'keys', 'envelope', 'meters', 'flip', 'oym', 'longcase', 'posterClam', 'posterTrawler', 'posterReef'].includes(q.kind); if (q.set) { m.name = `${q.set}:picture`; const set = q.set.split(':')[0]; (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } if (q.piece) pieces[q.piece].add(m), m.position.sub(pieces[q.piece].position); // a picture on something that swings goes with it
     if (q.kind === 'harp') m.spot = new THREE.Vector3(q.p[0], q.p[1] + .04, q.p[2]); // the strings lie inside the piano, so they are as dark as it is
     m.rotation.set(...q.r, 'YXZ');
   }

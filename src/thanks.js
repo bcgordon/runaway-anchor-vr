@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { canvas, texture } from './paint.js';
+import { canvas, texture } from './paint.js'; import { settle } from './lean.js';
 import { heap } from './cheer.js';
 
 // The thank-you plaque, on the lobby's end wall beside the elevator: who inspired this place. It is not in the baked light, so it can change or move without a bake.
@@ -26,6 +26,6 @@ export function thanks(place) {
   const at = AT[place.name]; if (!at) return null;
   const c = face(), w = at.w, h = w * c.height / W, g = new THREE.Group(), back = heap(); g.position.set(...at.p); g.rotation.y = at.ry; place.group.add(g);
   back.add(new THREE.BoxGeometry(w + .036, h + .036, .024).translate(0, 0, -.013), BRASS); for (const x of [-1, 1]) for (const y of [-1, 1]) back.add(new THREE.SphereGeometry(.009, 10, 8).scale(1, 1, .6).translate(x * (w / 2 - .025), y * (h / 2 - .025), .001), 0xffe0a0);
-  for (const m of [new THREE.Mesh(back.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true })), new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture(c) }))]) { m.lamplit = true; g.add(m); place.tint?.(m); }
+  for (const m of [new THREE.Mesh(back.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true })), new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: settle(texture(c)) }))]) { m.lamplit = true; g.add(m); place.tint?.(m); }
   return { g, size: [w, h] };
 }

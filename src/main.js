@@ -36,7 +36,7 @@ import { hiddenRoom, HIDDEN } from './worlds/bubble.js';
 import { play } from './worlds/play.js';
 import posterUrl from './poster.webp?inline'; import bartenderUrl from './bartender.webp?inline';
 import { canvas, texture } from './paint.js';
-import { freshShelf, shelfNews } from './shelf.js'; import { sheets } from './spines.js';
+import { split } from './lean.js'; import { speedometer } from './speed.js'; import { freshShelf, shelfNews } from './shelf.js'; import { sheets } from './spines.js';
 
 const $ = (id) => document.getElementById(id);
 const say = (t) => { $('status').textContent = t; };
@@ -430,8 +430,10 @@ function aim(h) {
 // Either thumbstick: left and right turn you, 12 o'clock aims a jump and letting go makes it. On a couch, pulling one towards you lies you down, and sits you up again. A or X opens and closes the music controls in the listening room, and the score card on the golf course.
 const dots = new THREE.InstancedMesh(new THREE.SphereGeometry(.0085, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85 }), 40); dots.frustumCulled = false; dots.visible = false; scene.add(dots); const step = new THREE.Matrix4(), GOLD = new THREE.Color(0xf0d396), NO = new THREE.Color(0xc8563f);
 const DEAD = .16, push = (v) => (Math.abs(v) < DEAD ? 0 : Math.sign(v) * ((Math.abs(v) - DEAD) / (1 - DEAD)) ** 1.6); // how hard a stick is pushed: gently for a little, and all the way for a lot
+let clicked = false;
 function sticks(dt) {
   if (tele?.playing) { for (const h of hands) { h.arc = null; h.turned = true; h.pressed = true; h.up = 63; } dots.visible = false; return; } // they are playing
+  { const both = hands.every((h) => h.src?.gamepad?.buttons[3]?.pressed); if (both && !clicked) speed.toggle(); clicked = both; } // the readout
   const drive = { ahead: 0, side: 0, rise: 0 }; if (fly.on && !fly.hand?.src) { const h = hands.find((q) => q.src?.gamepad); if (h) fly.hand = h; }
   for (const h of hands) {
     const pad = h.src?.gamepad, a = pad?.axes, up = [3, 4, 5].reduce((n, i) => n | (pad?.buttons?.[i]?.pressed ? 1 << i : 0), 0), did = (up & ~h.up) && wing(h); h.up = up; const b = !!pad?.buttons?.[4]?.pressed; if (did) h.pressed = b; if (b && !h.pressed && !busy && room === places.pit) records?.show(); else if (b && !h.pressed && !busy && room === places.course) round?.show(); h.pressed = b; if (!a || a.length < 4) { h.arc = null; continue; } const x = a[2], y = a[3], far = Math.hypot(x, y);
@@ -459,7 +461,7 @@ el.addEventListener('pointerdown', (e) => { if (!busy && round?.press(e)) { wake
 el.addEventListener('pointermove', (e) => { if (round?.pulling) { round.drag(e); return; } mouse = e.pointerType === 'mouse' ? NDC(e) : null; if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.far += Math.abs(dx) + Math.abs(dy); drag.x = e.clientX; drag.y = e.clientY; if (drag.far > 6) { yaw += dx * .0035; pitch = Math.max(-1.2, Math.min(1.2, pitch + dy * .0035)); } });
 el.addEventListener('pointerup', (e) => { if (round?.pulling) { round.letGo(e); return; } if (drag && drag.far <= 6) { ray.setFromCamera(NDC(e), camera); act(find(ray)); } drag = null; }); el.addEventListener('pointercancel', () => { drag = null; if (round?.pulling) round.letGo(); }); el.addEventListener('pointerleave', () => { mouse = null; });
 const KEY = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', KeyA: 'l', KeyD: 'r', ArrowLeft: 'tl', ArrowRight: 'tr' };
-addEventListener('keydown', (e) => { if (tele?.playing) { if (e.key === 'Escape') { tele.pause(); e.preventDefault(); } return; } if (!e.metaKey && !e.ctrlKey && !e.altKey && !/BUTTON|INPUT/.test(e.target.tagName) && music?.typed(e.key)) { e.preventDefault(); return; } if (KEY[e.code] && !e.metaKey && !e.ctrlKey && !/BUTTON|INPUT/.test(e.target.tagName)) { keys.add(KEY[e.code]); e.preventDefault(); } if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !/BUTTON|INPUT/.test(e.target.tagName) && !busy && !riding && !renderer.xr.isPresenting) { wakeSound(); if (close) putAway(); if (sheet) putBack(); if (fly.on) fly.land(); else fly.takeOff(); } }); addEventListener('keyup', (e) => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
+addEventListener('keydown', (e) => { if (tele?.playing) { if (e.key === 'Escape') { tele.pause(); e.preventDefault(); } return; } if (!e.metaKey && !e.ctrlKey && !e.altKey && !/BUTTON|INPUT/.test(e.target.tagName) && music?.typed(e.key)) { e.preventDefault(); return; } if (KEY[e.code] && !e.metaKey && !e.ctrlKey && !/BUTTON|INPUT/.test(e.target.tagName)) { keys.add(KEY[e.code]); e.preventDefault(); } if (e.code === 'KeyP' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !/BUTTON|INPUT/.test(e.target.tagName)) speed.toggle(); if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && !/BUTTON|INPUT/.test(e.target.tagName) && !busy && !riding && !renderer.xr.isPresenting) { wakeSound(); if (close) putAway(); if (sheet) putBack(); if (fly.on) fly.land(); else fly.takeOff(); } }); addEventListener('keyup', (e) => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; if (sheet) putBack(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
 // ---- every frame
@@ -487,8 +489,21 @@ export function frame(t) {
   if (room === places.rec) { tele?.tick(); cds?.tick(dt); }
   if (room === places.pit && records) { camera.getWorldPosition(head); records.tick(t, dt, head); }
   if (room === places.office) deck?.tick(dt);
-  wind(fly.on ? Math.min(1, fly.speed / 14) : 0); company(dt); renderer.render(scene, camera);
+  wind(fly.on ? Math.min(1, fly.speed / 14) : 0); company(dt); draw();
 }
+// The first time anything is drawn, the graphics chip has to get it ready, and that can hold up the picture. So when a room comes into view, or you go into the headset, one picture is drawn with everything in it, behind you as well.
+// You are usually in the dark at that moment. Without this, the wait came later, as you turned your head.
+let seen = '', ahead = 0;
+function draw() {
+  const now = `${renderer.xr.isPresenting}${Object.values(places).filter((p) => p.group.visible).map((p) => p.name)}`; if (now !== seen) { seen = now; ahead = 2; }
+  if (!ahead || (renderer.xr.isPresenting && fresh)) { renderer.render(scene, camera); return; } // fresh: the headset has not said where you are yet
+  ahead--; const all = []; scene.traverseVisible((o) => { if (o.frustumCulled && (o.isMesh || o.isPoints || o.isLine)) { o.frustumCulled = false; all.push(o); } }); try { renderer.render(scene, camera); } finally { for (const o of all) o.frustumCulled = true; }
+}
+
+// An error in the middle of a picture would stop all the ones after it, and in a headset that is a view that hangs still for good. So it is written down, the room is drawn anyway, and the next picture gets its turn.
+const speed = speedometer({ renderer, camera, where: () => room?.name, session: () => renderer.xr.getSession() }); renderer.xr.addEventListener('sessionstart', speed.pause); renderer.xr.addEventListener('sessionend', speed.pause);
+function every(t) { const from = performance.now(); try { frame(t); } catch (e) { speed.trouble(e); try { renderer.render(scene, camera); } catch { /* the next one, then */ } } speed.tick(performance.now() - from); }
+renderer.domElement.addEventListener('webglcontextlost', () => { speed.trouble('the graphics chip gave up'); say('The headset ran out of room for the pictures. Refresh the page to go on.'); }); // their canvases are gone by then (src/lean.js), so they have to be painted again
 
 // ---- going in
 async function setupVR() {
@@ -558,6 +573,7 @@ function makePlace(name) {
   }
   if (name === 'berth') { const { p: at, size } = p.def.lamp; put(new THREE.BoxGeometry(...size), 'lamp', { size: new THREE.Vector3(...size) }).position.set(...at); p.lamp = { on: false }; }
   p.felt = feel(p); p.bins = bins(p); p.cheer = cheer(p); p.clocks = clocks(p); p.thanks = thanks(p); p.framed = framed(p, images);
+  if (!['burrow', 'ride'].includes(name)) split(p.group, ['books', 'cases'].map((k) => p.group.getObjectByName(k))); // the way down and the way up are looked at from one spot. Books come and go with the visitor's shelf
   const shown = room?.group.visible; if (room) room.group.visible = false; p.group.visible = true; scene.updateMatrixWorld(true); p.shine(renderer, scene); p.clocks.polish(); p.group.visible = false; if (room) room.group.visible = shown; if (hidden.has(name)) hidden.finish(p);
   if (name === 'course') round = play({ place: p, game: p.world.game, scene, camera, mine, say, me: {
     get room() { return room; }, get busy() { return busy; }, get inHeadset() { return renderer.xr.isPresenting; }, get heading() { return renderer.xr.isPresenting ? headYaw() : yaw; }, get yaw() { return yaw; }, get pitch() { return pitch; }, get dragging() { return !!drag; }, get drifting() { return !!walking; }, get free() { return 1 - $('bar').offsetHeight / innerHeight; }, get tone() { return lightOn('mine', camera.getWorldPosition(head).setY(head.y - .35), 0); }, get origin() { return atS.set(rig.position.x, rig.rotation.y, rig.position.z); },
@@ -578,12 +594,12 @@ async function start() {
   hidden = hiddenRoom({ scene, renderer, camera, places, images, over, calm, loose: (p) => things.things.filter((t) => t.place === p && !hands.some((h) => things.of(h.c) === t)).map((t) => t.g) });
   await wait(30); // let the page paint before the island is put together
   lookCard(yours, $('look')); meetCard = makeMeetCard(friends, { near: () => !!withMe(), joinThem, goToLobby: (byLift) => { wakeSound(); if (room.name !== 'landing') travel('landing', byLift ? 'lift' : 'start'); } });
-  const first = meetCard.invited ? 'landing' : /^#\w+$/.test(location.hash) && document.querySelector(`#places [data-to="${location.hash.slice(1)}"]`)?.dataset.to || 'island'; arrive(first, meetCard.invited ? 'lift' : 'start'); renderer.setAnimationLoop(frame); document.body.classList.add('ready'); far = fetchLights().then(() => (lamps = true), (e) => { console.warn(e); return false; });
+  const first = meetCard.invited ? 'landing' : /^#\w+$/.test(location.hash) && document.querySelector(`#places [data-to="${location.hash.slice(1)}"]`)?.dataset.to || 'island'; arrive(first, meetCard.invited ? 'lift' : 'start'); renderer.setAnimationLoop(every); document.body.classList.add('ready'); far = fetchLights().then(() => (lamps = true), (e) => { console.warn(e); return false; });
   for (const name of ['burrow', 'ride', 'landing', 'bar', 'pit', 'office', 'island', 'berth', 'well']) if (!places[name]) { await wait(60); makePlace(name); }
   document.querySelectorAll('#places button').forEach((b) => { b.disabled = false; b.onclick = () => travel(b.dataset.to); }); $('lights').onclick = () => light((room.mood + 1) % room.moodNames.length); $('tunes').onclick = () => { music.deaf(); records.show(); }; $('meet-open').hidden = !window.RTCPeerConnection; if (meetCard.wanted) meetCard.open(true); $('golf').onclick = () => round.show(); document.body.classList.add('whole'); if (shelfNews()) say(shelfNews()); const ready = () => sheets.forEach((t) => renderer.initTexture(t)); ready(); freshShelf().then((s) => { ready(); if (s) say(s); }); // ready: the sheets of titles are big, so they go to the graphics chip now and not when a hidden door opens
   const last = async () => { await openHidden(); if (!places.rec) { await wait(60); makePlace('rec'); } }; if (await Promise.race([far, wait(8000)])) await last(); await setupVR(); far.then((ok) => { if (ok && !renderer.xr.isPresenting) last(); }); // the room behind the clock comes last. On a slow line nobody is kept waiting for it
 }
 setInterval(() => { if (!busy) holidayOver(); }, 60000);
-export const app = { fly, get hidden() { return hidden; }, get round() { return round; }, pour, yours, holiday, holidayOver, secretAt, useSecret, useGate, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, lie, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get tele() { return tele; }, get cds() { return cds; }, trapAt, useTrap, shutTrap, get computer() { return computer; }, realDesk, friends, shares, joinThem, takeSeat, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
+export const app = { fly, speed, every, get hidden() { return hidden; }, get round() { return round; }, pour, yours, holiday, holidayOver, secretAt, useSecret, useGate, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, lie, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get tele() { return tele; }, get cds() { return cds; }, trapAt, useTrap, shutTrap, get computer() { return computer; }, realDesk, friends, shares, joinThem, takeSeat, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
 if (import.meta.env.DEV) window.bar = { app, frame, canStand, THREE };
 start().catch((e) => { console.error(e); $('loading').textContent = 'The island did not load. Refresh to try again.'; });
