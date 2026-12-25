@@ -82,11 +82,11 @@ export function cheer(place) {
     // a string of lights round the glass eye, over the record player
     { const n = 44, at = (i) => on(i / n * Math.PI * 2, 1.47, 3.925), pts = Array.from({ length: n * 2 }, (_, i) => at(i / 2)); wire(pts, true); for (let i = 0; i < n; i++) bulb(at(i + .5), { out: V(0, -1, 0), size: 1.25, near: .13 }); }
     garland((t) => V(-1.02 + 2.04 * t, .585 - .05 * Math.abs(Math.sin(t * Math.PI * 3)), -3.488), () => V(0, 0, 1), 2.04, .04); // along the front of the hi-fi
-    wreath(V(0, 1.6, R - .168), V(0, 0, -1), V(1, 0, 0), .29); // on the way out
+    wreath(V(0, 1.5, R - .17), V(0, 0, -1), V(1, 0, 0)); // on the way out
     tree(on(-.72, 3.66, 0), 1.38, gold45, [[.3, .02, .5, -.3, [.315, .315, .02], RED, GOLD], [.12, -.33, .2, 0, [.3, .06, .3], 0x1e3f5c, CREAM], [.12, -.33 + .02, .5, 0, [.17, .2, .13], CREAM, RED]]); // records, mostly
   } else {
     tree(V(1.62, 0, -.74), 1.62, starfish, [[-.3, -.1, -1.05, 0, [.2, .12, .16], RED, GOLD], [-.14, .27, -.5, -.3, [.315, .315, .02], 0x1e3f5c, CREAM]]); // by the listening room's door
-    for (const s of [-1, 1]) { const { box } = place.doors[s < 0 ? 0 : 1]; wreath(V(s * 2.055, 1.5, (box[2] + box[5]) / 2), V(-s, 0, 0), V(0, 0, 1)); } // round the round sign on each door
+    for (const s of [-1, 1]) { const { box } = place.doors[s < 0 ? 0 : 1]; wreath(V(s * 2.14, 1.5, (box[2] + box[5]) / 2), V(-s, 0, 0), V(0, 0, 1)); } // round the round sign on each door
   }
 
   const shape = things.geometry(), painted = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ vertexColors: true })); painted.lamplit = true; root.add(painted); place.tint?.(painted);
