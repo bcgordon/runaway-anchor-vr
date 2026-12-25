@@ -45,7 +45,7 @@ export function meet({ told, changed, ring, arrived, left, pose, look, own, dres
     if (!conn) reach(); else if (conn.answered) { if (now - conn.at > 30000) lose(conn); } else if (now - conn.at > 10000) { drop(conn); conn = null; listen(); } else if (conn.hello) line?.send(conn.hello, conn.cid);
     if (status === 'knocking' && now - since > 15000 && !note.startsWith('Can’t reach')) { const t = conn?.answered ? 'Found them. Connecting the two of you…' : 'No answer yet. Check the code, and that the invitation is still open.'; if (note !== t) { note = t; changed(); } }
   }
-  const place = (a) => (Array.isArray(a) && a.length >= 7 && a.length <= 8 && a.every((n) => Number.isFinite(n) && Math.abs(n) < 500) ? a : null); // what comes from someone else's computer is checked before it is used
+  const place = (a) => (Array.isArray(a) && a.length >= 7 && a.length <= 8 && a.every((n) => Number.isFinite(n) && Math.abs(n) < 5000) ? a : null); // what comes from someone else's computer is checked before it is used
   const called = (mid) => friend?.name || `${mid ? 'y' : 'Y'}our ${role === 'guest' ? 'friend' : 'guest'}`;
   const say = (c, m) => { try { if (c?.proven && c.words.readyState === 'open') c.words.send(JSON.stringify(m)); } catch { /* it is closing anyway */ } };
   const drop = (c, soon = 0) => { c.dead = true; callers.delete(c.cid); if (soon) setTimeout(() => c.pc.close(), soon); else c.pc.close(); }; // soon: long enough for a last word to get out
