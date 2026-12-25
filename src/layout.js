@@ -5,7 +5,7 @@ import { Baker } from './baker.js';
 import { outside } from './outside.js';
 import { globe, dome, wheel, goose } from './fixtures.js';
 import { couches, CHEST } from './couches.js';
-import { officeDoor } from './officedoor.js';
+import { door } from './doors.js';
 
 // The room itself, in metres: every wall, stool and bottle. No pictures or lettering here (see room.js).
 // After changing anything in this file, run `npm run bake -- bar <mood>` and `npm run bake -- bar <mood> den` for every lighting, so the light matches.
@@ -250,8 +250,7 @@ export function layout(mood = 'whiskey') {
     for (const s of [-1, 1]) { const S = (x0, y0, z0, x1, y1, z1, c, o) => b.span(Math.min(s * x0, s * x1), y0, z0, Math.max(s * x0, s * x1), y1, z1, c, o); S(.72, 0, 4.96, 5, 1.0, 5, C.dark, W); S(.72, 1.0, 4.93, 5, 1.06, 5, C.mid, W); S(.72, 1.06, 4.96, .9, y1, 5, C.walnut, { ...W, grain: 'y' }); for (let i = 0; i < 3; i++) soft(s * PORTS[i], .53, 4.955, 1.1, .76, .035, .012, C.walnut, { ...W, grain: 'y' });
       for (const x of [2.1, 3.3]) { b.lathe([[.03, 0], [.055, .03], [.07, .1], [.1, .15]], 18, 0xffdfa6, { emit: 1.5, at: [s * x, 2.4, 4.8] }); b.lathe([[0, -.04], [.024, -.03], [.034, .005]], 14, C.brass, { ...BR, at: [s * x, 2.4, 4.8] }); tube([V(s * x, 2.28, 4.95), V(s * x, 2.28, 4.87), V(s * x, 2.36, 4.8)], .01, C.brass, BR, 10); } }
     for (const s of [-1, 1]) p(RB(.22, 2.5, .3), [s * .61, 1.25, -.1], C.walnut, { ...W, grain: 'y' }); p(RB(1.44, .44, .3), [0, 2.28, -.1], C.walnut, { ...W, grain: 'y' });
-    p(pierced(1.0, 2.06, 0, 1.5 - 1.03, .24, 10), [0, 1.03, .06], 0x1e3f5c); p(new THREE.CylinderGeometry(.24, .24, .2, 40, 1, true).rotateX(Math.PI / 2).scale(-1, 1, 1), [0, 1.5, -.04], 0x7a5a2c); for (const x of [-.54, .54]) p(RB(.09, 2.14, .1, .02), [x, 1.07, .08], C.brass, BR); p(RB(1.17, .09, .1, .02), [0, 2.12, .08], C.brass, BR); for (const [x, y, w, h] of [[0, .86, .74, .025], [0, .14, .74, .025], [-.37, .5, .025, .72], [.37, .5, .025, .72]]) p(RB(w, h, .02, .006), [x, y, .07], C.brass, BR);
-    p(new THREE.TorusGeometry(.03, .012, 8, 20), [-.41, 1.02, .12], C.brass, BR); p(new THREE.CylinderGeometry(.045, .045, .02, 20), [-.41, 1.02, .09], C.brass, BR, [Math.PI / 2, 0, 0]); p(new THREE.TorusGeometry(.262, .022, 8, 44), [0, 1.5, .08], C.brass, BR); for (const x of [-.5, .5]) b.lamp(x, 2.5, 4.4, 0xffc98a, .5);
+    door(kit(0, 4.97, Math.PI), 'fromBar'); p(new THREE.CylinderGeometry(.24, .24, .2, 40, 1, true).rotateX(Math.PI / 2).scale(-1, 1, 1), [0, 1.5, -.07], 0x7a5a2c); for (const x of [-.5, .5]) b.lamp(x, 2.5, 4.4, 0xffc98a, .5);
     b.add(new THREE.CylinderGeometry(.45, .45, .05, 48), C.brass, { ...BR, at: [0, 3.08, 4.965, Math.PI / 2] });
     const d = DIAL; b.add(new THREE.CylinderGeometry(d.r + .022, d.r + .03, .035, 44).rotateX(Math.PI / 2), C.brass, { ...BR, at: [d.p[0], d.p[1], 4.945] }); }
   outside(b, power.sea);
@@ -260,7 +259,7 @@ export function layout(mood = 'whiskey') {
   { const { p: [x, y, z], tip, w, h } = PLAYER, p = kit(x, z, Math.PI), RB = (a, c, d, r) => new RoundedBoxGeometry(a, c, d, 2, r); p(RB(w + .04, h + .04, .03, .012), [0, y, -.02], C.walnut, GW, [tip, 0, 0]); p(RB(w + .012, h + .012, .012, .005), [0, y, -.005], C.brass, BR, [tip, 0, 0]); p(RB(.05, .16, .05, .01), [0, B.top + .09, -.05], C.brass, BR); p(RB(.24, .018, .16, .008), [0, B.top + .009, -.03], C.brass, BR); }
 
   // ---------- the office door
-  officeDoor(kit(4.2, -4.03, 0), 'bar');
+  door(kit(4.2, -4.03, 0), 'bar');
 
   goose(kit(4.2, -3.92, 0), 2.76); b.lamp(4.2, 2.64, -3.66, 0xffc98a, 1.5);
 

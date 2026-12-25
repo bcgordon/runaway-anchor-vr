@@ -3,6 +3,7 @@ import { tools, V, K, W, G, BR } from './kit.js';
 import { moods } from '../moods.js';
 import { couch as lieOn } from '../lie.js';
 import * as old from '../oldworld.js';
+import { door } from '../doors.js';
 
 // Where the elevator lands: a long submarine lounge with a big window at the far end,
 // a door to the bar on the left and a door to the listening room on the right.
@@ -32,13 +33,9 @@ export function landing(mood = 'whiskey') {
   // portholes: on the left you see the bar across the water, on the right the listening room
   for (const s of [-1, 1]) for (const z of [-3.62, -2.37, -1.15, 1.68]) { const a = .36, d = Math.cos(a) * (R - .05), y = CY + Math.sin(a) * (R - .05), q = kit(s * d, y, z, -s * Math.PI / 2), tip = [a, 0, 0], small = z > 0 ? .19 : .27; q(new THREE.CylinderGeometry(small + .05, small + .05, .05, 40), [0, 0, 0], K.dark, {}, [Math.PI / 2 + a, 0, 0]); q(new THREE.TorusGeometry(small + .02, .035, 10, 44), [0, 0, .03], K.brass, BR, tip); for (let i = 0; i < 8; i++) { const u = i * .785, v = new THREE.Vector3(Math.cos(u) * (small + .02), Math.sin(u) * (small + .02), .035).applyEuler(new THREE.Euler(...tip)); q(new THREE.SphereGeometry(.013, 6, 5), [v.x, v.y, v.z + .03], 0xf0c46a, BR); } t.pics.push({ kind: 'port', w: small * 2, h: small * 2, p: [s * (d - Math.cos(a) * .032), y - Math.sin(a) * .032, z], r: [a, -s * Math.PI / 2, 0], view: s < 0 ? 'bar' : 'club', at: [.5 - s * (z - DOOR) / 8.6, .5] }); b.lamp(s * (d - .35), y - .1, z, 0x8ff0f0, .22, { spread: .15 }); }
 
-  // two doors, each in the colours of the room behind it
-  const door = (s, paint, trim) => { const p = kit(s * 2.17, 0, DOOR, -s * Math.PI / 2); p(RB(1.44, 2.5, .3, .02), [0, 1.25, -.1], K.walnut, { ...W, grain: 'y' }); p(new THREE.BoxGeometry(1.0, 2.06, .05, 8, 14, 1), [0, 1.03, .06], paint);
-    for (const x of [-.54, .54]) p(RB(.09, 2.14, .1, .02), [x, 1.07, .08], K.brass, BR); p(RB(1.17, .09, .1, .02), [0, 2.12, .08], K.brass, BR); for (const [y, h] of [[.5, .72]]) for (const [x, yy, w, hh] of [[0, y + h / 2, .74, .025], [0, y - h / 2, .74, .025], [-.37, y, .025, h], [.37, y, .025, h]]) p(RB(w, hh, .02, .006, 1), [x, yy, .09], trim, BR);
-    p(new THREE.TorusGeometry(.03, .012, 8, 20), [.41, 1.02, .12], K.brass, BR); p(new THREE.CylinderGeometry(.045, .045, .02, 20), [.41, 1.02, .09], K.brass, BR, [Math.PI / 2, 0, 0]); p(new THREE.TorusGeometry(.262, .022, 8, 44), [0, 1.5, .09], K.brass, BR);
-    p(RB(1.36, .32, .07, .02), [0, 2.38, .1], K.brass, BR); for (const x of [-.5, .5]) b.lamp(s * 1.6, 2.35, DOOR + x, 0xffc98a, .7, { spread: .12, pool: true }); };
-  door(-1, 0x1e3f5c, K.brass); door(1, 0xb23a22, K.brass);
-  t.pics.push({ kind: 'seal', w: .5, h: .5, p: [-2.075, 1.5, DOOR], r: [0, Math.PI / 2, 0] }, { kind: 'oym', w: .5, h: .5, p: [2.075, 1.5, DOOR], r: [0, -Math.PI / 2, 0] }, { kind: 'toBar', w: 1.29, h: .26, p: [-2.03, 2.38, DOOR], r: [0, Math.PI / 2, 0] }, { kind: 'toClub', w: 1.29, h: .26, p: [2.03, 2.38, DOOR], r: [0, -Math.PI / 2, 0] });
+  // two doors, each with the sign of the room behind it where the window would be
+  for (const s of [-1, 1]) { const x = s * 2.17, ry = -s * Math.PI / 2, club = s > 0; kit(x, 0, DOOR, ry)(RB(1.42, 2.2, .3, .02), [0, 1.1, -.17], K.walnut, { ...W, grain: 'y' }); door(kit(x, 0, DOOR, ry), club ? 'toClub' : 'toBar');
+    t.pics.push({ kind: club ? 'oym' : 'seal', w: .5, h: .5, p: [x - s * .02, 1.5, DOOR], r: [0, ry, 0] }); for (const z of [-.5, .5]) b.lamp(s * 1.6, 2.35, DOOR + z, 0xffc98a, .7, { spread: .12, pool: true }); }
 
   // somewhere to sit and look out: the office's buttoned brown leather, with a couch for three on each side
   for (const s of [-1, 1]) { old.readingChair(kit(s * 1.66, 0, -2.45, -s * Math.PI / 2), .9); const lie = lieOn(s * 1.66, -2.45, s * Math.PI / 2, 2.6, .5, .12); for (const d of [-.78, 0, .78]) seats.push({ x: s * 1.56, z: -2.45 + d, y: .5, face: s * Math.PI / 2, wide: true, lie }); }
@@ -64,7 +61,7 @@ export function landing(mood = 'whiskey') {
   return { ...t, seats, ground, helmet, book, lift: { ...lift, up: { to: 'island', at: 'lift' } }, size: 4.6, moods: MOODS, dial, deep: power.deep, fill: power.fill || [.03, .042, .048].map((f, i) => f * (power.water ? power.water[i] * .6 : 1)),
     ...(sunny && { sun: { dir: SUN, color: [6.4, 6.8, 5.2], soft: .04 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) } }), shafts: { dir: SUN, at: [[-.5, -2.75, .55], [.42, -2.35, .75], [.05, -3.2, .5], [.8, -2.95, .4]] }, // sun coming in at the big window
     shine: { min: [-2.2, 0, Z0], max: [2.2, 3.5, Z1], eye: [0, 1.6, -.4] }, window: { p: [0, CY + .32, Z0 - 1.3], r: 3.4 },
-    doors: [{ to: 'bar', at: 'start', name: 'The Runaway Anchor', box: [-2.2, 0, DOOR - .6, -2.0, 2.56, DOOR + .6] }, { to: 'pit', at: 'start', name: 'Own Your Media Club', box: [2.0, 0, DOOR - .6, 2.2, 2.56, DOOR + .6] }],
+    doors: [{ to: 'bar', at: 'start', name: 'The Runaway Anchor', box: [-2.2, 0, DOOR - .72, -2.0, 2.26, DOOR + .72] }, { to: 'pit', at: 'start', name: 'Own Your Media Club', box: [2.0, 0, DOOR - .72, 2.2, 2.26, DOOR + .72] }],
     spots: { start: [0, 1.6, 0], lift: [0, LIFT - .1, 0], bar: [-1.3, DOOR, -Math.PI / 2], club: [1.3, DOOR, Math.PI / 2] } };
 }
 
