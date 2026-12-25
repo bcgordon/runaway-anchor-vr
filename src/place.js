@@ -75,6 +75,7 @@ const PHOTOS = Object.fromEntries(Object.entries(import.meta.glob('./photos/*.we
 const PICTURES = {
   seal: ({ seal }) => { const [c, g] = paint.canvas(600, 600); g.fillStyle = '#f3ead8'; g.beginPath(); g.arc(300, 300, 298, 0, 7); g.fill(); g.drawImage(seal, 4, 4, 592, 592); return paint.texture(c); },
   oym: ({ oym }) => { const [c, g] = paint.canvas(960, 960); g.drawImage(oym, 0, 0, 960, 960); return paint.texture(c); },
+  boat: () => pic.lettering([['Second Round', 1]], 1200, 240, '#1f4550'), bow: () => pic.lettering([['Second Round', 1.1]], 1000, 187, '#1f4550'), limes: () => pic.lettering([['SEND', 1.25], ['LIMES', 1.25]], 900, 900, '#9c3a2a', true),
   plank: () => paint.sign('', { lines: ['No bar here'], w: 1000, h: 300, size: 150, bg: '#b88450', fg: '#3a2212', border: false, font: 'Lato', weight: 900 }),
   toBar: () => paint.sign('The Runaway Anchor', { w: 1290, h: 260, size: 100, under: 'Est. 2023' }),
   toClub: () => paint.sign('Own Your Media Club', { w: 1290, h: 260, size: 130, bg: '#f2ebd9', fg: '#1c1b19', font: 'Lato', weight: 900 }),
