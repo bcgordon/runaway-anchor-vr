@@ -3,7 +3,7 @@ import '@fontsource/diplomata-sc/latin-400.css'; import '@fontsource/special-eli
 import '@fontsource/lato/latin-400.css'; import '@fontsource/lato/latin-400-italic.css'; import '@fontsource/lato/latin-700.css'; import '@fontsource/lato/latin-700-italic.css'; import '@fontsource/lato/latin-900.css';
 import './style.css';
 import sealUrl from './seal.png?inline'; import oymUrl from './oym.png?inline'; // inlined, so the page can paint with it wherever it is hosted
-import { buildPlace, openLights, fetchLights } from './place.js'; import { PLACES } from './places/index.js';
+import { buildPlace, openLights, fetchLights, unpacked } from './place.js'; import { PLACES } from './places/index.js';
 import { SPOT } from './room.js';
 import { card as makeCard } from './paint.js';
 import { makeDrink } from './drink.js'; import { trapdoor, LIFT } from './trapdoor.js'; import { television } from './den.js'; import { cdPlayer } from './cd.js'; import { VIEWS } from './vista.js';
@@ -127,7 +127,7 @@ function show(list) { // highlight whatever is being pointed at
     if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = room.ground(f.h.point.x, f.h.point.z, f.h.point.y) + .03; }
     if (f?.kind === 'hole') { mark.visible = true; mark.position.copy(f.h.point).y += .03; }
     if (f?.kind === 'stool') { mark.visible = true; mark.position.set(f.u.stool.x, f.u.stool.y + (f.u.stool.bed ? .06 : .02), f.u.stool.z); }
-    if (f?.kind === 'door' || f?.kind === 'cover' || f?.kind === 'lever' || f?.kind === 'bin' || f?.kind === 'lamp' || f?.kind === 'anchor' || f?.kind === 'ladder' || f?.kind === 'tee' || f?.kind === 'trap' || f?.kind === 'tv' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
+    if (f?.kind === 'door' || f?.kind === 'cover' || f?.kind === 'lever' || f?.kind === 'bin' || f?.kind === 'lamp' || f?.kind === 'post' || f?.kind === 'anchor' || f?.kind === 'ladder' || f?.kind === 'tee' || f?.kind === 'trap' || f?.kind === 'tv' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'lie') { const { mid: [x, z], len, feet } = f.u.end; frameLines.visible = true; frameLines.position.set(x, f.u.lie.y + .06, z); frameLines.rotation.set(0, feet, 0); frameLines.scale.set(.5, .03, len); } // the length of you
     if (f?.kind === 'gate' || f?.kind === 'view') { frameLines.visible = true; f.h.object.matrixWorld.decompose(frameLines.position, frameLines.quaternion, frameLines.scale); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'card') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
@@ -147,7 +147,7 @@ export function act(f, hand) {
   if (f.kind === 'panel') f.row.go();
   if (f.kind === 'flip') f.u.crate.flip(f.u.d);
   if (f.kind === 'record' && records.take(f.u.spot, hand)) held = hand;
-  if (f.kind === 'post') { eye = EYE; const [x, , z] = PLAYER.p; goTo(x, z - .56, Math.PI); pitch = -.42; say('Behind the bar. Pick some music.'); }
+  if (f.kind === 'post') { eye = EYE; const [x, , z] = PLAYER.p; goTo(x, z - .56, Math.PI); pitch = -.42; if (camera.getWorldPosition(head).y < EYE - .2) lift(EYE); say('Behind the bar. Pick some music.'); } // if you are really sitting down, you are stood up, so that you can see over the bar and on to the screen
   if (f.kind === 'dial') light(room.moodAt(f.h.uv));
   if (f.kind === 'cover') room.cover.press();
   if (f.kind === 'tv') tele.press();
@@ -300,8 +300,9 @@ function outdoors() { // the view in the hidden room goes on for miles, and is w
   const far = hidden?.has(room.name), golf = room === places.course; camera.far = far ? 12000 : room.name === 'island' ? 900 : 180; // from over the water, the far side of the island's sky is a long way off
   camera.updateProjectionMatrix(); if (renderer.xr.isPresenting) renderer.xr.setFoveation(far ? 1 : .5); $('golf').hidden = !golf; $('tip').textContent = golf ? `${round.words()} Pull back from the ball and let go to putt. Click it to go to it.` : room.name === 'rec' ? 'Click the TV to play. Arrow keys, X for A, Z for B, Enter for Start. Escape pauses.' : TIP;
 }
-function light(i) { // change the lighting, in places that have a dial for it
-  if (busy && (hidden?.has(room.name) || room.setting?.moving)) return; if (!room.setMood || i === room.mood || [...jobs].some((j) => j.dial)) return; const p = room, blend = p.setMood(i), job = over(calm.matches ? 60 : 900, blend); things.relight(p); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
+async function light(i) { // change the lighting, in places that have a dial for it. The light itself is fetched first, which takes a moment the first time
+  const p = room, no = () => p !== room || (busy && (hidden?.has(p.name) || p.setting?.moving)) || i === p.mood || [...jobs].some((j) => j.dial); if (!p.setMood || no()) return;
+  if (!p.hasLight(i)) { p.wanted = i; const ok = await p.fetchLight(i); if (p.wanted !== i || no()) return; if (!ok) { say('That light won’t come on just now. Try it again in a moment.'); return; } } const blend = p.setMood(i), job = over(calm.matches ? 60 : 900, blend); things.relight(p); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
 }
 // While the bar's floor is being set out another way (src/rearrange.js), nothing else happens. If your seat goes, you find yourself in the nearest new one.
 async function aroundYou(f) {
@@ -313,7 +314,7 @@ async function aroundYou(f) {
   }); busy = false;
 }
 // The lamp over the pillows in the Berth, on or off in any lighting. The light with it off was worked out ahead of time too, so nothing is lit here (`plans` in src/places/berth.js)
-function reading(p) { if ([...jobs].some((j) => j.dial)) return; press(); p.setPlan(p.plan === 'lamp' ? 'dark' : 'lamp'); p.lamp.on = p.plan === 'lamp'; things.relight(p); if (p === room) { mine.hide(); mark.visible = frameLines.visible = glowRow.visible = false; p.look?.(); } say(`Reading light ${p.lamp.on ? 'on' : 'off'}.`); }
+async function reading(p) { const to = p.plan === 'lamp' ? 'dark' : 'lamp', no = () => p.plan === to || [...jobs].some((j) => j.dial) || !p.hasLight(p.mood, to); if ([...jobs].some((j) => j.dial)) return; press(); if (!await p.fetchLight(p.mood, to)) { if (p === room) say('The lamp only clicks. Try it again in a moment.'); return; } if (no()) return; p.setPlan(to); p.lamp.on = p.plan === 'lamp'; things.relight(p); if (p === room) { mine.hide(); mark.visible = frameLines.visible = glowRow.visible = false; p.look?.(); } say(`Reading light ${p.lamp.on ? 'on' : 'off'}.`); }
 // The holiday decorations, in the lobby, the bar and the listening room (src/cheer.js). One switch works them all, and they are gone once the holidays are over.
 const decked = () => Object.values(places).filter((p) => p.cheer);
 function holiday(on) { press(); remember(on); for (const p of decked()) { p.cheer.set(on); p.cheer.stale = true; } fresher(); say(`Holiday lights ${on ? 'on' : 'off'}.`); }
@@ -568,8 +569,8 @@ function makePlace(name) {
     bar = p; p.menu.userData.kind = 'menu'; p.hits.push(p.menu, ...p.sheets); p.menu.add(glowRow); glowRow.renderOrder = 51;
     music = makeMusic(p.player, { say, hushVideo: () => wall?.hush() }); wall = makeWall(p, { say, quietMusic: () => music.quiet() }); p.hits.push(p.strip, p.player); p.cover = makeCover(p, images.poster, { say, over, calm, hide: () => wall.away(), done: freshen });
     function freshen() { if (room !== p) return; mine.hide(); mark.visible = frameLines.visible = glowRow.visible = false; p.look?.(); } // what is polished reflects the change
-    p.setting = rearrange(p, { say, over, calm, things, held: (t) => hands.some((h) => things.of(h.c) === t), done: freshen, meanwhile: aroundYou, async ready(plan) { if (!p.hasLight(plan)) await Promise.race([far, wait(4000)]); return !!p.hasLight(plan); } });
-    { const [x, y, z] = PLAYER.p; put(new THREE.BoxGeometry(PLAYER.w + .06, PLAYER.h + .1, .05), 'post', {}).position.set(x, y - .02, z + .09); } // the back of the music player: press it to go round behind the bar
+    p.setting = rearrange(p, { say, over, calm, things, held: (t) => hands.some((h) => things.of(h.c) === t), done: freshen, meanwhile: aroundYou, async ready(plan) { await Promise.race([p.fetchLight(p.mood, plan), wait(4000)]); return p.hasLight(p.mood, plan); } });
+    { const [x, y, z] = PLAYER.p, size = new THREE.Vector3(PLAYER.w + .16, PLAYER.h + .16, .08), post = put(new THREE.BoxGeometry(...size), 'post', { size }); post.position.set(x, y, z + .04); post.rotation.x = -PLAYER.tip; } // the back of the music screen: press it, from a seat or wherever you are, and you stand behind the bar in front of it
     const c = makeCard(); card = { ...c, mesh: new THREE.Mesh(new THREE.PlaneGeometry(.64, .48), new THREE.MeshBasicMaterial({ map: c.map })) }; card.mesh.position.set(.56, 1.36, -2.3); card.mesh.visible = false; card.mesh.userData = { kind: 'card', size: [.64, .48] }; p.group.add(card.mesh);
   }
   if (name === 'berth') { const { p: at, size } = p.def.lamp; put(new THREE.BoxGeometry(...size), 'lamp', { size: new THREE.Vector3(...size) }).position.set(...at); p.lamp = { on: false }; }
@@ -602,5 +603,5 @@ async function start() {
 }
 setInterval(() => { if (!busy) holidayOver(); }, 60000);
 export const app = { fly, speed, every, get hidden() { return hidden; }, get round() { return round; }, pour, yours, holiday, holidayOver, secretAt, useSecret, useGate, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, lie, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get tele() { return tele; }, get cds() { return cds; }, trapAt, useTrap, shutTrap, get computer() { return computer; }, realDesk, friends, shares, joinThem, takeSeat, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
-if (import.meta.env.DEV) window.bar = { app, frame, canStand, THREE };
+if (import.meta.env.DEV) window.bar = { app, frame, canStand, unpacked, THREE };
 start().catch((e) => { console.error(e); $('loading').textContent = 'The island did not load. Refresh to try again.'; });

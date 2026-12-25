@@ -13,7 +13,8 @@ export const MOODS = moods({
   sunrays: { lamps: .5, spot: .3, sea: 1, rays: 1, dim: [.9, .95, .96] },
   late: { lamps: .1, spot: .12, sea: .6, rays: .4 },
   last: { lamps: .18, spot: .02, sea: .03 },
-  needle: { name: 'Needle down', face: ['#3448b8', '#f6f1e4'], lamps: .07, spot: .85, sea: .05, rays: .1, dim: [.27, .33, .45], water: [.7, .9, 1.5] },
+  blue: { lamps: .13, spot: .24, sea: .25, rays: .3, fill: [.014, .017, .034] },
+  needle: { name: 'Needle down', face: ['#4a4f5c', '#f6f1e4'], lamps: .07, spot: .85, sea: .05, rays: .1, dim: [.27, .33, .45], water: [.7, .9, 1.5] },
 });
 const R = 4.1, TAU = Math.PI * 2, SILL = .46, HEAD = 2.6;
 // Going round the room as angles, with the door at 0 and the hi-fi at half way: where the windows are, and where the records hang between them.
@@ -23,7 +24,7 @@ const on = (a, r, y) => V(Math.sin(a) * r, y, Math.cos(a) * r);
 
 export function pit(mood = 'whiskey') {
   const t = tools(), { b, L, kit, RB } = t, seats = [], power = MOODS[mood], shine = .12 + 1.25 * power.lamps, ink = 0x24211f, add = (g, c, o = {}) => b.add(g, c, o);
-  const lamp = (x, y, z, c, p, o) => b.lamp(x, y, z, c, p * power.lamps, o), water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1));
+  b.hue = power.hue; const lamp = (x, y, z, c, p, o) => b.lamp(x, y, z, c, p * power.lamps, o), water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1));
   const arc = (a0, a1, r, y, w, c = K.brass, o = BR) => t.tube(Array.from({ length: 9 }, (_, i) => on(a0 + (a1 - a0) * i / 8, r, y)), w, c, o, Math.max(6, Math.round((a1 - a0) * 26)), 7);
   // a round wall seen from inside, with gaps where hole(angle, height) says so
   const shell = (r, y0, y1, a0, a1, step, c, o, hole) => { const cuts = (lo, hi, s, extra) => [...new Set([...Array.from({ length: Math.ceil((hi - lo) / s) + 1 }, (_, i, n = Math.ceil((hi - lo) / s)) => lo + (hi - lo) * i / n), ...extra.filter((v) => v > lo && v < hi)].map((v) => +v.toFixed(5)))].sort((p, q) => p - q), as = cuts(a0, a1, .07, hole ? [SECRET - GAP, SECRET + GAP, ...WINDOWS.flatMap((w) => [w - HALF, w + HALF])] : []), ys = cuts(y0, y1, step, hole ? [SILL, HEAD, 1.4] : []), n = ys.length, pos = [], nor = [], idx = [];

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 // So the headset does no lighting at all, and the room can have as many lamps as we like.
 
 export class Baker {
-  constructor() { this.bins = {}; this.lamps = []; this.blocks = []; this.solids = []; this.turned = []; this.set = ''; } // turned: { p, size, ry }, more things you can't point through, at an angle
+  constructor() { this.bins = {}; this.lamps = []; this.blocks = []; this.solids = []; this.turned = []; this.set = ''; this.hue = null; } // turned: { p, size, ry }, more things you can't point through, at an angle
 
   // Some rooms can be set out in more than one way. Whatever f puts in belongs to that setting only: its shapes, its lamps, and what you can't walk or point through.
   within(set, f, ...lists) {
@@ -13,9 +13,12 @@ export class Baker {
     all.forEach((l, i) => { for (const q of l.slice(from[i])) q.set = set; });
   }
 
+  // hue: [what lamps throw, what glows, how much stronger the lamps are], for a lighting that turns them another colour. Only the warm ones turn. The low lamps (pool), one that is always as bright (on), and whatever is marked warm stay as they are.
+  turns(color, { pool, on, warm }) { if (!this.hue || pool || on || warm || typeof color === 'function') return false; const c = new THREE.Color(color); return c.r > c.b * 1.15; }
+
   // spread: how soft its shadows are. down: 0 shines all round, 1 is a downlight.
   // only: shines on the shapes with this prefix and nothing else, for a lamp that is not always there.
-  lamp(x, y, z, color, power, { spread = .12, down = 0, only = '' } = {}) { this.lamps.push({ p: [x, y, z], c: new THREE.Color(color).multiplyScalar(power).toArray(), spread, down, only }); }
+  lamp(x, y, z, color, power, { spread = .12, down = 0, only = '', ...o } = {}) { if (this.turns(color, o)) { color = this.hue[0]; power *= this.hue[2]; } this.lamps.push({ p: [x, y, z], c: new THREE.Color(color).multiplyScalar(power).toArray(), spread, down, only }); }
 
   // Something you can't point through. solid: you can't walk through it either.
   block(x0, y0, z0, x1, y1, z1, solid = true) { this.blocks.push([x0, y0, z0, x1, y1, z1]); if (solid) this.solids.push([x0, z0, x1, z1]); }
@@ -23,7 +26,8 @@ export class Baker {
   // mat: which surface (see SURFACES in place.js). emit: how brightly it glows. grain: the way wood runs.
   // ownUV keeps the shape's own texture layout.
   // set: while it is set, everything added is kept apart under that name, as if marked `name:`, unless it has a mark already.
-  add(geo, color, { at, mat = 'plain', emit = 0, grain = 'x', ownUV = false } = {}) {
+  add(geo, color, { at, mat = 'plain', emit = 0, grain = 'x', ownUV = false, ...o } = {}) {
+    if (emit && this.turns(color, o)) color = this.hue[1];
     let m = at instanceof THREE.Matrix4 ? at : new THREE.Matrix4();
     if (Array.isArray(at)) m = m.compose(new THREE.Vector3(at[0], at[1], at[2]), new THREE.Quaternion().setFromEuler(new THREE.Euler(at[3] || 0, at[4] || 0, at[5] || 0)), new THREE.Vector3(1, 1, 1));
     const g = geo.clone().applyMatrix4(m), P = g.attributes.position, N = g.attributes.normal;

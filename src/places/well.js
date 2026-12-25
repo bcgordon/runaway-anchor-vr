@@ -13,6 +13,7 @@ export const MOODS = moods({
   sunrays: { lamps: .32, sea: 2.6, rays: 1.8, dim: [1, 1, 1] },
   late: { lamps: .08, pool: .3, sea: .9, rays: .5 },
   last: { lamps: .03, pool: .45, sea: .02 }, // pool: the lamp over the chair
+  blue: { lamps: .34, pool: .36, sea: .7, rays: .4, fill: [.014, .02, .042] },
 });
 export function well(mood = 'whiskey') {
   const power = MOODS[mood], t = nookTools(power), { b, kit, RB, L, on, mat } = t, water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1)), R = 1.72, H = 7.2, TAU = Math.PI * 2, BAYS = 12, step = .345, shelves = 19, y0 = .14, circle = (a, r, y = 0) => V(Math.sin(a) * r, y, Math.cos(a) * r);

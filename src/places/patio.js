@@ -6,12 +6,13 @@ import { threshold, stand, FACE } from './shellkit.js';
 
 // The first bottle: a patio thirty floors up, looking over a big city. The city itself is in city.js and is not baked.
 // Here the lighting dial sets the time of day.
-const SUN = { whiskey: V(-.86, .17, -.48), sunrays: V(-.5, .74, .45), late: V(.5, .62, -.6), last: V(.5, .62, -.6) };
+const SUN = { whiskey: V(-.86, .17, -.48), sunrays: V(-.5, .74, .45), late: V(.5, .62, -.6), last: V(.5, .62, -.6), blue: V(-.86, .3, -.48) };
 export const MOODS = moods({
   whiskey: { ...SUNDOWN, lamps: .8, fire: 1, dim: [1, 1, 1], fill: [.05, .04, .05], sunny: [3.1, 1.35, .55], low: [.62, .36, .26], high: [.24, .25, .46], ground: [.16, .11, .11] },
   sunrays: { lamps: .04, fire: .12, dim: [1, 1, 1], sunny: [3.0, 2.75, 2.3], low: [.62, .78, .92], high: [.42, .66, 1.0], ground: [.3, .29, .27] },
   late: { lamps: .62, fire: .9, dim: [.4, .5, .62], fill: [.012, .016, .026], sunny: [.05, .07, .1], low: [.075, .085, .12], high: [.02, .035, .07], ground: [.1, .07, .04] },
   last: { lamps: .07, fire: .95, dim: [.3, .33, .42], sunny: [.03, .04, .065], low: [.03, .034, .05], high: [.012, .018, .035], ground: [.03, .022, .014] },
+  blue: { lamps: .2, fire: .7, dim: [.5, .55, .8], fill: [.008, .015, .038], sunny: [.05, .08, .2], low: [.075, .14, .46], high: [.04, .09, .4], ground: [.03, .035, .07] },
 });
 export const PATIO = { x: 4.3, z: -3.5, wires: [], fire: [-.42, .4, -1.75], strings: [] };
 
@@ -54,6 +55,6 @@ export function patio(mood = 'whiskey') {
   for (const s of [-1, 1]) { const y = 2.28, x = s * 1.32; b.box(x, y + .12, FACE - .02, .1, .16, .04, K.brass, BR); t.tube([V(x, y + .16, FACE - .02), V(x, y + .22, FACE - .1), V(x, y + .13, FACE - .16)], .009, K.brass, BR, 10, 7); shipLantern(b, x, y, FACE - .16, y + .14, .25 + 1.2 * glow, 1.1); lamp(x, y - .15, FACE - .26, 0xffc07a, .6, { spread: .1 }); }
   stand(t, lamp, glow);
   b.lamp(0, -3, Z - 4, new THREE.Color(...[1, .72, .42]), mood === 'late' ? 2.2 : 0, { spread: .5 }); // the glow of the streets, on the curb and the leaves
-  return { ...t, seats, dial, moods: MOODS, first: 'whiskey', deep: power.deep, ground: (x, z) => Math.abs(x) < X - .55 && z < FACE - .35 && z > Z + .35 ? 0 : null, size: 4, fill: power.fill || [.05, .05, .055], exposure: { whiskey: 1.35, sunrays: 1.0, late: 1.7, last: 1.7 }[mood], shine: { eye: [0, 1.6, -.6], amount: .75 },
+  return { ...t, seats, dial, moods: MOODS, first: 'whiskey', deep: power.deep, ground: (x, z) => Math.abs(x) < X - .55 && z < FACE - .35 && z > Z + .35 ? 0 : null, size: 4, fill: power.fill || [.05, .05, .055], exposure: { whiskey: 1.35, sunrays: 1.0, late: 1.7, last: 1.7, blue: 1.45 }[mood], shine: { eye: [0, 1.6, -.6], amount: .75 },
     sun: { dir: SUN[mood].clone().normalize().toArray(), color: power.sunny, soft: mood === 'whiskey' ? .03 : .015 }, sky: { low: power.low, high: power.high, sea: power.ground }, doors: [{ to: 'office', at: 'shell', name: 'Back to the office', box: [-.45, 0, FACE - .05, .45, 2.05, FACE + .2] }], spots: { start: [0, 1.9, 0] } };
 }
