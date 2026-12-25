@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Controller test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="./ra-seal.png">
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 32px 20px 64px; background: #1e3f5c; color: #fbf6ec; font: 20px/1.5 Lato, 'Helvetica Neue', Arial, sans-serif; }
+main { width: 100%; max-width: 640px; margin: 0 auto; }
+h1 { font-size: 34px; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 24px; margin: 36px 0 8px; }
+p { margin: 0 0 12px; }
+#screen { display: block; box-sizing: content-box; width: calc(100% - 24px); aspect-ratio: 8 / 7; background: #000; border: 12px solid #14293b; border-radius: 14px; }
+button, .file { display: inline-block; font: 700 20px/1.4 Lato, sans-serif; min-height: 56px; margin: 8px 8px 8px 0; padding: 12px 24px; border: 0; border-radius: 6px; background: #f0d396; color: #1e3f5c; cursor: pointer; }
+.plain { background: #14293b; color: #fbf6ec; box-shadow: inset 0 0 0 2px #f0d396; }
+button:focus-visible, input:focus-visible + .file { outline: 3px solid #fff; outline-offset: 2px; }
+input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.answer { padding: 16px 20px; background: #14293b; border-radius: 8px; }
+.answer p { margin: 0 0 6px; }
+.answer strong { color: #f0d396; }
+.small { font-size: 17px; color: #cfd9e1; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Controller test</h1>
+  <p>This finds out whether a Bluetooth game controller works on this page, and whether it still works in VR.</p>
+
+  <h2>1. On this page</h2>
+  <p>Pair your controller in the headset’s own settings, under Bluetooth. Then come back here and press a few of its buttons.</p>
+  <div class="answer"><p><strong>Controller:</strong> <span id="who">none yet</span></p><p><strong>Pressed now:</strong> <span id="now">nothing</span></p></div>
+
+  <h2>2. The TV</h2>
+  <canvas id="screen" width="256" height="224" role="img" aria-label="The TV"></canvas>
+  <p><button id="on">Turn on the TV</button><button id="swap" class="plain" aria-pressed="false" hidden>Swap A and B</button></p>
+  <div id="games" hidden>
+    <p>Every button should light its lamp, and the diver should swim. To try a game of your own, pick its file (.nes). It stays in this browser, and is never sent anywhere.</p>
+    <p><input type="file" id="file"><label class="file plain" for="file">Pick my game file</label><button id="house" class="plain" hidden>Back to the house cartridge</button></p>
+  </div>
+  <p id="say" role="status"></p>
+
+  <h2>3. In VR</h2>
+  <p>You will see the same TV in a dark room. Put the headset’s controllers down, pick up yours and press every button. Give it half a minute. To leave, use the Meta button.</p>
+  <p><button id="vr" disabled>Turn on the TV first</button></p>
+
+  <h2>The answer</h2>
+  <div class="answer" id="answer" aria-live="polite"><p id="flat">On this page: not tried yet.</p><p id="inside">In VR: not tried yet.</p><p id="details" class="small"></p></div>
+  <p><button id="copy" class="plain">Copy the answer</button></p>
+</main>
+<script type="module" src="./src/tv/test.js"></script>
+</body>
+</html>

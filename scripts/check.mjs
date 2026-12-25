@@ -431,6 +431,10 @@ await part('Music: search and albums', async () => {
     const { signOut } = await import('/src/plex.js'); signOut(); await T.frames(3); out.out = [m.list.title, !!m.list.search, m.asked]; return out; });
   check('in the office, a real keyboard types too, and Escape leaves', o.typed === 'wat' && o.less === 'wa' && o.shut, o); check('press what is playing to open its album; signing out clears it all away', o.now && o.out.join() === 'House tunes,false,', o);
 });
+await part('The framed picture', async () => {
+  const r = await run(async () => { const { app, THREE } = bar; app.show('bar'); await T.frames(4); const { photo, label, g } = app.room.framed, box = new THREE.Box3().setFromObject(photo), i = photo.material.map.image, q = photo.geometry.parameters; return { up: g.parent === app.room.group, whole: i.naturalWidth === i.naturalHeight && q.width === q.height, high: (box.min.y + box.max.y) / 2, free: app.room.hits.every((h) => !box.intersectsBox(new THREE.Box3().setFromObject(h)) || h.userData.kind === 'wall'), label: !!label.material.map }; });
+  check('it hangs by the office door at eye level, square like the photograph, with its label', r.up && r.whole && r.high > 1.5 && r.high < 1.8 && r.free && r.label, r);
+});
 await part('Trash cans', async () => {
   const r = await run(async () => {
     const { app, THREE } = bar, out = { rooms: [], away: [] }, W = (o) => o.getWorldPosition(new THREE.Vector3()), drinks = () => app.things.things.filter((t) => t.ordered).length; T.me(1.65);
@@ -501,5 +505,14 @@ await part('Holiday lights', async () => { // last, because it ends by packing t
   if (!r) { console.log('      put away for the year'); return; } const both = (a, v) => a.every((x) => x === v);
   for (const k of ['landing', 'bar', 'pit']) check(`${k}: the switch on the wall turns all three rooms' lights off and on, and remembers`, r[k].kind === 'cheer' && both(r[k].before, true) && both(r[k].off, false) && r[k].kept === 'off' && both(r[k].on, true), r[k]);
   check('you walk round the tree, and over its spot when it is off', r.round && r.free, r); check("still up late on New Year's Day, and gone at midnight, switch and all", both(r.last, true) && both(r.gone, false) && both(r.plates, false) && both(r.stay, false) && r.after, r);
+});
+await part('The controller test', async () => {
+  const p = await browser.newPage({ viewport: { width: 500, height: 700 } }); p.on('pageerror', (e) => trouble.push(e.stack.slice(0, 400))); await p.addInitScript({ path: `${root}node_modules/iwer/build/iwer.min.js` });
+  await p.addInitScript(() => { const K = window.IWER; window.quest = new K.XRDevice(K.metaQuest3); quest.installRuntime({ forceInstall: true }); let fake = null; navigator.getGamepads = () => (fake ? [fake] : []); window.pad = (id, ...on) => { fake = id && { id, connected: true, mapping: 'standard', axes: [0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: on.includes(i) })) }; }; });
+  const says = (id, what) => p.waitForFunction(([i, w]) => document.getElementById(i).textContent.includes(w), [id, what], { timeout: 15000 }).then(() => true, () => false), lit = () => p.evaluate(() => [...document.getElementById('screen').getContext('2d').getImageData(174, 172, 1, 1).data]); // the lamp by the word Right
+  await p.goto(`http://localhost:${PORT}/pad.html`); await p.evaluate(() => pad('Oculus Touch', 1)); await p.waitForTimeout(200); check("the headset's own controllers aren't taken for a Bluetooth one", await says('flat', 'not tried'));
+  await p.click('#on'); check('the house cartridge plays', await says('say', 'house cartridge')); await p.waitForTimeout(800); const dark = await lit(); await p.evaluate(() => pad('Pretend Pad', 1, 15)); check('a button on a controller is seen on the page', await says('now', 'Right, A') && await says('flat', 'yes')); await p.waitForTimeout(400); const bright = await lit(); check('and works the game', bright[1] > dark[1] + 100, [dark, bright]);
+  await p.setInputFiles('#file', { name: 'letter.nes', mimeType: 'text/plain', buffer: Buffer.from('not a game, only a letter') }); check('a file that is no game is turned away', await says('say', 'isn’t a game')); await p.evaluate(() => pad(null)); await p.click('#vr'); await p.waitForTimeout(800); check('in VR it starts again from nothing', !await p.evaluate(() => document.getElementById('inside').textContent.includes('yes')));
+  await p.evaluate(() => pad('Pretend Pad', 0)); check('and says so when the buttons arrive there too', await says('inside', 'In VR: yes')); await p.close();
 });
 check('no errors along the way', !trouble.length, trouble.join('\n')); console.log(bad ? `\n${bad} did not pass.` : '\nAll passed.'); await done();
