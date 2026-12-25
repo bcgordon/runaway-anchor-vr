@@ -8,7 +8,7 @@ import { ocean } from './ocean.js';
 import { golf } from './golf.js';
 import { setTime, blendTime } from './sky.js';
 import { bottle, tags, BOTTLES } from './bottles.js';
-import { tune } from '../sounds.js';
+import { tune } from '../sounds.js'; import { FIRST } from '../moods.js';
 
 // The Mind Palace: the hidden room behind the office's clock, and the spaces its bottles hold. The empty room and each space are places like any other (src/places),
 // all standing on the same spot. Put a bottle on the brass stage and a bubble grows out of it: inside the bubble you see the space, outside it still the empty room.
@@ -55,7 +55,7 @@ const WET = [0x3b5a66, 0x6fc9c2, 0x1f6b58, 0x0a1518, 0x162a66].map((c) => new TH
 
 // over: runs something bit by bit inside the frame loop. loose(place): the glasses and such that somebody left in a place.
 export function hiddenRoom({ scene, renderer, camera, places, images, over, calm, loose }) {
-  let here = null, mood = 0, now = 'patio', moving = false, stirred = 0, doors = null; const mix = (a, b, t) => a + (b - a) * t, cuts = {}, own = {}, files = {}, warmed = {};
+  let here = null, mood = KEYS.indexOf(FIRST), now = 'patio', moving = false, stirred = 0, doors = null; const mix = (a, b, t) => a + (b - a) * t, cuts = {}, own = {}, files = {}, warmed = {};
   const hold = new THREE.Group(), skin = new THREE.Mesh(new THREE.SphereGeometry(1, 64, 40), new THREE.ShaderMaterial({ uniforms: { bubO: bub.o, bubR: bub.r, bubT: bub.t }, ...ADD, side: THREE.DoubleSide, vertexShader: 'varying vec3 vBub; uniform vec3 bubO; uniform float bubR; void main() { vBub = bubO + normalize(position) * bubR; gl_Position = projectionMatrix * viewMatrix * vec4(vBub, 1.); }', fragmentShader: `${FRONT}\nvoid main() { if (length(vBub.xz) > 2.95 || vBub.y > 3.6 || vBub.y < .01) discard; float f = 1. - abs(dot(normalize(vBub - bubO), normalize(cameraPosition - vBub))); gl_FragColor = vec4(film(vBub) * (.018 + .3 * f * f * f) * smoothstep(6.5, 4.5, bubR), 1.); }` }));
   skin.frustumCulled = false; skin.renderOrder = 8; skin.visible = hold.visible = false; scene.add(hold, skin); // hold: the bottles on their stand, which stay put whichever space you are in
   // ---- the bottles, with a tag in front of each

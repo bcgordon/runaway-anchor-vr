@@ -15,7 +15,7 @@ import * as slabs from './worlds/surfaces.js'; import * as rec from './recpics.j
 import { lookout } from './sea/lookout.js';
 import { lightAt } from './lightat.js';
 import { thinned } from './thin.js';
-import { sundown } from './sundown.js'; import { settle } from './lean.js';
+import { sundown } from './sundown.js'; import { FIRST } from './moods.js'; import { settle } from './lean.js';
 
 // Puts a place on screen: shapes from places/, light from light/, pictures from paint.js and pictures.js.
 // The light files are gzipped, which more than halves the download. There is one for each lighting of each room, and together they are big, so only what is showing is fetched and kept.
@@ -23,9 +23,9 @@ const FILES = import.meta.glob('./light/*.bin', { query: '?url', import: 'defaul
 const fetchLight = (k) => (lights[k] ? Promise.resolve() : (coming[k] ||= (async () => { const r = await fetch(FILES[k], { cache: 'force-cache' }); if (!r.ok) throw new Error(`${k}: ${r.status}`); lights[k] = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); })().finally(() => { delete coming[k]; }))); // the names change with what is in them, so one the browser already has is still good
 const fetchAll = (names) => Promise.all(names.map((n) => fetchLight(`./light/${n}.bin`)));
 // What every room looks like when you first come in. openLights: all there has to be before the island is put together. fetchLights: the hidden rooms', after the rest so that nobody is kept waiting.
-export const openLights = async () => { await fetchAll(['island', 'island-near', 'burrow', 'ride', 'office@sunrays', ...['landing', 'bar', 'pit', 'berth', 'well'].map((n) => `${n}@whiskey`)]); const a = lights['./light/island.bin'], b = lights['./light/island-near.bin']; for (let i = 0; i < b.length; i++) b[i] += a[i]; }; // `-near`: only what differs from the first way the place is set out
+export const openLights = async () => { await fetchAll(['island', 'island-near', 'burrow', 'ride', ...['landing', 'bar', 'pit', 'office', 'berth', 'well'].map((n) => `${n}@${FIRST}`)]); const a = lights['./light/island.bin'], b = lights['./light/island-near.bin']; for (let i = 0; i < b.length; i++) b[i] += a[i]; }; // `-near`: only what differs from the first way the place is set out
 export const unpacked = () => Object.keys(lights).map((k) => k.slice(8, -4)); // which light is being kept, for the checks
-export const fetchLights = () => fetchAll(['shell', 'patio', 'lodge', 'course', 'rec'].map((n) => `${n}@whiskey`));
+export const fetchLights = () => fetchAll(['shell', 'patio', 'lodge', 'course', 'rec'].map((n) => `${n}@${FIRST}`));
 const once = (f, still = true) => { let v; return () => (v ??= still ? settle(f()) : f()); }; // still: nothing paints on it again, so its canvas can go
 const TEX = {
   labels: once(rec.labels), panel: once(rec.panel), arcade: once(rec.arcade), paver: once(slabs.paver), brick: once(slabs.brick), plaid: once(slabs.plaid),
@@ -85,7 +85,7 @@ const drawn = {}, LIVE = ['monitor', 'clock', 'display', ...Object.keys(PHOTOS)]
 export function buildPlace(name, images) {
   const def = PLACES[name](), parts = def.b.merge(), group = new THREE.Group(), shiny = [], pieces = {}, tick = [], gloss = [];
   group.name = name; def.b.bins = {}; // every shape it was put together from, now that they are in `parts`. They took more memory than everything else in the room
-  const file = (mood, plan) => `./light/${name}${plan && plan !== def.plans[0] ? '-' + (moods ? plan : 'near') : ''}${mood ? '@' + mood : ''}.bin`, read = (mood, plan) => lights[file(mood, plan)], sets = {}, moods = def.moods && Object.keys(def.moods), first = def.first ? moods.indexOf(def.first) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
+  const file = (mood, plan) => `./light/${name}${plan && plan !== def.plans[0] ? '-' + (moods ? plan : 'near') : ''}${mood ? '@' + mood : ''}.bin`, read = (mood, plan) => lights[file(mood, plan)], sets = {}, moods = def.moods && Object.keys(def.moods), first = moods ? moods.indexOf(FIRST) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
   const buffed = (piece, surface) => { const k = def.parts?.[piece]?.shine; return k?.[surface] ?? (typeof k === 'number' ? k : def.shine.amount ?? 1); }; // how much of its polish a surface has here: a piece can have its own, for everything or by surface
   const after = def.plans && !moods && read(undefined, def.plans[1]); // what is only there set out the second way has its light from that
   for (const key of Object.keys(parts)) {
