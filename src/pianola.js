@@ -1,10 +1,12 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { panel, INK } from './panel.js';
 import { plex } from './plex.js';
 import { TUNES } from './house.js';
 import { songs, onBook, has, put, roll, keepRoll } from './songbook.js';
 import { TICK } from './ear.js'; import { listen } from './listen.js';
 import { DECK } from './grand.js';
+import { sheetMusic } from './pictures.js'; import { settle } from './lean.js';
 
 // The baby grand plays by itself. A song on it is the real recording, played from here, and the keys go down along with it.
 // The songbook on the music desk has the songs. src/songbook.js keeps them, and src/ear.js works out the keys.
@@ -40,15 +42,22 @@ export function pianoKeys(place) {
 export function pianola(place, keys, music, { say }) {
   const W = 1400, H = 600, ui = panel(W, H), goal = new Uint8Array(88), until = new Float32Array(88), paper = { page: '#f6eedb', fold: '#d9ccb0', ink: '#2f2822', soft: '#85786a', on: '#e7d3a1' };
   const lean = (w, h, y, z, map) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(0, h / 2, 0), new THREE.MeshBasicMaterial({ map })); m.position.set(0, DECK + y, z); m.rotation.x = -.24; keys.g.add(m); return m; };
-  // the songbook, open on the music desk. Choosing songs, a music screen stands in front of it, with a way back over the top
+  // the songbook, open on the music desk. Choosing songs, a music screen stands in front of it, with a way back over the top.
+  // Either can be put away, and then there is only sheet music on the desk. Press that for the songbook
   const book = lean(.6, .257, .014, -.078, ui.map); Object.assign(book.userData, { kind: 'panel', rows: ui.rows, size: [.6, .257] });
-  const screen = lean(.6, .408, .012, .078, null), tag = panel(900, 90), shut = lean(.6, .06, .012, .078, tag.map); music.attach(screen, [.6, .408]); shut.geometry.translate(0, .414, 0); Object.assign(shut.userData, { kind: 'panel', rows: tag.rows, size: [.6, .06] }); tag.clear(INK.deep); tag.button('Back to the songbook', 0, 0, 900, 90, () => choose(false), { size: 46 }); tag.done();
+  const screen = lean(.6, .408, .012, .078, null), tag = panel(900, 90), shut = lean(.6, .06, .012, .078, tag.map); music.attach(screen, [.6, .408]); shut.geometry.translate(0, .414, 0); Object.assign(shut.userData, { kind: 'panel', rows: tag.rows, size: [.6, .06] }); tag.clear(INK.deep); tag.button('Back to the songbook', 0, 0, 590, 90, () => show('book'), { size: 46 }); tag.button('Put away', 602, 0, 298, 90, () => show('rest'), { size: 46 }); tag.done();
   const touch = new THREE.Mesh(new THREE.BoxGeometry(WIDE, .05, .17), new THREE.MeshBasicMaterial({ visible: false })); touch.position.set(0, .76, .26); touch.userData = { kind: 'piano', size: new THREE.Vector3(WIDE, .05, .17) }; keys.g.add(touch); place.hits.push(touch, book);
-  let choosing = false, at = 0, last = -1, read = null, song = null, busy = null, shown = null, page = 0; const lost = new Set(), PAGE = 10; // lost: the songs that can't be listened to here
+  const rest = lean(.19, .247, .137, -.112, null); { const one = rest.geometry.translate(0, -.1235, 0), two = one.clone(); rest.geometry = mergeGeometries([one.translate(-.11, 0, 0), two.translate(.11, 0, 0)]); Object.assign(rest.userData, { kind: 'piano', book: true, size: new THREE.Vector3(.42, .26, .012) }); }
+  let desk = 'book', at = 0, last = -1, read = null, song = null, busy = null, shown = null, page = 0; const lost = new Set(), PAGE = 10; // lost: the songs that can't be listened to here
  
-  function choose(on) { if (on === choosing) return; choosing = on; screen.visible = shut.visible = on; book.visible = !on; for (const m of [book, screen, shut]) { const i = place.hits.indexOf(m); if (i >= 0) place.hits.splice(i, 1); } place.hits.push(...(on ? [screen, shut] : [book])); if (on) say('Open an album, or play a song, and press the little piano keys to put it on the piano.'); } screen.visible = shut.visible = false;
+  const stands = { book: [book], choose: [screen, shut], rest: [rest] }, each = Object.values(stands).flat(); for (const m of each) m.visible = m === book;
+  function show(what) { // what is on the music desk: the songbook, the screen to choose songs on, or only sheet music
+    if (what === desk) return; desk = what; if (what === 'rest' && !rest.material.map) { rest.material.map = settle(sheetMusic()); rest.material.needsUpdate = true; }
+    for (const m of each) { m.visible = stands[desk].includes(m); const i = place.hits.indexOf(m); if (i >= 0) place.hits.splice(i, 1); } place.hits.push(...stands[desk]);
+    if (desk === 'choose') say('Open an album, or play a song, and press the little piano keys to put it on the piano.'); if (desk === 'rest') say('Press the sheet music to bring the songbook back.');
+  }
   const list = () => (songs.length ? songs : TUNES), here = () => (music.home === 'piano' ? music.song : null), ready = (m) => m.house || plex.status === 'in', find = (m) => list().findIndex((s) => s.ratingKey === m?.ratingKey);
-  function play(i) { const all = list(); if (ready(all[i])) { music.playBook(all, i); return; } if (plex.status === 'finding') { say('Finding your Plex server. Try again in a moment.'); return; } choose(true); say('Sign in to Plex to hear your songs.'); }
+  function play(i) { const all = list(); if (ready(all[i])) { music.playBook(all, i); return; } if (plex.status === 'finding') { say('Finding your Plex server. Try again in a moment.'); return; } show('choose'); say('Sign in to Plex to hear your songs.'); }
   const press = () => (here() ? music.playBook() : play(0)), step = (d) => { const n = list().length; play(here() ? (find(here()) + d + n) % n : 0); }; // press: the keys themselves, or the button. Starts and stops it
   const same = (all) => { let n = all.length > 1 ? all[0].title.length : 0; for (const { title } of all) while (n && title.slice(0, n) !== all[0].title.slice(0, n)) n--; while (n && !/[^.\s]\s$/.test(all[0].title.slice(0, n))) n--; return n; }; // how much of the front all the names share, in whole words, such as "Piano Sonata"
   function name(t, x, y, w, by) { // a song's name, 68 high. A long one goes on two lines, with the movement of a sonata on the second
@@ -63,17 +72,17 @@ export function pianola(place, keys, music, { say }) {
     const news = now && !roll(now) ? (lost.has(now.ratingKey) ? 'The keys can’t follow this one' : 'The keys are learning this one…') : one ? one.grandparentTitle : songs.length ? '' : 'Three house tunes, until you choose'; ui.text(news, W - 40, 68, { size: 34, weight: 400, align: 'right', color: paper.soft, max: half - 100 });
     all.slice(page * PAGE, page * PAGE + PAGE).forEach((m, i) => { const x = (i < PAGE / 2 ? 0 : half) + 30, y = 98 + i % (PAGE / 2) * 74, w = half - 60; if (now && m.ratingKey === now.ratingKey) ui.box(x, y, w, 68, paper.on, 12); name(m.title.slice(skip), x + 16, y, w - 32, one || m.house ? '' : m.originalTitle || m.grandparentTitle); ui.zone(x, y, w, 68, () => play(page * PAGE + i)); });
     const on = now && music.playing; ui.button('', 30, 482, 110, 96, () => step(-1), { icon: 'last' }); ui.button('', 152, 482, 140, 96, press, { icon: on ? 'pause' : 'play', on }); ui.button('', 304, 482, 110, 96, () => step(1), { icon: 'next' }); if (pages > 1) ui.button(`Page ${page + 1} of ${pages}`, 440, 482, 220, 96, () => { page = (page + 1) % pages; draw(); }, { size: 36 });
-    ui.button('Choose songs', half + 40, 482, 300, 96, () => choose(true), { size: 40 }); if (now && has(now)) ui.button('Take this off', W - 320, 482, 290, 96, () => say(put([now])), { size: 40 }); ui.done();
+    ui.button('Choose songs', 716, 482, 234, 96, () => show('choose'), { size: 33 }); if (now && has(now)) ui.button('Take this off', 962, 482, 212, 96, () => say(put([now])), { size: 33 }); ui.button('Put away', 1186, 482, 184, 96, () => show('rest'), { size: 33 }); ui.done();
   }
   function study() { // works out the keys for what is playing, and then for what comes next, so that they are there in time. Never more than that, so the headset isn't kept busy
     const now = here(); if (busy || !now) return; const all = music.queue, m = [now, all[(all.indexOf(now) + 1) % all.length]].find((s) => s && ready(s) && !roll(s) && !lost.has(s.ratingKey)); if (!m) return;
     busy = listen(m).then((bytes) => keepRoll(m, bytes), (e) => { console.warn(`The piano can't follow this one: ${e.message}`); lost.add(m.ratingKey); }).finally(() => { busy = null; draw(); study(); });
   }
   onBook(() => { draw(); study(); }); for (const e of ['play', 'pause']) music.el.addEventListener(e, () => { draw(); if (here()) study(); }); draw();
-  return { keys, book, screen, shut, touch, press, play, choose, get choosing() { return choosing; }, get songs() { return list(); }, get busy() { return !!busy; }, get goal() { return goal; },
-    away() { choose(false); }, // you have left the room
+  return { keys, book, screen, shut, rest, touch, press, play, show, get desk() { return desk; }, get songs() { return list(); }, get busy() { return !!busy; }, get goal() { return goal; },
+    away() { if (desk === 'choose') show('book'); }, // you have left the room
     tick(dt) {
-      keys.wear(); const [a, b] = keys.light, lit = Math.min(1, Math.max(.3, (a.g + b.g) * .62)); book.material.color.setScalar(lit);
+      keys.wear(); const [a, b] = keys.light, lit = Math.min(1, Math.max(.3, (a.g + b.g) * .62)); book.material.color.setScalar(lit); rest.material.color.setScalar(lit);
       const m = here(), r = m && roll(m); if (m !== song || r !== read) { song = m; read = r; last = -1; }
       if (!r || !music.playing) goal.fill(0); else {
         const now = music.el.currentTime * TICK, when = (i) => r[i * 4] + r[i * 4 + 1] * 256, n = r.length / 4; if (now < last || now - last > TICK) { until.fill(0); let lo = 0, hi = n; while (lo < hi) { const mid = lo + hi >> 1; if (when(mid) < now - 5) lo = mid + 1; else hi = mid; } at = lo; } last = now;
