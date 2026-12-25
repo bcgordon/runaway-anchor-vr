@@ -45,6 +45,7 @@ export const MOODS = moods({
   sunrays: { lamps: .72, sea: 2.1, rays: 1.25, dim: [.95, .97, .97] },
   late: { lamps: .12, sea: .95, rays: .4 },
   last: { lamps: .07, pool: .55, house: .02, sea: .03, print: .24 }, // print: how bright the signs and menus are
+  blue: { lamps: .16, pool: .34, house: .8, sea: .2, rays: .3, print: .4, fill: [.014, .017, .034] },
 });
 export const LANTERNS = [[-2.45, 3.0, 2.95], [2.5, 3.0, 1.35]];
 
@@ -61,7 +62,7 @@ function pierced(w, h, hx, hy, r, rings = 7) {
 }
 
 export function layout(mood = 'whiskey') {
-  const b = new Baker(), power = MOODS[mood], lamp = b.lamp, house = power.house ?? 1; b.lamp = (x, y, z, c, p, o) => lamp.call(b, x, y, z, c, p * (o?.pool && power.pool || power.lamps) * (o?.house ? house : 1), o); // house: the big lights, which go off at last call. pool: the low lamps over the bar and tables, which stay on
+  const b = new Baker(), power = MOODS[mood], lamp = b.lamp, house = power.house ?? 1; b.hue = power.hue; b.lamp = (x, y, z, c, p, o) => lamp.call(b, x, y, z, c, p * (o?.pool && power.pool || power.lamps) * (o?.house ? house : 1), o); // house: the big lights, which go off at last call. pool: the low lamps over the bar and tables, which stay on
   { const add = b.add, tint = (c, o) => (power.water && o.mat === 'ghost' && !o.lit ? new THREE.Color(c).multiply(new THREE.Color(...power.water)) : c); b.add = (g, c, o = {}) => add.call(b, g, tint(c, o), o.emit && !o.sea ? { ...o, emit: o.emit * (o.mat === 'ghost' && !o.lit ? power.sea : (.35 + .65 * power.lamps) * (o.house ? house : 1)) } : o); } // sea: already set for the mood. lit: a stand-in for a lamp, not for the sea
   const seats = []; let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (a) => a[Math.floor(rnd() * a.length)];
   const W = { mat: 'wood' }, GW = { mat: 'gloss' }, BR = { mat: 'brass' };
@@ -140,7 +141,7 @@ export function layout(mood = 'whiskey') {
   for (const x of [-1.25, 1.95]) b.lathe([[0, 0], [.048, 0], [.058, .17], [.056, .185], [.045, .2], [.03, .245], [.03, .265], [.022, .275], [0, .277]], 20, C.steel, { mat: 'metal', at: [x, B.top, -2.38] });
   for (let i = 0; i < 4; i++) b.lathe([[0, .004], [.03, 0], [.037, .11], [.034, .11], [.028, .012], [0, .012]], 16, 0xcfdfe0, { mat: 'glass', emit: .12, at: [2.45 + i * .1, B.top, -2.36] });
   b.lathe([[.072, 0], [.075, .004], [.072, .008], [0, .008]], 28, 0x1e3f5c, { at: [SPOT.x, B.top, SPOT.z] });
-  const candle = (x, y, z) => { b.lathe([[0, .004], [.03, 0], [.036, .07], [.032, .07], [.027, .01]], 14, 0xffc069, { emit: 1.1, at: [x, y, z] }); b.lamp(x, y + .14, z, 0xffa850, .1, { spread: .03, pool: true }); };
+  const candle = (x, y, z) => { b.lathe([[0, .004], [.03, 0], [.036, .07], [.032, .07], [.027, .01]], 14, 0xffc069, { emit: 1.1, warm: true, at: [x, y, z] }); b.lamp(x, y + .14, z, 0xffa850, .1, { spread: .03, pool: true }); };
   candle(-2.3, B.top, -2.2); candle(1.2, B.top, -2.25);
 
   // ---------- lamps over the counter, clear of the anchor, and a glow under the counter's edge
@@ -237,7 +238,7 @@ export function layout(mood = 'whiskey') {
   for (const t of BENCH) { b.span(3.62, .71, t - .36, 4.36, .75, t + .36, 0x8a4a26, { ...GW, step: .1 }); b.lathe([[.045, 0], [.045, .68]], 12, C.iron, { at: [3.99, .03, t] }); b.lathe([[0, .03], [.2, .02], [.21, 0]].reverse(), 20, C.iron, { at: [3.99, 0, t] }); b.block(3.62, .7, t - .36, 4.36, .74, t + .36); candle(4.0, .75, t); chair(3.28, t, Math.PI * 1.5); seats.push({ x: 4.56, z: t, face: Math.PI / 2, y: .51, tall: true }); }
 
   // ---------- hanging light boxes
-  for (const [x, y, t] of LANTERNS) { b.box(x, y, t, 1.2, .3, .3, 0xffc53d, { emit: 1.35, house: true, step: .15 }); for (const h of [-.16, .16]) soft(x, y + h, t, 1.25, .03, .35, .01, C.iron); for (const i of [-1, 1]) for (const j of [-1, 1]) b.box(x + i * .61, y, t + j * .16, .025, .32, .025, C.iron); for (const s of [-.4, .4]) b.add(new THREE.CylinderGeometry(.006, .006, 3.8 - y - .17, 5), C.iron, { at: [x + s, (3.8 + y + .17) / 2, t] }); }
+  for (const [x, y, t] of LANTERNS) { b.box(x, y, t, 1.2, .3, .3, 0xffc53d, { emit: 1.35, house: true, warm: true, step: .15 }); for (const h of [-.16, .16]) soft(x, y + h, t, 1.25, .03, .35, .01, C.iron); for (const i of [-1, 1]) for (const j of [-1, 1]) b.box(x + i * .61, y, t + j * .16, .025, .32, .025, C.iron); for (const s of [-.4, .4]) b.add(new THREE.CylinderGeometry(.006, .006, 3.8 - y - .17, 5), C.iron, { at: [x + s, (3.8 + y + .17) / 2, t] }); }
 
   // ---------- front wall: the door to the lobby, the same as the one on the lobby's side, and three portholes either side of it
   { const face = (g, x, y, z, c, o) => b.add(g, c, { ...o, at: [x, y, z, 0, Math.PI, 0] }), wide = 1.2, y0 = 1.06, y1 = 3.2, mid = (y0 + y1) / 2, p = kit(0, 5, Math.PI), RB = (w, h, d, r = .012) => new RoundedBoxGeometry(w, h, d, 1, r);

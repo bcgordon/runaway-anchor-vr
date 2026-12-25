@@ -6,7 +6,7 @@ import { heap } from './cheer.js';
 // A framed photograph on the bar's side wall, by the office door, with a brass label under it and a picture light over it. It is not in the baked light, so it can change or move without a bake.
 // The photograph is src/bartender.webp, and it is shown exactly as it is. image: its name in `images` (src/main.js)
 const HUNG = { bar: { image: 'bartender', label: 'Head Bartender', p: [4.952, 1.64, -2.95], ry: -Math.PI / 2, size: .56 } }; // p: the middle of the photograph, on the wall. size: of the photograph, which is square
-const MAT = .06, FOOT = .125, RAIL = .045, WOOD = 0x4a2a1b, DARK = 0x2c1810, BRASS = 0xe2ad48; // the card round it, deeper at the foot for the label, and how wide the frame is
+const MAT = .06, FOOT = .125, RAIL = .045, WOOD = 0x4a2a1b, DARK = 0x2c1810, BRASS = 0xe2ad48, CARD = 0x75624e; // the card round it, deeper at the foot for the label, and how wide the frame is. CARD: its colour, a soft brown, so that the photograph is the brightest thing in the frame
 
 function plate(text) { // engraved brass
   const [c, g] = canvas(1024, 192), q = g.createLinearGradient(0, 0, 1024, 192); for (const [t, k] of [[0, '#c98f30'], [.3, '#f3cf7a'], [.55, '#dda743'], [.8, '#f0c868'], [1, '#c08628']]) q.addColorStop(t, k); g.fillStyle = q; g.fillRect(0, 0, 1024, 192);
@@ -22,7 +22,7 @@ export function framed(place, images) {
   box(.412, .078, .007, 0, -s / 2 - FOOT / 2 - .002, .0165, BRASS, .003); // the label
   const top = y1 + RAIL, bar = new THREE.CapsuleGeometry(.017, .34, 6, 18).rotateZ(Math.PI / 2), arm = new THREE.CatmullRomCurve3([[0, top - .012, .03], [0, top + .05, .06], [0, top + .085, .12], [0, top + .075, .15]].map((q) => new THREE.Vector3(...q))); wood.add(bar, BRASS, new THREE.Matrix4().makeTranslation(0, top + .068, .152)); wood.add(new THREE.TubeGeometry(arm, 16, .0065, 8), BRASS);
   const add = (geo, opt, x, y, z) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial(opt)); m.position.set(x, y, z); m.lamplit = true; g.add(m); place.tint?.(m); return m; };
-  add(wood.geometry(), { vertexColors: true }, 0, 0, 0); add(new THREE.PlaneGeometry(w, h), { color: 0xd9cdb6 }, 0, mid, .0128); const map = new THREE.Texture(images[at.image]); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true;
+  add(wood.geometry(), { vertexColors: true }, 0, 0, 0); { const card = heap(); card.add(new THREE.PlaneGeometry(w, h), CARD); add(card.geometry(), { vertexColors: true }, 0, mid, .0128); } const map = new THREE.Texture(images[at.image]); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; map.needsUpdate = true;
   const photo = add(new THREE.PlaneGeometry(s, s), { map }, 0, 0, .0145), label = add(new THREE.PlaneGeometry(.4, .072), { map: plate(at.label) }, 0, -s / 2 - FOOT / 2 - .002, .0208);
   const light = add(new THREE.PlaneGeometry(1.5, 1.6), { map: pool(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }, 0, s / 2 - .16, .005); light.renderOrder = 1; add(new THREE.CapsuleGeometry(.0095, .3, 4, 12).rotateZ(Math.PI / 2), { color: 0xfff0cc }, 0, top + .055, .15);
   return { g, photo, label };

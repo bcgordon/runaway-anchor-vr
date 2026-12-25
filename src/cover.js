@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { canvas, texture } from './paint.js';
 import { memory } from './link.js';
 import { COVER } from './layout.js';
-import { press, tune } from './sounds.js';
+import { door, press } from './sounds.js';
 
 // The piece of wall that comes down over the bar's big screen, with a picture on it. The wall lamp to its left works it: it tips, like a lever.
 // Its shapes and light are part of the room (layout.js, `cover:`). To hang another picture (2 by 3), change poster.webp.
@@ -25,7 +25,7 @@ export function cover(place, picture, { say, over, calm, hide, done }) {
     },
     async move(down) { // the lamp on the other side moves it too: see rearrange.js
       if (me.moving || me.down === down) return; me.moving = true; me.down = down; kept.set(down ? 'down' : ''); if (down) hide();
-      const ms = calm.matches ? 60 : MS; tune(me.down ? 'lower' : 'raise', .4, ms / 1000); await over(ms, (t) => set(me.down ? gentle(t) : 1 - gentle(t))); me.moving = false;
+      const ms = calm.matches ? 60 : MS; door(me.down ? 'shut' : 'open', .5, ms / 1000); await over(ms, (t) => set(me.down ? gentle(t) : 1 - gentle(t))); me.moving = false;
     } };
   set(me.down ? 1 : 0); return me;
 }

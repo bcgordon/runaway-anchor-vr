@@ -1,15 +1,14 @@
 // Small sounds made on the spot, so there is nothing to download: the hidden doors, a button going in, and the bell at the door.
 let ctx = null; const on = () => { try { ctx ||= new AudioContext(); if (ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch { /* no sound here */ } return ctx; };
 export const wakeSound = () => { on(); }, sound = on; // sound: for whatever makes a sound of its own, like the television in the den
-// A little music box, for the wall over the bar's screen and for anything playful. Not for doors: those sound like doors, below. Always in the same key (G, with only the notes that go well together).
+// A little music box, for anything playful. Not for doors, or the wall over the bar's screen: those sound like doors, below. Always in the same key (G, with only the notes that go well together).
 // Each piece is a list of notes: [when, in seconds; which note, counted in half steps from the G below middle C; how loud; `true` for a soft low note underneath].
 const PIECES = {
   hint: () => { const at = [19, 21, 24, 28, 31].sort(() => Math.random() - .5); return [[0, at[0], .7], [.17 + Math.random() * .06, at[1], .5], [.42 + Math.random() * .1, at[2], .4]]; }, // like a wind chime, so never twice the same
   pull: () => [0, 4, 7, 12].map((n, i) => [i * .1, n + 12, .6 + i * .1]),
   turn: (long) => [12, 14, 16, 19, 21, 24].map((n, i) => [i / 6 * long, n, .5 + i * .05]), // climbing as the porthole turns
   open: () => [[0, 0, .5, true], [.08, 7, .4, true], ...[12, 16, 19, 24, 28, 31].map((n, i) => [i * .15, n, .8 - i * .05]), [1.05, 24, .4], [1.05, 36, .45]],
-  lower: (long) => [...[28, 24, 21, 19, 16, 14].map((n, i) => [i / 6 * long, n, .5 + i * .04]), [long, 12, .7], [long, 0, .5, true]], // stepping down as the wall over the bar's screen does, and landing with it
-  raise: (long) => [[0, 0, .35, true], ...[12, 14, 16, 19, 21, 24].map((n, i) => [i / 6 * long, n, .5 + i * .04]), [long, 28, .55]],
+  lower: (long) => [...[28, 24, 21, 19, 16, 14].map((n, i) => [i / 6 * long, n, .5 + i * .04]), [long, 12, .7], [long, 0, .5, true]], // stepping down, and landing
   shut: () => [[0, 24, .6], [.17, 19, .6], [.36, 16, .6], [.6, 12, .7], [.6, 0, .4, true]],
 };
 export function tune(name, loud = .5, long = 1) { const c = on(); if (c?.state === 'running') score(c, name, loud, long); }
@@ -22,7 +21,7 @@ export function score(c, name, loud = .5, long = 1) {
     }
   }
 }
-// The hidden doors: a heavy, well-oiled wooden door, and never a creak. `long` is how many seconds it takes to swing. The hatch on the island is a chain, sand, and a lid as soft as the doors.
+// The hidden doors, the double doors and the wall over the bar's screen: a heavy, well-oiled wooden door, and never a creak. `long` is how many seconds it takes to swing. The hatch on the island is a chain, sand, and a lid as soft as the doors.
 export function door(name, loud = .5, long = 1.6) { const c = on(); if (c?.state === 'running') swing(c, name, loud, long); }
 const hiss = new WeakMap(); let hall = null; // hall: a small room for the sound to be in, so it is not bone dry
 export function swing(c, name, loud = .5, long = 1.6) {

@@ -13,10 +13,11 @@ export const MOODS = moods({
   sunrays: { lamps: .34, sea: 1.5, sun: 1, rays: 1, dim: [1, 1, 1] },
   late: { lamps: .17, sea: 1, rays: 0 },
   last: { lamps: .03, pool: .32, sea: .02 }, // pool: the lamps by the doors and the elevator, and the one in the helmet, which stay on
+  blue: { lamps: .26, pool: .4, sea: .4, rays: 0, fill: [.022, .031, .062] },
 });
 export function landing(mood = 'whiskey') {
   const t = tools(), { b, kit, soft, RB } = t, seats = [], power = MOODS[mood], sunny = !!power.sun, water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1)), tint = (h) => new THREE.Color(h).multiply(new THREE.Color(...(power.water || [1, 1, 1])));
-  { const lamp = b.lamp, add = b.add; b.lamp = (x, y, z, c, p, o) => lamp.call(b, x, y, z, o?.sea ? tint(c) : c, p * (o?.sea ? power.sea : o?.pool && power.pool || power.lamps), o); b.add = (g, c, o = {}) => add.call(b, g, c, o.emit && !o.sea ? { ...o, emit: o.emit * (.35 + .65 * power.lamps) } : o); }
+  b.hue = power.hue; { const lamp = b.lamp, add = b.add; b.lamp = (x, y, z, c, p, o) => lamp.call(b, x, y, z, o?.sea ? tint(c) : c, p * (o?.sea ? power.sea : o?.pool && power.pool || power.lamps), o); b.add = (g, c, o = {}) => add.call(b, g, c, o.emit && !o.sea ? { ...o, emit: o.emit * (.35 + .65 * power.lamps) } : o); }
   for (const z of [-3.1, -1.2, 1.4]) { b.lamp(0, 3.3, z, 0xffcf98, 2.0, { spread: .15 }); b.lathe([[0, .0], [.07, .01], [.1, .05], [.1, .07]], 20, 0xffe6bc, { emit: 1.6, at: [0, 3.44, z] }); b.add(new THREE.TorusGeometry(.105, .014, 8, 26).rotateX(Math.PI / 2), K.brass, { ...BR, at: [0, 3.49, z] }); }
   { const g = new THREE.CylinderGeometry(R, R, Z1 - Z0, 56, 42, true).rotateX(Math.PI / 2).translate(0, CY, (Z0 + Z1) / 2), N = g.attributes.normal; g.index.array.reverse(); for (let i = 0; i < N.array.length; i++) N.array[i] *= -1; b.add(g, 0x24424c); }
   b.span(-2.2, -.1, Z0, 2.2, 0, Z1, 0x6d4a35, { mat: 'floor', step: .1, grain: 'z' });
