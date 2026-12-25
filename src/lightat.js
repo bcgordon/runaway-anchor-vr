@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // Nothing extra is baked. The light files hold the colour of every corner in the room, and the shapes hold the paint under it, so the light that fell there can be worked back out.
 // Corners are put together in small patches. The light at a spot is that of the patches around it, the nearest counting most.
 const CELL = .3, NEAR = .02, PAINT = .4; // CELL: the size of a patch. NEAR: how closely a thing follows what it stands on. PAINT: how light a middling colour is
-const PICTURED = ['top_oym', 'top_type', 'rug', 'books', 'cases', 'quilt']; // baked as if white, since their colour is in their pictures (AVG in scripts/bake.mjs)
+const PICTURED = ['top_oym', 'top_type', 'rug', 'carpet', 'books', 'cases', 'quilt']; // baked as if white, since their colour is in their pictures (AVG in scripts/bake.mjs)
 const PALE = .25; // takes a little colour out of the light, or a lime drink by an amber lamp would only be brown
 const LEAST = .02; // so that nothing in your hand is ever lost in the dark
 

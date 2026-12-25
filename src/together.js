@@ -17,6 +17,7 @@ export function together({ friends, room, free, does }) {
     gate: { of: (r) => r.gate && !!(r.gate.moving ? r.gate.to : r.gate.open), to: (r) => does.gate(r) },
     door: { of: (r) => r.secret && !!r.secret.goal, to: (r, v) => does.secret(r, v) },
     hatch: { of: (r) => (r.name === 'island' ? !r.shut : undefined), to: (r, v) => { if (v) does.branch(); }, stays: true }, // once open it stays open, so if either of you has opened it, it is
+    lamp: { of: (r) => r.lamp?.on, to: (r) => does.lamp(r) }, // the reading light in the Berth
     cheer: { of: (r) => r.cheer?.on, to: (r, v) => does.cheer(v) },
   };
   const state = (r) => Object.fromEntries(Object.entries(THINGS).map(([k, t]) => [k, t.of(r)]).filter(([, v]) => v !== undefined)), differs = (a, b) => Object.keys(a).filter((k) => k in b && a[k] !== b[k]);

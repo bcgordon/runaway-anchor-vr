@@ -17,7 +17,7 @@ export const MOODS = moods({
 });
 const R = 4.1, TAU = Math.PI * 2, SILL = .46, HEAD = 2.6;
 // Going round the room as angles, with the door at 0 and the hi-fi at half way: where the windows are, and where the records hang between them.
-const both = (list) => [...list, ...list.map((a) => TAU - a).reverse()], WINDOWS = both([.87, 1.98]), HALF = .28, COLS = both([.302, .403, .504, 1.257, 1.369, 1.481, 1.593, 2.34, 2.452, 2.564]), ROWS = [2.12, 1.68, 1.24], SLEEVE = .36, HIFI = .44, CRATE = 1.425;
+const both = (list) => [...list, ...list.map((a) => TAU - a).reverse()]; export const WINDOWS = both([.87, 1.98]); const HALF = .28, COLS = both([.302, .403, .504, 1.257, 1.369, 1.481, 1.593, 2.34, 2.452, 2.564]), ROWS = [2.12, 1.68, 1.24], SLEEVE = .36, HIFI = .44, CRATE = 1.425;
 const SECRET = Math.PI + .425, GAP = .0725, gap = (a, y) => Math.abs(a - SECRET) < GAP && y < 1.4; // where the wall is open behind the left speaker
 const on = (a, r, y) => V(Math.sin(a) * r, y, Math.cos(a) * r);
 

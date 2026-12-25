@@ -14,6 +14,7 @@ export const MOODS = moods({
   late: { lamps: .08, pool: .28, sea: 1, rays: .45 },
   last: { lamps: .03, pool: .36, sea: .03 }, // pool: the reading lamp, and the little lights round the arch
 });
+const READ = 4.5; // how bright the reading lamp is when it is on, the same in every lighting
 export function berth(mood = 'whiskey') {
   const power = MOODS[mood], t = nookTools(power), { b, kit, RB, L, on, mat } = t, water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1)), R = 1.5, CY = 1.02, Z0 = -2.15, Z1 = 1.75, BED = .52, FRONT = -.42, pale = 0xb98350, HOLE = 1.0, WY = 1.36;
   // the barrel, plank by plank
@@ -49,7 +50,10 @@ export function berth(mood = 'whiskey') {
   // curtains, drawn back
   for (const s of [-1, 1]) { t.curtain(P, s * 1.2, s * .8, BED + .165, 1.9, FRONT + .0, 0xb8862f, 5, .5); }
   // a lamp to read by, a lantern over the way in, a row of little lights round the arch
-  t.reader(on(mat(-1.4, 0, -1.12, 0, Math.PI / 2)), 0, 1.16, .0, 1, 1.6); b.lamp(-1.06, 1.12, -1.22, 0xffc27a, 1.1, { spread: .1, pool: true });
+  // The first can be switched on and off, whatever the lighting. Each way has light of its own (`plans`), so after a change here also run `npm run bake -- berth <mood> lamp`.
+  { const p = on(mat(-1.4, 0, -1.12, 0, Math.PI / 2)), a = [.1, 1.26, .31]; t.reader(p, 0, 1.16, 0, 1, 0); p(new THREE.CylinderGeometry(.0018, .0018, .15, 5), [a[0] + .045, a[1] - .15, a[2] + .035], K.brass, BR); p(new THREE.SphereGeometry(.009, 10, 8), [a[0] + .045, a[1] - .23, a[2] + .035], K.brass, BR); // with a pull chain
+    b.lamp(-1.06, 1.12, -1.22, 0xffc27a, 1.1, { spread: .1, pool: true }); // the little light that is always there
+    b.within('dark', () => t.bulb(p, a, 0)); b.within('lamp', () => { t.bulb(p, a, 2); b.lamp(-1.04, 1.16, -1.22, 0xffd298, READ, { spread: .07, on: true }); }); }
   for (let i = 0; i < 25; i++) { const a = -.1 + (i + .5) / 25 * (Math.PI + .2), y = CY + Math.sin(a) * 1.1 - .03 * (i % 2), x = Math.cos(a) * 1.1; b.add(new THREE.SphereGeometry(.016, 10, 8), 0xffd28a, { emit: 2, pool: true, at: [x, y, FRONT - .06] }); if (i % 4 === 2) b.lamp(x * .9, y - .05, FRONT - .12, 0xffbe74, .24, { spread: .1 }); }
   t.lantern(0, 2.08, .75, 2.5, 1.5);
   // on the floor
@@ -59,6 +63,6 @@ export function berth(mood = 'whiskey') {
   const dial = { p: [.7, 1.34, Z1 - .058], ry: Math.PI, tip: 0, r: .125 }; b.add(new THREE.CylinderGeometry(dial.r + .022, dial.r + .03, .05, 44).rotateX(Math.PI / 2), K.brass, { mat: 'shut:brass', at: [dial.p[0], dial.p[1], Z1 - .035] });
   b.block(-1.3, 0, Z0, 1.3, BED + .12, FRONT, false); for (const s of [-1, 1]) b.block(s > 0 ? 1.12 : -1.4, 0, -.34, s > 0 ? 1.4 : -1.12, 1.7, Z1);
   const seats = [{ x: -.62, z: -1.18, y: BED + .15, face: -1.02, wide: true, look: -.16, bed: { x: .9, z: [-1.8, -.6], edge: [1.2, Z0 + .12, FRONT + .08], boxes: [[-1.28, 0, Z0, 1.28, BED + .17, FRONT + .08], [-1.2, .6, -1.9, -.86, 1.12, -.5], [.86, .6, -1.9, 1.2, 1.08, -.5]] } }]; // up against the pillows, with the window beside you. The whole bed will do, though: `bed` is how far out you can sit, where the bed ends, and what you can point at
-  return { ...t, seats, dial, moods: MOODS, deep: power.deep, parts: { shut: { p: [0, 0, 0] } }, ground: (x, z) => Math.abs(x) < .9 && z > -.1 && z < Z1 - .2 ? 0 : null, size: 1.8, fill: power.fill || [.024, .024, .026], exposure: 1.75, shine: { min: [-1.4, 0, Z0], max: [1.4, 2.5, Z1], eye: [0, 1.3, .3], amount: .8 }, sky: { low: water([.1, .34, .36]), high: water([.3, .62, .6]), sea: water([.03, .12, .14]) }, sun: { dir: V(.25, .62, -1).normalize().toArray(), color: water([.7, 1.05, .95]), soft: .06 },
+  return { ...t, plans: ['dark', 'lamp'], lamp: { p: [-1.2, 1.2, -1.2], size: [.42, .42, .32] }, seats, dial, moods: MOODS, deep: power.deep, parts: { shut: { p: [0, 0, 0] } }, ground: (x, z) => Math.abs(x) < .9 && z > -.1 && z < Z1 - .2 ? 0 : null, size: 1.8, fill: power.fill || [.024, .024, .026], exposure: 1.75, shine: { min: [-1.4, 0, Z0], max: [1.4, 2.5, Z1], eye: [0, 1.3, .3], amount: .8 }, sky: { low: water([.1, .34, .36]), high: water([.3, .62, .6]), sea: water([.03, .12, .14]) }, sun: { dir: V(.25, .62, -1).normalize().toArray(), color: water([.7, 1.05, .95]), soft: .06 },
     aquarium: { p: [0, 1.2, 0], r: 7, dir: V(.2, .9, -.6).normalize().toArray(), shafts: [] }, doors: [{ to: 'pit', at: 'berth', name: 'Back to the listening room', box: [-.36, 0, 1.52, .36, 1.5, Z1] }], spots: { start: [0, 1.25, 0] } };
 }
