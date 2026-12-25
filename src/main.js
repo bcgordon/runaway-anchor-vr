@@ -78,12 +78,12 @@ function sit(s) {
   const foot = s.foot || 0; eye = s.y + SEATED - foot; goTo(s.x + Math.sin(s.face) * .06, s.z + Math.cos(s.face) * .06, s.face, foot); pitch = s.look ?? -.12; seat = s; sunk = 0; lift(s.y + SEATED);
 }
 function lift(y) { if (renderer.xr.isPresenting) { camera.getWorldPosition(head); rig.position.y += y - head.y; rig.updateMatrixWorld(true); } } // brings your eyes to this height
-// Lying on a couch (src/lie.js): your head goes down by one arm, whether you are really lying down or not. If you are, you lie along the couch; if not, you look towards the room.
+// Lying on a couch or a bed (src/lie.js): your head goes down at one end, whether you are really lying down or not. If you are, you lie along the couch; if not, you look towards the room.
 function lie(L, end) {
   const foot = L.foot || 0, feet = renderer.xr.isPresenting ? lying() : null; eye = L.y + LAID - foot; if (feet !== null) turn(end.feet - feet); goTo(end.x, end.z, feet === null ? end.look : undefined, foot); pitch = .06; sunk = 0; lift(L.y + LAID);
   seat = { x: end.x, z: end.z, y: L.y, up: LAID, face: end.look, lie: L, end, set: room.stools.find((s) => s.lie === L)?.set };
 }
-function sitUp() { const { lie: L, x, z } = seat; sit(room.stools.filter((s) => s.lie === L).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]); }
+function sitUp() { const { lie: L, x, z } = seat, s = room.stools.filter((q) => q.lie === L).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0]; sit(s.bed ? onBed(s, { x, z }) : s); } // on a bed, right where you lay
 function lying() { camera.updateWorldMatrix(true, false); const e = camera.matrixWorld.elements; return e[5] < .6 && e[9] < .5 ? Math.atan2(e[4], e[6]) : null; } // if your head is really down, on its back or its side: which way your feet point. Looking down at your knees doesn't count
 // A bed is one big seat: you sit wherever you pointed, turned towards the window, more so the nearer you are to the pillows.
 function onBed(s, p) { const { x: w, z: [a, b] } = s.bed, x = THREE.MathUtils.clamp(p.x, -w, w), k = THREE.MathUtils.clamp(-x / s.x, -1, 1); return { ...s, on: s, x, z: THREE.MathUtils.clamp(p.z, a, b), face: -s.face * k, look: -.05 + (s.look + .05) * Math.abs(k) }; }
@@ -110,6 +110,7 @@ function find(rc) {
   const all = rc.intersectObjects(room.hits, false).filter((q) => q.object.userData.kind !== 'tray' || realDesk.open); let h = all[0]; if (!h) return null;
   if (h.object.userData.kind === 'wall') h = all.find((q) => ['stool', 'dial', 'cheer', 'lie'].includes(q.object.userData.kind) && q.distance - h.distance < .5) || h; // a couch is solid, but you can still point at its seats, and at a dial on a curved wall
   if (h.object.userData.kind === 'stool') h = all.find((q) => q.object.userData.kind === 'lie' && q.distance - h.distance < .45) || h; // the pillow or the arm just past a seat
+  if (['stool', 'lie'].includes(h.object.userData.kind)) h = all.find((q) => q.object.userData.kind === 'lamp' && q.distance - h.distance < .7) || h; // pointing up past the pillows, at the lamp over them
   const u = h.object.userData, out = { kind: u.kind, h, u };
   if (u.kind === 'menu' || u.kind === 'panel') { const t = 1 - h.uv.y; out.row = u.rows.find((r) => t >= r.top && t <= r.bottom && h.uv.x >= (r.left || 0) && h.uv.x <= (r.right || 1)); if (!out.row) out.kind = null; }
   if (u.kind === 'floor' && !canStand(h.point.x, h.point.z)) out.kind = 'blocked';
@@ -151,8 +152,8 @@ export function act(f, hand) {
   if (f.kind === 'lamp') reading(room);
   if (f.kind === 'menu') { const at = f.u.drink, reading = f.h.object === sheet && !held; if (reading) putBack(); serve(f.row.drink, at ? new THREE.Vector3(...at) : SPOT, f.u.ry); if (reading) lookAtDrink(); }
   if (f.kind === 'floor') { eye = EYE; goTo(...clear(f.h.point.x, f.h.point.z)); }
-  if (f.kind === 'stool' && takeSeat(f.u.stool)) { if (seat.lie) say('Press a pillow or an arm of the couch to lie down.'); }
-  if (f.kind === 'lie') { if (seat?.end === f.u.end) sitUp(); else if (shared(f.u.lie)) say('There is somebody on the couch.'); else { lie(f.u.lie, f.u.end); say('Lying down. Press the same end of the couch, or any seat, to sit up.'); } }
+  if (f.kind === 'stool' && takeSeat(f.u.stool)) { if (seat.lie) say(seat.bed ? 'Press the pillows to lie down.' : 'Press a pillow or an arm of the couch to lie down.'); }
+  if (f.kind === 'lie') { if (seat?.end === f.u.end) sitUp(); else if (shared(f.u.lie)) say('There is somebody there.'); else { lie(f.u.lie, f.u.end); say(`Lying down. Press the same end again, or ${room.stools.some((s) => s.bed) ? 'anywhere on the bed' : 'any seat'}, to sit up.`); } }
   if (f.kind === 'card') putCard(false);
   if (f.kind === 'desk') records.show();
   if (f.kind === 'branch') pull();
@@ -352,7 +353,7 @@ const shares = together({ friends, room: () => room, free: () => !busy && !ridin
 function aside(x, z, a, b) { for (const r of [.8, 1, 1.25, 1.6]) for (let i = 0; i < 16; i++) { const t = i * Math.PI / 8, p = [x + Math.sin(t) * r, z + Math.cos(t) * r]; if (canStand(...p) && Math.hypot(p[0] - a, p[1] - b) > .7) return p; } return null; } // the nearest free bit of floor that isn't too close to somebody at a, b
 function clear(x, z) { const l = withMe(); return l && Math.hypot(l.h[0] - x, l.h[2] - z) < .55 && Math.abs(l.f - (room.ground(x, z) ?? l.f)) < 1 ? aside(x, z, l.h[0], l.h[2]) || [x, z] : [x, z]; }
 const taken = (s) => { const l = withMe(), up = l ? l.h[1] - s.y : 0; return !!l && up > .1 && up < 1.3 && Math.hypot(l.h[0] - s.x, l.h[2] - s.z) < (s.on ? .5 : .38); };
-const shared = (L) => room.stools.some((s) => s.lie === L && taken(s)) || (Number.isFinite(withMe()?.b) && L.ends.some((e) => Math.hypot(withMe().h[0] - e.x, withMe().h[2] - e.z) < .6));
+const shared = (L) => room.stools.some((s) => s.lie === L && (taken(s) || (s.bed && withMe() && overBed({ x: withMe().h[0], z: withMe().h[2] })))) || (Number.isFinite(withMe()?.b) && L.ends.some((e) => Math.hypot(withMe().h[0] - e.x, withMe().h[2] - e.z) < .6));
 function takeSeat(s) { // the seat you asked for, or the free one beside it
   if (taken(s)) { const all = s.on ? [-.8, .8].map((d) => onBed(s.on, { x: s.x + d, z: s.z })) : room.stools.filter((q) => !q.bed && Math.abs(q.y - s.y) < .3); s = all.filter((q) => !taken(q) && Math.hypot(q.x - s.x, q.z - s.z) < 1.6).sort((a, b) => Math.hypot(a.x - s.x, a.z - s.z) - Math.hypot(b.x - s.x, b.z - s.z))[0]; if (!s) { say('That seat is taken.'); return false; } }
   sit(s); return true;

@@ -3,6 +3,7 @@ import { K, V, W, G, BR } from './kit.js';
 import { nookTools } from './nookkit.js';
 import { SHEETS } from '../shelving.js';
 import { moods } from '../moods.js';
+import { bed } from '../lie.js';
 
 // The Berth: a hidden reading nook. A box bed in the end of a barrel, with one big round window.
 // It lies behind the left speaker in the listening room (pit.js), which is a door. Anything marked `shut:` is only there while you are inside, so it is out of the way when you look in from the other room.
@@ -62,7 +63,8 @@ export function berth(mood = 'whiskey') {
   // the lights: a brass dial beside the way out
   const dial = { p: [.7, 1.34, Z1 - .058], ry: Math.PI, tip: 0, r: .125 }; b.add(new THREE.CylinderGeometry(dial.r + .022, dial.r + .03, .05, 44).rotateX(Math.PI / 2), K.brass, { mat: 'shut:brass', at: [dial.p[0], dial.p[1], Z1 - .035] });
   b.block(-1.3, 0, Z0, 1.3, BED + .12, FRONT, false); for (const s of [-1, 1]) b.block(s > 0 ? 1.12 : -1.4, 0, -.34, s > 0 ? 1.4 : -1.12, 1.7, Z1);
-  const seats = [{ x: -.62, z: -1.18, y: BED + .15, face: -1.02, wide: true, look: -.16, bed: { x: .9, z: [-1.8, -.6], edge: [1.2, Z0 + .12, FRONT + .08], boxes: [[-1.28, 0, Z0, 1.28, BED + .17, FRONT + .08], [-1.2, .6, -1.9, -.86, 1.12, -.5], [.86, .6, -1.9, 1.2, 1.08, -.5]] } }]; // up against the pillows, with the window beside you. The whole bed will do, though: `bed` is how far out you can sit, where the bed ends, and what you can point at
+  const lie = bed(BED + .15, 0, [[-.6, -1.3, [-1.25, .7, -1.94, -.84, 1, -.92]], [.68, -1.5, [.84, .7, -2.02, 1.2, 1, -1.5]]]); // the pillows on the left stop short of the lamp over them
+  const seats = [{ lie, x: -.62, z: -1.18, y: BED + .15, face: -1.02, wide: true, look: -.16, bed: { x: .9, z: [-1.8, -.6], edge: [1.2, Z0 + .12, FRONT + .08], boxes: [[-1.28, 0, Z0, 1.28, BED + .17, FRONT + .08], [-1.2, .6, -1.9, -.86, 1.12, -.5], [.86, .6, -1.9, 1.2, 1.08, -.5]] } }]; // up against the pillows, with the window beside you. The whole bed will do, though: `bed` is how far out you can sit, where the bed ends, and what you can point at
   return { ...t, plans: ['dark', 'lamp'], lamp: { p: [-1.2, 1.2, -1.2], size: [.42, .42, .32] }, seats, dial, moods: MOODS, deep: power.deep, parts: { shut: { p: [0, 0, 0] } }, ground: (x, z) => Math.abs(x) < .9 && z > -.1 && z < Z1 - .2 ? 0 : null, size: 1.8, fill: power.fill || [.024, .024, .026], exposure: 1.75, shine: { min: [-1.4, 0, Z0], max: [1.4, 2.5, Z1], eye: [0, 1.3, .3], amount: .8 }, sky: { low: water([.1, .34, .36]), high: water([.3, .62, .6]), sea: water([.03, .12, .14]) }, sun: { dir: V(.25, .62, -1).normalize().toArray(), color: water([.7, 1.05, .95]), soft: .06 },
     aquarium: { p: [0, 1.2, 0], r: 7, dir: V(.2, .9, -.6).normalize().toArray(), shafts: [] }, doors: [{ to: 'pit', at: 'berth', name: 'Back to the listening room', box: [-.36, 0, 1.52, .36, 1.5, Z1] }], spots: { start: [0, 1.25, 0] } };
 }
