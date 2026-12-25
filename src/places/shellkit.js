@@ -5,7 +5,7 @@ import { goose } from '../fixtures.js';
 // What stays put while the hidden room turns into somewhere else: the door you came in by, the lighting dial,
 // and the stand with the bottles. Every space has them in the same spot, so you can always change your mind or leave.
 export const R = 3, FACE = 2.8; // the room's radius, and the flat stretch of wall the door is in
-export const STAND = { p: [2.12, 0, -.9], ry: Math.atan2(-2.12, 1.5), top: .92, stage: [.4, .045, .02], rest: [[-.47, .012, -.02], [-.2, .012, -.02], [.07, .012, -.02]] };
+export const STAND = { p: [2.12, 0, -.9], ry: Math.atan2(-2.12, 1.5), top: .92, stage: [.4, .045, .02], rest: [[-.52, .012, -.02], [-.315, .012, -.02], [-.11, .012, -.02], [.095, .012, -.02]] };
 export const onStand = (at) => { const [x, y, z] = at, s = Math.sin(STAND.ry), c = Math.cos(STAND.ry); return [STAND.p[0] + x * c + z * s, STAND.top + y, STAND.p[2] - x * s + z * c]; };
 
 // leaf: a prefix for the door itself, for the room you can also see into from the office.

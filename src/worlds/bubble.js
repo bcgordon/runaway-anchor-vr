@@ -4,8 +4,9 @@ import { PATIO } from '../places/patio.js';
 import { LODGE } from '../places/lodge.js';
 import { city } from './city.js';
 import { mountains } from './mountains.js';
-import { ocean } from './ocean.js';
-import { golf } from './golf.js';
+import { rails } from './rails.js';
+import { TEA } from '../places/garden.js';
+import { rain } from './rain.js';
 import { setTime, blendTime } from './sky.js';
 import { bottle, tags, BOTTLES } from './bottles.js';
 import { tune } from '../sounds.js'; import { FIRST } from '../moods.js';
@@ -14,7 +15,7 @@ import { tune } from '../sounds.js'; import { FIRST } from '../moods.js';
 // all standing on the same spot. Put a bottle on the brass stage and a bubble grows out of it: inside the bubble you see the space, outside it still the empty room.
 // Here: the bubble, the bottles, everything out of doors that isn't baked, and keeping the four of them in the same light.
 const V = (...a) => new THREE.Vector3(...a), ease = (t) => t * t * (3 - 2 * t), KEYS = ['whiskey', 'sunrays', 'late', 'last', 'blue'];
-const SPACES = { patio: { bottle: 'city', far: city, fire: PATIO.fire, k: 1 }, lodge: { bottle: 'mountain', far: mountains, fire: LODGE.fire, k: 1.15 }, course: { bottle: 'course', far: ocean } }; // far: the view, which is not baked
+const SPACES = { patio: { bottle: 'city', far: city, fire: PATIO.fire, k: 1 }, lodge: { bottle: 'mountain', far: mountains, fire: LODGE.fire, k: 1.15 }, train: { bottle: 'train', far: rails }, garden: { bottle: 'garden', far: rain, fire: TEA.fire, k: .62 } }; // far: the view, which is not baked
 export const HIDDEN = ['shell', ...Object.keys(SPACES)], spaceIn = (kind) => Object.keys(SPACES).find((k) => SPACES[k].bottle === kind);
 const STAGE = V(...onStand([STAND.stage[0], STAND.stage[1] + .14, STAND.stage[2]])), WHOLE = 6.9, bub = { o: { value: STAGE }, r: { value: 0 }, t: { value: 0 } }; // WHOLE: how wide the bubble is once nothing of the empty room is left
 const FRONT = `uniform vec3 bubO; uniform float bubR, bubT; varying vec3 vBub;
@@ -46,7 +47,7 @@ const FACING = 'vec3 f = normalize(vec3(cameraPosition.x - c.x, 0., cameraPositi
 const fire = new THREE.ShaderMaterial({ uniforms: { t: bub.t, k: { value: 1 } }, ...ADD, side: THREE.DoubleSide, vertexShader: `varying vec2 vUv; void main() { vUv = uv; vec4 c = modelMatrix * vec4(0., 0., 0., 1.); ${FACING} float s = length(modelMatrix[1].xyz); gl_Position = projectionMatrix * viewMatrix * vec4(c.xyz + s * (r * position.x + vec3(0., position.y, 0.)), 1.); }`,
   fragmentShader: `uniform float t, k; varying vec2 vUv; float h(vec2 p) { return fract(sin(dot(p, vec2(12.99, 78.23))) * 43758.55); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
 void main() { vec2 q = vec2(vUv.x * 2. - 1., vUv.y); float y = q.y, m = n(vec2(q.x * 2.6, y * 3. - t * 1.9)) * .65 + n(vec2(q.x * 6., y * 6. - t * 3.1)) * .35; q.x += (m - .5) * .7 * y; float tongues = .45 + .3 * sin(vUv.x * 16. + sin(t * 1.3) * 1.5) * .5; float a = smoothstep(0., .3, (1. - abs(q.x) * 1.35) * (1.15 - y / (tongues + .38 * m)) * .9 - .12) * smoothstep(0., .06, y); vec3 c = mix(vec3(1., .3, .05), vec3(1., .82, .4), smoothstep(.2, 1., a * (1.15 - y))); gl_FragColor = vec4(c * a * k * 1.25, 1.);\n#include <colorspace_fragment>\n}` });
-const mist = new THREE.ShaderMaterial({ uniforms: { t: bub.t, k: { value: new THREE.Color(.5, .5, .5) } }, ...GLOW, vertexShader: `uniform float t; varying vec2 vUv; varying float vA, vI; void main() { float i = float(gl_InstanceID), u = fract(t * .11 + i * .1429), a = i * 2.4; vUv = uv; vI = i; vA = smoothstep(0., .2, u) * smoothstep(1., .35, u); vec3 c = (modelMatrix * vec4(cos(a) * .42 + sin(t * .4 + i) * .1, u, sin(a) * .42, 1.)).xyz; ${FACING} float s = .6 + u * .8; gl_Position = projectionMatrix * viewMatrix * vec4(c + r * position.x * s + vec3(0., position.y * s, 0.), 1.); }`,
+const mist = new THREE.ShaderMaterial({ uniforms: { t: bub.t, k: { value: new THREE.Color(.5, .5, .5) } }, ...GLOW, vertexShader: `uniform float t; varying vec2 vUv; varying float vA, vI; void main() { float i = float(gl_InstanceID), u = fract(t * .11 + i * .1429), a = i * 2.4; vUv = uv; vI = i; vA = smoothstep(0., .2, u) * smoothstep(1., .35, u); vec3 c = (modelMatrix * vec4(cos(a) * .42 + sin(t * .4 + i) * .1, u, sin(a) * .42, 1.)).xyz; ${FACING} float s = (.6 + u * .8) * length(modelMatrix[1].xyz); gl_Position = projectionMatrix * viewMatrix * vec4(c + r * position.x * s + vec3(0., position.y * s, 0.), 1.); }`,
   fragmentShader: 'uniform vec3 k; uniform float t; varying vec2 vUv; varying float vA, vI; void main() { vec2 q = vUv * 2. - 1.; q += .16 * vec2(sin(q.y * 5. + t + vI), cos(q.x * 4. - t * .7 + vI * 2.)); float d = length(q); gl_FragColor = vec4(k, vA * .17 * exp(-d * d * 3.4) * smoothstep(1.1, .6, d));\n#include <colorspace_fragment>\n}' });
 const bubbles = new THREE.ShaderMaterial({ uniforms: { t: bub.t, k: { value: 1 } }, ...ADD, vertexShader: 'varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
   fragmentShader: 'uniform float t, k; varying vec3 vP; void main() { vec2 p = vP.xz * 13.; float s = 0.; for (int i = 0; i < 3; i++) { float f = float(i); p += .7 * vec2(sin(p.y * 1.3 + t * (.7 + f * .2) + f), cos(p.x * 1.2 - t * (.6 + f * .15))); s += abs(sin(p.x) + cos(p.y)); } float w = pow(clamp(1. - s / 4.2, 0., 1.), 2.6); vec2 g = vP.xz * 30., id = floor(g); float h = fract(sin(dot(id, vec2(12.9, 78.2))) * 43758.5), life = fract(t * (.35 + h * .5) + h * 7.); float rr = length(fract(g) - .5 + .22 * vec2(sin(h * 40.), cos(h * 60.))), bub = smoothstep(.55, .1, length(vP.xz)) * step(.62, h) * smoothstep(.05 + .2 * life, .02 + .2 * life - .04, rr) * (1. - life); gl_FragColor = vec4(vec3(.75, 1., .95) * (w * .34 + bub * .3) * k, 1.);\n#include <colorspace_fragment>\n}' });
@@ -64,7 +65,7 @@ export function hiddenRoom({ scene, renderer, camera, places, images, over, calm
 
   const world = (name) => SPACES[name] && places[name]?.world;
   function paint(a, b, t) { // a and b: two lightings. t: how far from the one to the other
-    const w = world(now); if (w) { blendTime(KEYS[a], KEYS[b], t, SPACES[now].bottle); w.far.which?.(KEYS[a], KEYS[b], t); w.game?.tint(KEYS[a], KEYS[b], t); }
+    const w = world(now); if (w) { blendTime(KEYS[a], KEYS[b], t, SPACES[now].bottle); w.far.which?.(KEYS[a], KEYS[b], t); }
     const k = mix(GLASS[a], GLASS[b], t); for (const m of Object.values(bottles)) m.userData.tone(k); names.material.color.setScalar(Math.min(1, k * 1.05)); mist.uniforms.k.value.setRGB(...STEAM[a].map((v, i) => mix(v, STEAM[b][i], t))); bubbles.uniforms.k.value = mix(TUB[a], TUB[b], t); fire.uniforms.k.value = mix(FLAME[a], FLAME[b], t); if (here) scene.background.lerpColors(WET[a], WET[b], t);
   }
   const at = (name) => { now = name; paint(mood, mood, 1); };
@@ -81,14 +82,15 @@ export function hiddenRoom({ scene, renderer, camera, places, images, over, calm
   const hop = (m, b, lift = .22) => { const a = m.position.clone(); return (t) => { const e = ease(t); m.position.lerpVectors(a, b, e); m.position.y += Math.sin(e * Math.PI) * lift; }; };
 
   const me = {
-    get here() { return here; }, get moving() { return moving; }, get r() { return bub.r.value; }, get mood() { return mood; }, get game() { return places.course?.world.game; }, bottles, hold, match,
+    get here() { return here; }, get moving() { return moving; }, get r() { return bub.r.value; }, get mood() { return mood; }, bottles, hold, match,
     has: (name) => HIDDEN.includes(name), ready: (name) => HIDDEN.includes(name) && !!places[name],
     // While a place is being put together: what is out of doors goes in before it takes its look round, and the rest after.
     fit(p) {
-      const s = SPACES[p.name]; if (!s) return; const far = s.far(), extras = []; far.group.userData.whole = true; far.points(Math.min(devicePixelRatio, 2)); p.group.add(far.group); p.world = { far, extras, game: null }; if (p.name === 'course') p.world.game = golf(p, images);
+      const s = SPACES[p.name]; if (!s) return; const far = s.far(), extras = []; far.group.userData.whole = true; far.points(Math.min(devicePixelRatio, 2)); p.group.add(far.group); p.world = { far, extras };
       const put = (m, x, y, z, order) => { m.position.set(x, y, z); m.userData.whole = true; m.renderOrder = order; m.frustumCulled = m.visible = false; p.group.add(m); extras.push(m); return m; };
       if (s.fire) put(new THREE.Mesh(new THREE.PlaneGeometry(.62, .8).translate(0, .3, 0), fire), s.fire[0], s.fire[1] - .05, s.fire[2], 6).scale.setScalar(s.k);
       if (p.name === 'lodge') { const [x, y, z] = LODGE.tub; put(new THREE.Mesh(new THREE.CircleGeometry(.82, 40).rotateX(-Math.PI / 2), bubbles), x, y + .006, z, 5); put(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mist, 7), x, y, z, 7); }
+      if (p.name === 'garden') put(new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), mist, 7), TEA.kettle[0] + .1, TEA.kettle[1] - .1, TEA.kettle[2], 7).scale.setScalar(.34);
       const was = now, light = mood; mood = p.mood; at(p.name); mood = light; now = was;
     },
     finish(p) {
@@ -112,7 +114,7 @@ export function hiddenRoom({ scene, renderer, camera, places, images, over, calm
     point(m) { if (m) m.parent.near = 1; }, // a bottle being pointed at grows a little
     tick(dt, secs) {
       if (!hold.visible) return; if (!calm.matches) stirred = secs; bub.t.value = calm.matches && !moving ? stirred : secs; for (const k of kinds) { const m = bottles[k]; m.near = Math.max(0, m.near - dt * 5); m.scale.setScalar(1 + .07 * ease(Math.min(1, m.near))); }
-      const w = here && bub.r.value > .01 && world(now); if (!w) return; for (const f of w.far.tick) f(bub.t.value); if (moving && !calm.matches) for (const f of places[now].tick) f(secs); w.game?.tick(dt); // the ball keeps rolling whatever else has been asked to keep still
+      const w = here && bub.r.value > .01 && world(now); if (!w) return; for (const f of w.far.tick) f(bub.t.value); if (moving && !calm.matches) for (const f of places[now].tick) f(secs);
     },
   };
   return me;

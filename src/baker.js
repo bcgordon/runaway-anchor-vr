@@ -64,9 +64,9 @@ export class Baker {
       const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), mix = new Float32Array(nv * 4), idx = new Uint32Array(ni); let v = 0, k = 0;
       for (const { geo, color, emit, wire } of items) {
         const n = geo.attributes.position.count; if (wire) wires.push([wire, v, n]); pos.set(geo.attributes.position.array, v * 3); nor.set(geo.attributes.normal.array, v * 3); uv.set(geo.attributes.uv.array, v * 2);
-        const tone = geo.attributes.tone; // how light or dark each corner is, for shapes that carry it
+        const tone = geo.attributes.tone; // how light or dark each corner is, or its own colour, for shapes that carry it
         for (let i = 0; i < n; i++) mix.set([...(typeof color === 'function' ? color(geo.attributes.position.getX(i), geo.attributes.position.getY(i), geo.attributes.position.getZ(i), geo.attributes.normal.getY(i)) : color), emit], (v + i) * 4);
-        if (tone) for (let i = 0; i < n * 3; i++) mix[(v + Math.floor(i / 3)) * 4 + i % 3] *= tone.getX(Math.floor(i / 3));
+        if (tone) for (let i = 0; i < n * 3; i++) mix[(v + Math.floor(i / 3)) * 4 + i % 3] *= tone.getComponent(Math.floor(i / 3), tone.itemSize === 3 ? i % 3 : 0);
         if (geo.index) for (let i = 0; i < geo.index.count; i++) idx[k++] = v + geo.index.getX(i); else for (let i = 0; i < n; i++) idx[k++] = v + i;
         v += n; geo.dispose();
       }
