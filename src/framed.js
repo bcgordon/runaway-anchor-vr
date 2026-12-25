@@ -8,10 +8,10 @@ import { heap } from './cheer.js';
 const HUNG = { bar: { image: 'bartender', label: 'Head Bartender', p: [4.952, 1.64, -2.95], ry: -Math.PI / 2, size: .56 } }; // p: the middle of the photograph, on the wall. size: of the photograph, which is square
 const MAT = .06, FOOT = .125, RAIL = .045, WOOD = 0x4a2a1b, DARK = 0x2c1810, BRASS = 0xe2ad48, CARD = 0x75624e; // the card round it, deeper at the foot for the label, and how wide the frame is. CARD: its colour, a soft brown, so that the photograph is the brightest thing in the frame
 
-function plate(text) { // engraved brass
-  const [c, g] = canvas(1024, 192), q = g.createLinearGradient(0, 0, 1024, 192); for (const [t, k] of [[0, '#c98f30'], [.3, '#f3cf7a'], [.55, '#dda743'], [.8, '#f0c868'], [1, '#c08628']]) q.addColorStop(t, k); g.fillStyle = q; g.fillRect(0, 0, 1024, 192);
-  g.strokeStyle = 'rgba(74,44,10,.75)'; g.lineWidth = 5; g.strokeRect(17, 17, 990, 158); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 120px "Diplomata SC"'; const k = Math.min(1, 900 / g.measureText(text).width); g.font = `400 ${120 * k}px "Diplomata SC"`;
-  g.fillStyle = 'rgba(255,240,196,.8)'; g.fillText(text, 513, 103); g.fillStyle = '#3a2008'; g.fillText(text, 511, 99); return settle(texture(c));
+export function plate(text, tall = .1875) { // engraved brass. text: one line, or several. tall: how high the plate is for its width
+  const lines = [text].flat(), H = Math.round(1024 * tall), [c, g] = canvas(1024, H), q = g.createLinearGradient(0, 0, 1024, H); for (const [t, k] of [[0, '#c98f30'], [.3, '#f3cf7a'], [.55, '#dda743'], [.8, '#f0c868'], [1, '#c08628']]) q.addColorStop(t, k); g.fillStyle = q; g.fillRect(0, 0, 1024, H);
+  g.strokeStyle = 'rgba(74,44,10,.75)'; g.lineWidth = 5; g.strokeRect(17, 17, 990, H - 34); g.textAlign = 'center'; g.textBaseline = 'middle'; const size = Math.min(120, (H - 72) / lines.length); g.font = `400 ${size}px "Diplomata SC"`; const k = Math.min(1, ...lines.map((l) => 900 / g.measureText(l).width)); g.font = `400 ${size * k}px "Diplomata SC"`;
+  lines.forEach((l, i) => { const y = H / 2 + (i - (lines.length - 1) / 2) * size * 1.02 + 3; g.fillStyle = 'rgba(255,240,196,.8)'; g.fillText(l, 513, y + 4); g.fillStyle = '#3a2008'; g.fillText(l, 511, y); }); return settle(texture(c));
 }
 function pool() { const [c, g] = canvas(256, 256), q = g.createRadialGradient(128, 104, 6, 128, 128, 126); for (const [t, a] of [[0, .55], [.4, .26], [.75, .07], [1, 0]]) q.addColorStop(t, `rgba(255,190,110,${a})`); g.fillStyle = q; g.fillRect(0, 0, 256, 256); return settle(texture(c)); } // the light it throws on the wall
 
