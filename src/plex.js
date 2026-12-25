@@ -54,6 +54,8 @@ const quiet = (path, o) => { fetch(at(path, o)).catch(() => {}); };
 
 // ---- songs: the file itself if this browser can play it, otherwise a converted one
 export const songUrl = (m, convert) => (!convert && m.Media?.[0]?.Part?.[0]?.key ? at(m.Media[0].Part[0].key) : at('/music/:/transcode/universal/start.mp3', { path: `/library/metadata/${m.ratingKey}`, mediaIndex: 0, partIndex: 0, protocol: 'http', directPlay: 0, directStream: 0, musicBitrate: 320, session: `${kept.id}-${m.ratingKey}` }));
+// A smaller copy, just to listen to (src/pianola.js). It has a name of its own, so that asking for it doesn't stop the one that is playing.
+export const copyUrl = (m) => at('/music/:/transcode/universal/start.mp3', { path: `/library/metadata/${m.ratingKey}`, mediaIndex: 0, partIndex: 0, protocol: 'http', directPlay: 0, directStream: 0, musicBitrate: 128, session: `${kept.id}-${m.ratingKey}-ear`, 'X-Plex-Client-Identifier': `${kept.id}-ear` });
 // ---- films: the same choice, with Plex sending the converted kind in short pieces (HLS)
 export function plain(m) { const f = m.Media?.[0], is = (v, a) => a.includes((v || '').toLowerCase()); return !!f?.Part?.[0]?.key && is(f.container, ['mp4', 'mov', 'm4v', 'mkv']) && is(f.videoCodec, ['h264', 'hevc']) && (!f.audioCodec || is(f.audioCodec, ['aac', 'mp3', 'opus', 'flac'])); }
 export const fileUrl = (m) => at(m.Media[0].Part[0].key);
