@@ -43,10 +43,10 @@ The wall and the music player play from the visitor's own Plex, the same library
 - Search asks Plex for names with those letters in them, the most played first. *A to Z* only shows if Plex's count for each letter adds up to the whole list.
 - Files a browser can't play are converted by the Plex server on the way.
 
-## A friend in every room
-Two people can meet in the lobby, talk, and go through all the rooms together, one of them or both in a headset. Press *Invite a friend* on the stand, or *Meet a friend* on the page. You get a link and a ten-letter code, made fresh each time. Your friend opens the link, or types the code under *Meet a friend* on the page, and knocks. A bell rings, and they come in only if you let them.
+## A friend in the lobby
+Two people can meet in the lobby and talk, one of them or both in a headset. Press *Invite a friend* on the stand, or *Meet a friend* on the page. You get a link and a ten-letter code, made fresh each time. Your friend opens the link, or types the code under *Meet a friend* on the page, and knocks. A bell rings, and they come in only if you let them.
 - You see each other's head, chest and hands. Someone on a laptop walks with the keyboard, and their hands hang at their sides. The mouth moves with the voice.
-- You see and hear each other whenever you are in the same place. In different rooms you don't, and your microphone is off. The card on the page and the stand in the lobby say where your friend is, with a *Go to them* button. The hidden places aren't named: they are "somewhere hidden".
+- From the lobby you can go through every room together. You see and hear each other whenever you are in the same place. In different rooms you don't, and your microphone is off. The card on the page and the stand in the lobby say where your friend is, with a *Go to them* button. The hidden places aren't named: they are "somewhere hidden".
 - **A room you share is the same for both of you:** the lighting, the doors, how the bar is set out, the wall over its screen, the holiday lights, and which bottle is open in the hidden room. Whoever was there first has it the way it is; after that, what one changes, changes for the other. `src/together.js` has the list.
 - Press a button in the elevator and whoever is standing in it with you comes along. On the slide you go one after the other. If somebody is on the seat you ask for, you get the one beside it.
 - **Never sent:** the Mac on the office computer, and anybody's Plex sign-in. A friend in your office sees their own copy of the computer, with nothing of yours on it. Music, films, drinks and golf balls are also each person's own for now.
