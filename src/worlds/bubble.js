@@ -21,14 +21,16 @@ const FRONT = `uniform vec3 bubO; uniform float bubR, bubT; varying vec3 vBub;
 float front(vec3 p) { vec3 d = p - bubO; float l = length(d); vec3 n = d / max(l, .001); return l - bubR + .045 * sin(n.x * 7. + bubT * 2.6) * sin(n.y * 9. - bubT * 2.1) + .03 * sin(n.z * 11. + bubT * 3.1); }
 vec3 film(vec3 p) { vec3 n = normalize(p - bubO); return .55 + .45 * cos(6.28318 * (n.y * 1.1 + n.x * .7 + bubT * .12 + vec3(0., .33, .67))); }`;
 // Changes everything in a group that is drawn, in a way that can be switched on and off. It costs a little on every pixel, so it is only on while it is needed.
+// The bubble's place and size go in whether it is on or off: when a change comes back on, three uses the shader it made before, with the values of whichever was made last.
+// One material can have two of these, the bubble's and the doorway's, so the key asks the one underneath each time. (three's own answer is the text of onBeforeCompile, which is about to be another, so that is asked once.)
 function change(group, name, edit) {
   const all = new Set(), c = { on: false }; group.traverse((o) => { if (!o.material) return; for (let q = o; q; q = q.parent) if (q.userData.whole) return; else if (q === group) break; all.add(o.material); });
-  for (const m of all) { const was = m.onBeforeCompile, key = m.customProgramCacheKey.call(m); m.customProgramCacheKey = () => `${key}${c.on ? `|${name}` : ''}`; m.onBeforeCompile = function (sh, r) { was?.call(this, sh, r); if (c.on && sh.vertexShader.includes('void main() {')) edit(sh); }; }
+  for (const m of all) { const was = m.onBeforeCompile, k = m.customProgramCacheKey, first = k.call(m), key = Object.hasOwn(m, 'customProgramCacheKey') ? () => k.call(m) : () => first; m.customProgramCacheKey = () => `${key()}${c.on ? `|${name}` : ''}`; m.onBeforeCompile = function (sh, r) { was?.call(this, sh, r); Object.assign(sh.uniforms, { bubO: bub.o, bubR: bub.r, bubT: bub.t }); if (c.on && sh.vertexShader.includes('void main() {')) edit(sh); }; }
   return (on) => { if (c.on === on) return; c.on = on; for (const m of all) m.needsUpdate = true; };
 }
 // Cuts a place off at the bubble's skin
 const clip = (group, side) => change(group, `bubble ${side}`, (sh) => {
-  Object.assign(sh.uniforms, { bubO: bub.o, bubR: bub.r, bubT: bub.t }); sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vBub;\nvoid main() {\n  vBub = (modelMatrix * vec4(position, 1.)).xyz;');
+  sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vBub;\nvoid main() {\n  vBub = (modelMatrix * vec4(position, 1.)).xyz;');
   sh.fragmentShader = sh.fragmentShader.replace('void main() {', `${FRONT}\nvoid main() {\n  float bub = front(vBub); ${side === 'in' ? 'if (bub > 0. && length(vBub.xz) < 3.3 && vBub.y < 3.8) discard;' : 'if (bub < 0.) discard;'}`).replace('#include <opaque_fragment>', '#include <opaque_fragment>\n  gl_FragColor.rgb += film(vBub) * (exp(-abs(bub) * 26.) * .55 + exp(-abs(bub) * 6.) * .1) * step(.01, bubR) * step(bubR, 6.9);');
 });
 // The room stands where the office has its reef. So while the clock is open, the room is drawn only where you look through the doorway, and the reef only where you don't.

@@ -75,10 +75,10 @@ export const LEG = (h, r) => [[.62, 0], [.62, .03], [.45, .06], [.5, .12], [.72,
 // ---- the reading chair, and with E above 0 a couch to match: E is how much further out each side is
 export const settee = (p) => readingChair(p, .54);
 export function readingChair(p, E = 0) {
-  const nails = [], buttons = [], leather = (g, c = HIDE) => p(g, [0, 0, 0], c, LEATHER);
-  // the back: buttoned, with a rise in the middle, over the top and down behind
+  const LEVEL = 1.115, nails = [], buttons = [], leather = (g, c = HIDE) => p(g, [0, 0, 0], c, LEATHER); // LEVEL: how high the back and the wings both are
+  // the back: buttoned, level along the top, over it and down behind. Its roll is about 7 cm high, and ends level with the wings
   { const n = 4, Q = diamonds(n), nu = 40 + 16 * Math.round(E / .135), T = 32, P = 4, A = 6, B = 4, r = .045, wide = (y) => E + .285 + .075 * clamp((y - .5) / .55);
-    const point = (i, k) => { const c = i - nu / 2, u = c / (nu / 2), top = 1.0 + .095 * (.5 + .5 * Math.cos(PI * u)), up = top - r, pleat = Math.sqrt(Math.abs(Math.sin(PI * c / (2 * n)))), v = Math.min(1, k / (T + P)), y = lerp(.44, up, v), x = u * wide(y), z = lerp(-.19, -.3, v) + .035 * u * u;
+    const point = (i, k) => { const c = i - nu / 2, u = c / (nu / 2), up = LEVEL - .07, pleat = Math.sqrt(Math.abs(Math.sin(PI * c / (2 * n)))), v = Math.min(1, k / (T + P)), y = lerp(.44, up, v), x = u * wide(y), z = lerp(-.19, -.3, v) + .035 * u * u;
       const h = k <= T ? Q.puff(c, k) : lerp(Q.puff(c, T), pleat, clamp((k - T) / 2)), D = .034 * h; if (k <= T + P) return [x, y + D * .17, z + D * .98, shade(h)];
       if (k <= T + P + A) { const q = (k - T - P) / A, a = q * PI, R = r + .034 * lerp(h, .5, q); return [x, up + Math.sin(a) * R, z - r + Math.cos(a) * R, lerp(shade(h), 1, q)]; }
       const q = (k - T - P - A) / B; return [lerp(x, u * (.4 + E), q), lerp(up, .165, q), lerp(z - 2 * r - .017, -.42, Math.sqrt(q)), 1]; };
@@ -86,10 +86,10 @@ export function readingChair(p, E = 0) {
 
   // the wings
   for (const s of [-1, 1]) { const n0 = nails.length, leather = (g, c = HIDE) => p(g, [s * E, 0, 0], c, LEATHER);
-    const mid = (y) => .315 + .085 * (y - .55) / .55, front = (y) => -.035 + .06 * (y - .5) / .6, top = (z, y = 1.1) => { const d = front(y) - z, R = .11; return 1.115 - (d < R ? R - Math.sqrt(Math.max(0, R * R - (R - d) ** 2)) : 0); }, fat = (y, z) => .043 * round(front(y) - z, .045) * round(top(z) - y, .045) * round(z + .425, .03);
+    const mid = (y) => .315 + .085 * (y - .55) / .55, front = (y) => -.035 + .06 * (y - .5) / .6, top = (z, y = 1.1) => { const d = front(y) - z, R = .11; return LEVEL - (d < R ? R - Math.sqrt(Math.max(0, R * R - (R - d) ** 2)) : 0); }, fat = (y, z) => .043 * round(front(y) - z, .045) * round(top(z) - y, .045) * round(z + .425, .03);
     const zs = [.39, .3, .2, .11, .06, .036, .018, .006, 0], ys = [0, .15, .3, .44, .56, .68, .79, .88, .93, .965, .988, 1], m = zs.length;
     leather(sheet(2 * m - 2, ys.length - 1, (i, j) => { const inner = i < m, d = zs[inner ? i : 2 * m - 2 - i]; let y = .5, z = 0; for (let k = 0; k < 3; k++) { z = front(y) - d * (d > .38 ? (front(y) + .425) / .39 : 1); y = lerp(.5, top(z), ys[j]); } return [s * (mid(y) + (inner ? -1 : 1) * fat(y, z)), y, z]; }, [0, 0, 1]));
-    const line = [], e = .017; for (let y = .69; y < 1.0; y += .02) line.push([y, front(y) - e]); for (let a = 0; a <= PI / 2; a += .1) line.push([1.115 - .11 + Math.sin(a) * (.11 - e), front(1.1) - .11 + Math.cos(a) * (.11 - e)]); line.push([1.115 - e, -.36]);
+    const line = [], e = .017; for (let y = .69; y < 1.0; y += .02) line.push([y, front(y) - e]); for (let a = 0; a <= PI / 2; a += .1) line.push([LEVEL - .11 + Math.sin(a) * (.11 - e), front(1.1) - .11 + Math.cos(a) * (.11 - e)]); line.push([LEVEL - e, -.36]);
     for (const [y, z] of paced(line, .0205)) for (const side of [-1, 1]) { const q = .002, ty = (fat(y + q, z) - fat(y - q, z)) / (2 * q), tz = (fat(y, z + q) - fat(y, z - q)) / (2 * q); nails.push([s * (mid(y) + side * fat(y, z)), y, z, s * side, -ty - side * .155, -tz, .0062]); }
     for (let i = n0; i < nails.length; i++) nails[i][0] += s * E;
   }
