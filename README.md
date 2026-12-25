@@ -119,6 +119,7 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 - `src/cheer.js`: the holiday decorations in the lobby, the bar and the listening room. They are not part of the baked light, so they need no bake. They disappear by themselves after the day in `UNTIL`, at the top; for another year, change that date.
 - `src/bins.js`: the trash can in each room. `STAND`, at the top, says where each one is. They are not part of the baked light, so moving one needs no bake. `src/carry.js` drops a drink into one.
 - `src/clocks.js`: the clock in each room, and in the office the hands of the grandfather clock and the figures on the desk. They show the visitor's own time, from their headset or computer. They are not part of the baked light either: `HANG`, at the top, says where each one is and what kind it is, and moving one needs no bake.
+- `src/officedoor.js`: the door between the bar and the office, seen from both sides. After a change, bake the bar (set out both ways) and the office, in every lighting.
 - `src/framed.js`: the framed photograph on the wall by the office door, with its label. The photograph is `src/bartender.webp` (square). It is not part of the baked light, so changing it, its label or its place needs no bake.
 - `src/thanks.js`: the thank-you plaque beside the elevator in the lobby, naming what inspired this place. The words are at the top. It is not part of the baked light, so changing them needs no bake.
 - `src/carry.js`: picking things up, carrying them and putting them down on whatever is underneath.
