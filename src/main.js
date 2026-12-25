@@ -225,7 +225,7 @@ const HOLE_R = 3.2, byHatch = (p) => { const q = room.hatch?.open && room.def.ha
 function downHole() { press(); board(room.def.lift.down, 'slide', byHatch); }
 function fitHatch(p) {
   const post = ways(p, ['slide', ''].map((how) => () => { press(); board(p.def.lift.down, how, byHatch); }), p.def.hatch.sign), swap = (on) => { post.g.visible = on; const i = p.hits.indexOf(post.board); if (on && i < 0) p.hits.push(post.board); if (!on && i >= 0) p.hits.splice(i, 1); }, [x, , z] = p.def.hatch.p; swap(false);
-  p.hatch = hatch(p, { over, say, still: () => calm.matches,
+  p.hatch = hatch(p, { over, say, still: () => calm.matches, async settled() { while ([...jobs].some((j) => j.dial)) await wait(30); },
     async clearOff() { if (room !== p || seat || fly.on || busy) return; camera.getWorldPosition(head); if (Math.hypot(head.x - x, head.z - z) < 1.6 || Math.hypot(head.x - x - 1.9, head.z - z) < 1.3) await blink(() => { eye = EYE; const [a, b, face] = p.spots.hatch; goTo(...clear(a, b), face); }); }, // you are standing on it, or where the anchor will fall
     follow() { if (room !== p || seat || fly.on) return; camera.getWorldPosition(head); if (Math.hypot(head.x - x, head.z - z) < 3.2) { rig.position.y = p.ground(head.x, head.z) ?? rig.position.y; p.def.feet.y = rig.position.y; } } });
   p.hatch.opened = () => { swap(true); p.hits.push(p.hatch.hole); if (room === p) { mark.visible = frameLines.visible = false; } };
@@ -316,7 +316,7 @@ function outdoors() { // the view in the hidden room goes on for miles, and is w
   camera.updateProjectionMatrix(); if (renderer.xr.isPresenting) renderer.xr.setFoveation(far ? 1 : .5); $('golf').hidden = !golf; $('tip').textContent = golf ? `${round.words()} Pull back from the ball and let go to putt. Click it to go to it.` : room.name === 'rec' ? 'Click the TV to play. Arrow keys, X for A, Z for B, Enter for Start. Escape pauses.' : TIP;
 }
 async function light(i) { // change the lighting, in places that have a dial for it. The light itself is fetched first, which takes a moment the first time
-  const p = room, no = () => p !== room || (busy && (hidden?.has(p.name) || p.setting?.moving)) || i === p.mood || [...jobs].some((j) => j.dial); if (!p.setMood || no()) return;
+  const p = room, no = () => p !== room || (busy && (hidden?.has(p.name) || p.setting?.moving)) || p.hatch?.moving || i === p.mood || [...jobs].some((j) => j.dial); if (!p.setMood || no()) return;
   if (!p.hasLight(i)) { p.wanted = i; const ok = await p.fetchLight(i); if (p.wanted !== i || no()) return; if (!ok) { say('That light won’t come on just now. Try it again in a moment.'); return; } } const blend = p.setMood(i), job = over(calm.matches ? 60 : 900, blend); things.relight(p); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
 }
 // While the bar's floor is being set out another way (src/rearrange.js), nothing else happens. If your seat goes, you find yourself in the nearest new one.
