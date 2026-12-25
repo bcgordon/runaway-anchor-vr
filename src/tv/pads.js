@@ -18,8 +18,26 @@ export function fromTouch(sources) {
   let down = 0; for (const s of sources || []) { const p = s.gamepad; if (!p || s.hand) continue; down |= lean(p.axes[2], p.axes[3]); if (s.handedness === 'right') down |= (on(p, 4) ? A : 0) | (on(p, 5) ? B : 0); if (s.handedness === 'left') down |= (on(p, 4) ? SELECT : 0) | (on(p, 5) ? START : 0); } return down;
 }
 
+// ---- the newer consoles have more buttons. The cross, Select and Start are the same numbers as above, and the rest are:
+export const LOW = 1, WEST = 2, EAST = 256, NORTH = 512, L1 = 1024, R1 = 2048, L2 = 4096, R2 = 8192, L3 = 16384, R3 = 32768; // LOW, EAST, WEST, NORTH: the four on the right by where they are. On the Super NES that is B, A, Y, X, and on the PS1 cross, circle, square, triangle
+export const small = (down) => (down & 0xfc) | (down & A) << 8 | (down & B) >> 1; // the Game Boy has only the first console's eight
+export const turned = (down) => (down & ~(LOW | WEST | EAST | NORTH)) | (down & LOW) << 8 | (down & EAST) >> 8 | (down & WEST) << 8 | (down & NORTH) >> 8; // the same swap as above, for all four
+const PLACES = [LOW, EAST, WEST, NORTH, L1, R1, L2, R2, SELECT, START, L3, R3, UP, DOWN, LEFT, RIGHT], stick = (x = 0, y = 0) => (Math.hypot(x, y) < .12 ? [0, 0] : [x, y]);
+export function fullPad(pad, sticks) { // sticks: whether the game wants the thumbsticks for themselves. Without it the left one is the cross
+  let down = sticks ? 0 : lean(pad.axes[0], pad.axes[1]); PLACES.forEach((b, i) => { if (on(pad, i)) down |= b; });
+  if (pad.mapping !== 'standard') down |= fromPad({ axes: [0, 0, 0, 0, 0, 0, 0, 0, 0, pad.axes[9]], buttons: [], mapping: '' }); return { down, sticks: [...stick(pad.axes[0], pad.axes[1]), ...stick(pad.axes[2], pad.axes[3])] };
+}
+// The headset's own controllers have no cross, so the left thumbstick is both that and itself. Triggers and grips do what is missing.
+export function fullTouch(sources, sticks) {
+  let down = 0, all = [0, 0, 0, 0]; for (const s of sources || []) {
+    const p = s.gamepad; if (!p || s.hand) continue; const right = s.handedness === 'right', [x, y] = stick(p.axes[2], p.axes[3]); if (right) all = [all[0], all[1], x, y]; else all = [x, y, all[2], all[3]]; if (!right || !sticks) down |= lean(p.axes[2], p.axes[3]);
+    (right ? [WEST, R1, 0, R2, LOW, EAST] : [NORTH, L1, 0, L2, SELECT, START]).forEach((b, i) => { if (on(p, i)) down |= b; });
+  } return { down, sticks: all };
+}
+
+const MORE = { KeyX: EAST, KeyZ: LOW, KeyS: NORTH, KeyA: WEST, KeyQ: L1, KeyW: R1, KeyE: L2, KeyR: R2 };
 const KEYS = { ArrowUp: UP, ArrowDown: DOWN, ArrowLeft: LEFT, ArrowRight: RIGHT, KeyX: A, KeyZ: B, Enter: START, ShiftRight: SELECT };
 export function keyboard(target = window, when = () => true) { // when: whether the keys are wanted just now
   // some small controllers pair as a keyboard, so this counts what arrives, too
-  const me = { down: 0, last: '', count: 0 }; target.addEventListener('keydown', (e) => { if (!when() || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, button, a, label')) return; if (!e.repeat) { me.last = e.code || e.key; me.count++; } const b = KEYS[e.code]; if (b) { me.down |= b; e.preventDefault(); } }); target.addEventListener('keyup', (e) => { me.down &= ~(KEYS[e.code] || 0); }); target.addEventListener('blur', () => { me.down = 0; }); return me;
+  const me = { down: 0, full: 0, last: '', count: 0 }; target.addEventListener('keydown', (e) => { if (!when() || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, button, a, label')) return; if (!e.repeat) { me.last = e.code || e.key; me.count++; } const b = KEYS[e.code], m = MORE[e.code] || b; if (m) { me.down |= b || 0; me.full |= m; e.preventDefault(); } }); target.addEventListener('keyup', (e) => { me.down &= ~(KEYS[e.code] || 0); me.full &= ~(MORE[e.code] || KEYS[e.code] || 0); }); target.addEventListener('blur', () => { me.down = me.full = 0; }); return me;
 }
