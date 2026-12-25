@@ -5,7 +5,7 @@ import { Baker } from './baker.js';
 import { outside } from './outside.js';
 import { globe, dome, wheel, goose } from './fixtures.js';
 import { couches, CHEST } from './couches.js';
-import { door } from './doors.js';
+import { door } from './doors.js'; import { stock } from './liquor.js';
 
 // The room itself, in metres: every wall, stool and bottle. No pictures or lettering here (see room.js).
 // After changing anything in this file, run `npm run bake -- bar <mood>` and `npm run bake -- bar <mood> den` for every lighting, so the light matches.
@@ -129,7 +129,7 @@ export function layout(mood = 'whiskey') {
     b.lathe([[0, .002], [r * .9, 0], [r, .012], [r, h * .55], [r, h], [r * .82, h + .022 * s], [.0145 * s, neck], [.0135 * s, top]], sq ? 4 : 12, c, { mat: 'glass', emit: glow, house: true, at });
     b.lathe([[r * 1.025, h * .22], [r * 1.025, h * .74]], sq ? 4 : 12, pick([C.cream, C.cream, 0x1e3f5c, 0xe8d2a4, 0x3a2620]), { at }); b.lathe([[.0165 * s, top - .016], [.0165 * s, top + .02], [0, top + .021]], 9, pick([C.brass, C.iron, 0x7a2a18]), { at });
   };
-  for (const s of [-1, 1]) for (const y of [1.21, 1.635, 2.055, 2.475]) for (let i = 0; i < 7; i++) bottle(s * (2.37 + i * .138) + (rnd() - .5) * .02, y, -3.84 + (rnd() - .5) * .05, y > 2.4 ? .92 : 1.08, .16);
+  stock(b); for (let i = 0; i < 336; i++) rnd(); // BC's own, on the shelves either side of the window. The numbers left out are what used to stand there, so that every bottle after these stays as it was
   for (let x = -3.28; x < 3.3; x += .13 + rnd() * .03) { if (Math.abs(x) > 1.3 || rnd() < .75) bottle(x, .98, -3.56 + (rnd() - .5) * .05, .95 + rnd() * .2, .05); if (Math.abs(x) < 1.65 && Math.abs(x) > .62) bottle(x, 1.2, -3.8, 1 + rnd() * .15, .12); }
 
   // ---------- the bar

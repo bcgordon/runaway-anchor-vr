@@ -11,7 +11,7 @@ import { openWater } from './outside.js';
 import { allRound, throughWindow, pastPortholes, behindAnchor, ridePast, slidePast, inHelmet, overhead } from './sea/life.js';
 import { MENU } from './menu.js'; import { makeDrink } from './drink.js';
 import { honeyed } from './sea/honey.js';
-import * as slabs from './worlds/surfaces.js'; import * as rec from './recpics.js'; import { compactDisc } from './cd.js';
+import * as slabs from './worlds/surfaces.js'; import * as rec from './recpics.js'; import { compactDisc } from './cd.js'; import { liquorLabels } from './liquorpics.js';
 import { lookout } from './sea/lookout.js';
 import { lightAt } from './lightat.js'; import { withLamps, LOW } from './lamps.js'; import * as tiffany from './tiffany.js';
 import { thinned } from './thin.js';
@@ -29,7 +29,7 @@ export const unpacked = () => Object.keys(lights).map((k) => k.slice(8, -4)); //
 export const fetchLights = () => fetchAll([...['shell', 'patio', 'lodge', 'course', 'rec'].map((n) => `${n}@${FIRST}`), ...lampsOf('rec', FIRST)]);
 const once = (f, still = true) => { let v; return () => (v ??= still ? settle(f()) : f()); }; // still: nothing paints on it again, so its canvas can go
 const TEX = {
-  tiffany: once(tiffany.glass), labels: once(rec.labels), panel: once(rec.panel), arcade: once(rec.arcade), paver: once(slabs.paver), brick: once(slabs.brick), plaid: once(slabs.plaid),
+  tiffany: once(tiffany.glass), labels: once(rec.labels), panel: once(rec.panel), arcade: once(rec.arcade), spirits: once(liquorLabels), paver: once(slabs.paver), brick: once(slabs.brick), plaid: once(slabs.plaid),
   top_oym: once(() => playerTop('oym'), false), top_type: once(() => playerTop('type'), false),
   books: once(() => sheet('books'), false), cases: once(() => sheet('cases'), false), spines: once(() => sheet('spines'), false), quilt: once(nk.quilt), print: once(nk.print),
   wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), rug: once(paint.rug), clubRug: once(pic.clubRug), persian: once(pic.persian), carpet: once(pic.carpet), sleeves: once(pic.sleeves, false),
@@ -40,6 +40,7 @@ const SURFACES = { // map: texture. shine: how much of the room it reflects. blu
   wood: { map: 'wood' }, floor: { map: 'floor' }, gloss: { map: 'wood', shine: .16, blur: 2.5 }, velvet: { map: 'velvet' }, leather: { shine: .07 }, hide: { shine: .1, blur: 3 }, plain: {}, glass: { shine: .22 }, brass: { shine: .42 }, metal: { shine: .35 }, anchor: { shine: .1 },
   vinyl: { shine: .16 }, rug: { map: 'rug' }, carpet: { map: 'carpet' }, sleeves: { map: 'sleeves' }, spines: { map: 'spines' }, sand: { map: 'sand' }, bark: { map: 'bark' }, leaf: { both: true }, books: { map: 'books' }, cases: { map: 'cases', shine: .03, blur: 4 }, quilt: { map: 'quilt' }, print: { map: 'print' }, drape: { map: 'velvet', both: true },
   pearl: { shine: .025, blur: 5 }, pale: { shine: .16, blur: 3 }, inlay: { shine: .3, blur: 3 }, paver: { map: 'paver' }, brick: { map: 'brick' }, plaid: { map: 'plaid', both: true }, // the hidden room and its spaces
+  flask: { shine: .12 }, spirits: { map: 'spirits' }, // BC's own bottles in the bar, and their labels: liquor.js
   tiffany: { map: 'tiffany', shine: .05, blur: 2 }, // stained glass
   ebony: { shine: .07, blur: 3 }, // the piano. Black shows every reflection, so it has less than half of what waxed wood has
   shag: {}, panel: { map: 'panel' }, paint: {}, labels: { map: 'labels' }, arcade: { map: 'arcade', shine: .05, blur: 2 }, // the den
