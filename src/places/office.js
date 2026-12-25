@@ -8,7 +8,7 @@ import { instrument, amp, INSTRUMENTS } from '../instruments.js';
 import { typewriter as machine, MACHINES } from '../typewriters.js';
 import * as old from '../oldworld.js';
 import * as tiffany from '../tiffany.js'; import { BRIGHT, SHINE, soft as low } from '../lamps.js';
-import { officeDoor } from '../officedoor.js';
+import { door } from '../doors.js';
 import { grand, BLACK, EB, DECK, SHELF } from '../grand.js';
 import { musicRoom, sideTable, inDome, MIDDLE } from './musicroom.js';
 import { bookTools } from './nookkit.js';
@@ -73,7 +73,7 @@ export function office(mood = 'sunrays') {
 
   // ---- the door end: the door to the bar, and the posters
   b.add(new THREE.CircleGeometry(R, 72).rotateY(Math.PI), hue, { at: [0, CY, Z1 - .01] }); b.add(new THREE.RingGeometry(.1, R, 110, 40).rotateY(Math.PI), hue, { at: [0, CY, Z1 - .015] }); b.span(-2.4, 0, Z1 - .05, 2.4, .92, Z1, 0x5f3b26, { ...W, grain: 'y', step: .16 }); b.span(-2.4, .92, Z1 - .08, 2.4, .97, Z1, K.light, G);
-  officeDoor(kit(0, 0, Z1 - .12, Math.PI), 'office');
+  door(kit(0, 0, Z1 - .12, Math.PI), 'office');
   const wall = spot([0, Z1 - .02, Math.PI]), frame = (o, kind, w, h, lx, y, c = 0x3a2820) => { const p = o.kit(lx, y, 0); for (const s of [-1, 1]) { p(RB(w + .1, .05, .045, .008, 1), [0, s * (h / 2 + .025), .022], c); p(RB(.05, h, .045, .008, 1), [s * (w / 2 + .025), 0, .022], c); } p(new THREE.BoxGeometry(w, h, .012), [0, 0, .006], c); o.pic(kind, w, h, lx, y, .015); };
   // four posters for BC's writing, two each side of the door, each under its own brass light
   for (const [kind, x] of [['dumb', -1.87], ['letters', -1.21], ['enough', 1.21], ['meet', 1.87]]) { const w = .5, h = .75, y = 1.54, top = y + h / 2 + .15; frame(wall, kind, w, h, x, y); const p = wall.kit(x, top, 0), turn = [0, 0, Math.PI / 2]; p(new THREE.CylinderGeometry(.03, .03, .012, 18), [0, 0, .008], K.brass, BR, [Math.PI / 2, 0, 0]); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0, .01), V(0, .07, .07), V(0, .055, .15)]), 12, .008, 7), [0, 0, 0], K.brass, BR); p(new THREE.CylinderGeometry(.017, .017, .36, 12), [0, .046, .155], K.brass, BR, turn); p(new THREE.CylinderGeometry(.011, .011, .32, 10), [0, .033, .157], 0xffe3b4, { emit: shine }, turn); wall.lamp(x, top - .02, .24, 0xffd2a0, .62, { spread: .1 }); }

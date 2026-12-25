@@ -54,9 +54,9 @@ function cushion(w, h, d, r, nx, nz, lift = () => [0, 1], across) {
   return finish(pos, tone, idx, [at(nx >> 1, nz >> 1), [0, 1, 0]]);
 }
 // Where studs go round the foot of a cushion or a box: w by d, at height y.
-const roundabout = (w, d, y, step, r) => { const out = []; for (const [n, f] of [[w, (t) => [t, d / 2, 0, 1]], [w, (t) => [t, -d / 2, 0, -1]], [d, (t) => [w / 2, t, 1, 0]], [d, (t) => [-w / 2, t, -1, 0]]]) for (const [t] of paced([[-n / 2 + .02], [n / 2 - .02]], step)) { const [x, z, nx, nz] = f(t); out.push([x, y, z, nx, 0, nz, r]); } return out; };
+export const roundabout = (w, d, y, step, r) => { const out = []; for (const [n, f] of [[w, (t) => [t, d / 2, 0, 1]], [w, (t) => [t, -d / 2, 0, -1]], [d, (t) => [w / 2, t, 1, 0]], [d, (t) => [-w / 2, t, -1, 0]]]) for (const [t] of paced([[-n / 2 + .02], [n / 2 - .02]], step)) { const [x, z, nx, nz] = f(t); out.push([x, y, z, nx, 0, nz, r]); } return out; };
 // A buttoned top for a cushion: how high it is at each step, and where the buttons go.
-function buttoned(w, h, d, r, a, c, n, deep, crown = 0) { // a and c: how many diamonds across and deep
+export function buttoned(w, h, d, r, a, c, n, deep, crown = 0) { // a and c: how many diamonds across and deep
   const Q = diamonds(n), nx = a * 2 * n, nz = c * 2 * n, at = (i, j) => { const edge = Math.min(i, nx - i, j, nz - j) / n, e = clamp(edge), q = Q.puff(i - nx / 2, j - nz / 2); return [e * deep * (q - .35) + crown * (1 - (2 * i / nx - 1) ** 2) * (1 - (2 * j / nz - 1) ** 2), lerp(1, shade(q), e)]; }, list = [];
   for (let i = n; i < nx; i += n) for (let j = n; j < nz; j += n) if (Q.button(i - nx / 2, j - nz / 2)) list.push([lerp(r - w / 2, w / 2 - r, i / nx), h + at(i, j)[0] + .001, lerp(r - d / 2, d / 2 - r, j / nz), 0, 1, 0]);
   return { geo: cushion(w, h, d, r, nx, nz, at, (i, j) => Q.across(i - nx / 2, j - nz / 2)), list };
