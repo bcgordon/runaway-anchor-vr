@@ -59,6 +59,6 @@ export function lodge(mood = 'whiskey') {
   // small lanterns on the two front corners of the rail
   for (const s of [-1, 1]) { const x = s * (X - .08), z = Z + .08; shipLantern(b, x, 1.3, z, 1.44, .25 + 1.2 * glow, 1); lamp(x - s * .1, 1.34, z + .1, 0xffb866, .34, { spread: .08 }); }
   stand(t, lamp, glow);
-  return { ...t, seats, dial, moods: MOODS, first: 'whiskey', deep: power.deep, ground: (x, z) => Math.abs(x) < X - .4 && z < FACE - .35 && z > Z + .4 ? 0 : null, size: 4, fill: power.fill || [.045, .05, .05], exposure: { whiskey: 1.45, sunrays: 1.05, late: 1.8, last: 1.8, blue: 1.7 }[mood], shine: { eye: [0, 1.6, -.6], amount: .7 },
+  return { ...t, seats, dial, moods: MOODS, deep: power.deep, ground: (x, z) => Math.abs(x) < X - .4 && z < FACE - .35 && z > Z + .4 ? 0 : null, size: 4, fill: power.fill || [.045, .05, .05], exposure: { whiskey: 1.45, sunrays: 1.05, late: 1.8, last: 1.8, blue: 1.7 }[mood], shine: { eye: [0, 1.6, -.6], amount: .7 },
     sun: { dir: SUN[mood].clone().normalize().toArray(), color: power.sunny, soft: .02 }, sky: { low: power.low, high: power.high, sea: power.ground }, doors: [{ to: 'office', at: 'shell', name: 'Back to the office', box: [-.45, 0, FACE - .05, .45, 2.05, FACE + .2] }], spots: { start: [0, 1.9, 0] } };
 }

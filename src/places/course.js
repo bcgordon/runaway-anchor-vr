@@ -131,6 +131,6 @@ export function course(mood = 'whiskey') {
   stand(t, lamp, glow);
   // where you can walk: anywhere dry, but not through the lighthouse or behind the deck's wall
   const tower = toWorld(HOLES[8], 0, 0, TOWER.v), walk = (x, z) => { if (z > 2.45 || Math.hypot(x - tower[0], z - tower[2]) < 1.05) return null; const y = ground(x, z); return y < SEA + .12 ? null : y; };
-  return { ...t, parts, tower: [tower[0], tower[2]], seats: [], dial, moods: MOODS, first: 'whiskey', deep: power.deep, ground: walk, size: 18, fill: power.fill || [.045, .05, .05], exposure: { whiskey: 1.35, sunrays: 1.05, late: 1.9, last: 2.0, blue: 1.8 }[mood], shine: { eye: [0, 1.7, -1.5], amount: .7 },
+  return { ...t, parts, tower: [tower[0], tower[2]], seats: [], dial, moods: MOODS, deep: power.deep, ground: walk, size: 18, fill: power.fill || [.045, .05, .05], exposure: { whiskey: 1.35, sunrays: 1.05, late: 1.9, last: 2.0, blue: 1.8 }[mood], shine: { eye: [0, 1.7, -1.5], amount: .7 },
     sun: { dir: SUN[mood].clone().normalize().toArray(), color: power.sunny, soft: .02 }, sky: { low: power.low, high: power.high, sea: power.ground }, doors: [{ to: 'office', at: 'shell', name: 'Back to the office', box: [-.45, 0, FACE - .05, .45, 2.05, FACE + .2] }], spots: { start: [0, 1.9, 0] } };
 }
