@@ -1,4 +1,4 @@
-import { canvas, texture } from './paint.js';
+import { canvas, texture } from './paint.js'; import { settle } from './lean.js';
 import paper from './decks/paper.jpg'; import stripes from './decks/stripes.jpg'; import logo from './decks/oymlogo.png'; import bc from './decks/sig-bc.png';
 
 // The tops of the two record players, painted the way myStereo draws them (1000 by 740, here at twice the size). players.js cuts the raised pieces out of the same painting.
@@ -11,4 +11,4 @@ const PAINT = {
   oym: (g, { paper, stripes, logo }) => { g.fillStyle = '#efe7d5'; g.fillRect(0, 0, 1000, 740); if (paper) for (let x = 0; x < 1000; x += 600) for (let y = 0; y < 740; y += 260) g.drawImage(paper, x, y, 600, 260); if (stripes) for (let x = 0; x < 1000; x += 157) g.drawImage(stripes, x, 674, 157.5, 66); if (logo) g.drawImage(logo, 735, 470, 240, 81); pill(g, 830, 611, 66, '33⅓', ['#c8432a', '#fff']); pill(g, 910, 611, 50, '45', ['#e2dac6', '#6b6358']); },
 };
 const ART = { oym: { paper, stripes, logo }, type: { bc } };
-export function playerTop(id) { const [c, g] = canvas(2000, 1480), t = texture(c); g.scale(2, 2); PAINT[id](g, {}); (async () => { await document.fonts.load('20px "Special Elite"').catch(() => {}); await document.fonts.load('900 20px Lato').catch(() => {}); const got = Object.fromEntries(await Promise.all(Object.entries(ART[id]).map(async ([k, s]) => [k, await load(s)]))); PAINT[id](g, got); t.needsUpdate = true; })(); return t; }
+export function playerTop(id) { const [c, g] = canvas(2000, 1480), t = texture(c); g.scale(2, 2); PAINT[id](g, {}); (async () => { await document.fonts.load('20px "Special Elite"').catch(() => {}); await document.fonts.load('900 20px Lato').catch(() => {}); const got = Object.fromEntries(await Promise.all(Object.entries(ART[id]).map(async ([k, s]) => [k, await load(s)]))); PAINT[id](g, got); t.needsUpdate = true; settle(t); })(); return t; }
