@@ -1,4 +1,4 @@
-// Where you can lie down. Every seat of a couch points to the same one of these: { y: how high the cushions are, foot: the floor you lie over, if it isn't 0, ends }.
+// Where you can lie down. Every seat of a couch, or a bed, points to the same one of these: { y: how high the cushions are, foot: the floor you lie over, if it isn't 0, ends }.
 // An end: where your eyes go (x, z), which way your feet point (feet) and which way you look if you aren't really lying down (look), the arm or pillow you press (hit), and the outline shown while you point at it (mid, len).
 export const LAID = .3; // from the top of the cushions to the eyes of whoever is lying on them, a pillow under their head
 
@@ -14,6 +14,11 @@ export function couch(x, z, face, w, y, out = .24) {
 export function ring(r, y, foot, pillows) {
   const on = (a, q = r) => [Math.sin(a) * q, Math.cos(a) * q];
   return { y, foot, ends: pillows.map(([a, s]) => { const [x, z] = on(a + s * .06), [fx, fz] = on(a + s * .95), feet = Math.atan2(x - fx, z - fz), [px, pz] = on(a, r + .27); return { x, z, feet, look: between(feet, a, FRONT), hit: { p: [px, y + .19, pz], size: [.42, .38, .26], ry: a }, mid: [(x + fx) / 2, (z + fz) / 2], len: Math.hypot(x - fx, z - fz) }; }) };
+}
+
+// A bed that runs from side to side, with pillows at either end. face: the way you half turn, such as to a window. heads: [x, z, the pillows you press: x0, y0, z0, x1, y1, z1]
+export function bed(y, face, heads) {
+  return { y, ends: heads.map(([x, z, [a, b, c, d, e, f]]) => { const s = Math.sign(x), feet = s * Math.PI / 2, len = 1.6; return { x, z, feet, look: between(feet, face, FRONT), hit: { p: [(a + d) / 2, (b + e) / 2, (c + f) / 2], size: [d - a, e - b, f - c], ry: 0 }, mid: [x + s * (.2 - len / 2), z], len }; }) };
 }
 
 // The end for you: the nearest, or if you have really lain down, the one that puts your feet where they are.
