@@ -61,5 +61,5 @@ const SHEET = {
 };
 export const sheets = [];
 const SIZE = { books: [SHEETS.books.W, SHEETS.books.H], cases: [SHEETS.cases.W, SHEETS.cases.H], spines: [4096, 1024] }, shown = [];
-export const sheet = (name) => { const [c, g] = canvas(...SIZE[name]), t = texture(c), draw = () => { [c.width, c.height] = SIZE[name]; settle(t); g.fillStyle = '#17120e'; g.fillRect(0, 0, c.width, c.height); SHEET[name](g, c); t.needsUpdate = true; }; draw(); shown.push(draw); sheets.push(t); return t; };
+export const sheet = (name) => { const [c, g] = canvas(...SIZE[name]), t = texture(c), draw = () => { [c.width, c.height] = SIZE[name]; settle(t); g.fillStyle = '#17120e'; g.fillRect(0, 0, c.width, c.height); SHEET[name](g, c); t.needsUpdate = true; }; t.userData.tall = c.height; draw(); shown.push(draw); sheets.push(t); return t; };
 onShelf(() => shown.forEach((f) => f()));
