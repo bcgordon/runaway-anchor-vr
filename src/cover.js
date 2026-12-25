@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { canvas, texture } from './paint.js';
+import { canvas, texture } from './paint.js'; import { settle } from './lean.js';
 import { memory } from './link.js';
 import { COVER } from './layout.js';
 import { door, press } from './sounds.js';
@@ -11,7 +11,7 @@ const kept = memory('runaway-anchor-cover'), MS = 2400, gentle = (t) => t * t * 
 export function cover(place, picture, { say, over, calm, hide, done }) {
   const { x, z, w, y0, y1, rise, picture: q, lamp: at } = COVER, { cover: wall, sconce } = place.pieces;
   const hang = (map, W, H, y, o = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({ map, ...o })); m.position.set(x + .03, y, z); m.rotation.y = Math.PI / 2; wall.add(m); return m; }, art = []; // always bright: it has its own light
-  { const [c, g] = canvas(1024, 1536); g.drawImage(picture, 0, 0, 1024, 1536); art.push(hang(texture(c), q.w, q.h, q.y)); }
+  { const [c, g] = canvas(1024, 1536); g.drawImage(picture, 0, 0, 1024, 1536); art.push(hang(settle(texture(c)), q.w, q.h, q.y)); }
 
   const box = (geo, kind, data) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ visible: false })); m.userData = { kind, ...data }; place.group.add(m); return m; };
   const size = new THREE.Vector3(.28, .36, .26), lamp = box(new THREE.BoxGeometry(...size), 'cover', { size }); lamp.position.set(at[0] + .13, at[1] + .11, at[2]); place.hits.push(lamp);

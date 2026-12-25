@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { canvas, texture } from './paint.js';
+import { canvas, texture } from './paint.js'; import { settle } from './lean.js';
 
 // The Rec Room is underground, so its window is a pretend one: four little worlds built behind the glass, one shown at a time.
 // They are real shapes standing at real distances, so they shift as you move your head. Nothing here is lit by the room: every corner's colour is worked out once, below.
@@ -48,11 +48,11 @@ function limb(points, seg = 18, n = 9) {
 function mall() {
   const all = new THREE.Group(), rnd = luck(1994), ticks = [], TEAL = 0x18a8a0, PINK = 0xf0508a, PURPLE = 0x6a48b0, YELLOW = 0xf8cc3a, WHITE = 0xf4f0ea, m = new Model({ sun: V(.25, .9, .5), light: 0xfff0e0, shade: 0x8c86a8 }), LOW = -4.6, HIGH = -1.4, W = 4.4, S = 6.6, END = -31;
   // a flat picture, standing in the scene
-  const board = (w, h, x, y, z, ry, paint, px = 128, o = {}) => { const [c, g] = canvas(Math.round(w * px), Math.round(h * px)); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = g.lineCap = 'round'; paint(g, c.width, c.height); const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: texture(c), ...o })); b.position.set(x, y, z); b.rotation.y = ry; all.add(b); return b; };
+  const board = (w, h, x, y, z, ry, paint, px = 128, o = {}) => { const [c, g] = canvas(Math.round(w * px), Math.round(h * px)); g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = g.lineCap = 'round'; paint(g, c.width, c.height); const b = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: settle(texture(c)), ...o })); b.position.set(x, y, z); b.rotation.y = ry; all.add(b); return b; };
   const squiggle = (g, x, y, s, a, c, w = 7) => { g.save(); g.translate(x, y); g.rotate(a); g.strokeStyle = c; g.lineWidth = w; g.beginPath(); for (let i = 0; i <= 24; i++) g.lineTo((i / 24 - .5) * s, Math.sin(i / 24 * TAU * 2) * s * .13); g.stroke(); g.restore(); };
   const confetti = (g, W1, H1, n, ink, k = 1) => { for (let i = 0; i < n; i++) { const x = rnd() * W1, y = rnd() * H1, a = rnd() * TAU, c = ink[i % ink.length], s = (26 + rnd() * 26) * k; g.save(); if (i % 4 === 0) squiggle(g, x, y, s * 2, a, c, 7 * k); else { g.translate(x, y); g.rotate(a); g.fillStyle = g.strokeStyle = c; g.lineWidth = 6 * k; g.beginPath(); if (i % 4 === 1) { g.moveTo(0, -s * .55); g.lineTo(s * .55, s * .4); g.lineTo(-s * .55, s * .4); g.closePath(); i % 8 === 1 ? g.fill() : g.stroke(); } else if (i % 4 === 2) { g.arc(0, 0, s * .38, 0, 7); i % 8 === 2 ? g.fill() : g.stroke(); } else for (let q = -1; q < 2; q++) { g.moveTo(-s * .5, q * s * .28); g.lineTo(s * .5, q * s * .28); } if (i % 4 === 3) g.stroke(); } g.restore(); } };
   // the floors: pale tiles strewn with shapes, and the glass roof on pink arches
-  const [fc, fg] = canvas(1024, 1024); fg.fillStyle = '#efe4e0'; fg.fillRect(0, 0, 1024, 1024); fg.fillStyle = '#a8dcd6'; for (let i = 0; i < 16; i++) if ((i + (i >> 2)) % 2) fg.fillRect((i % 4) * 256, (i >> 2) * 256, 256, 256); confetti(fg, 1024, 1024, 44, ['#ee4f8c', '#5a3da6', '#f5bf2a', '#12928c']); const tiles = texture(fc, true);
+  const [fc, fg] = canvas(1024, 1024); fg.fillStyle = '#efe4e0'; fg.fillRect(0, 0, 1024, 1024); fg.fillStyle = '#a8dcd6'; for (let i = 0; i < 16; i++) if ((i + (i >> 2)) % 2) fg.fillRect((i % 4) * 256, (i >> 2) * 256, 256, 256); confetti(fg, 1024, 1024, 44, ['#ee4f8c', '#5a3da6', '#f5bf2a', '#12928c']); const tiles = settle(texture(fc, true));
   const slab = (x0, x1, z0, z1, y) => { const g = new THREE.PlaneGeometry(x1 - x0, z0 - z1).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, y, (z0 + z1) / 2), u = g.attributes.uv, P = g.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, P.getX(i) / 5, P.getZ(i) / 5); all.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tiles, color: y > -3 ? 0xffffff : 0xe4dcec }))); };
   slab(-S, S, -.5, END, LOW); slab(-S, -W, -1, END, HIGH); slab(W, S, -1, END, HIGH); slab(-W, W, END + 4.5, END, HIGH);
   all.add(sky([[-1, 0x6a4ab0], [0, 0xf8a0b8], [.25, 0xb890e0], [.6, 0x6a8ae8], [1, 0x4a6ad8]]));

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { canvas, texture } from './paint.js';
+import { canvas, texture } from './paint.js'; import { settle } from './lean.js';
 import { heap } from './cheer.js';
 
 // A framed photograph on the bar's side wall, by the office door, with a brass label under it and a picture light over it. It is not in the baked light, so it can change or move without a bake.
@@ -11,9 +11,9 @@ const MAT = .06, FOOT = .125, RAIL = .045, WOOD = 0x4a2a1b, DARK = 0x2c1810, BRA
 function plate(text) { // engraved brass
   const [c, g] = canvas(1024, 192), q = g.createLinearGradient(0, 0, 1024, 192); for (const [t, k] of [[0, '#c98f30'], [.3, '#f3cf7a'], [.55, '#dda743'], [.8, '#f0c868'], [1, '#c08628']]) q.addColorStop(t, k); g.fillStyle = q; g.fillRect(0, 0, 1024, 192);
   g.strokeStyle = 'rgba(74,44,10,.75)'; g.lineWidth = 5; g.strokeRect(17, 17, 990, 158); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '400 120px "Diplomata SC"'; const k = Math.min(1, 900 / g.measureText(text).width); g.font = `400 ${120 * k}px "Diplomata SC"`;
-  g.fillStyle = 'rgba(255,240,196,.8)'; g.fillText(text, 513, 103); g.fillStyle = '#3a2008'; g.fillText(text, 511, 99); return texture(c);
+  g.fillStyle = 'rgba(255,240,196,.8)'; g.fillText(text, 513, 103); g.fillStyle = '#3a2008'; g.fillText(text, 511, 99); return settle(texture(c));
 }
-function pool() { const [c, g] = canvas(256, 256), q = g.createRadialGradient(128, 104, 6, 128, 128, 126); for (const [t, a] of [[0, .55], [.4, .26], [.75, .07], [1, 0]]) q.addColorStop(t, `rgba(255,190,110,${a})`); g.fillStyle = q; g.fillRect(0, 0, 256, 256); return texture(c); } // the light it throws on the wall
+function pool() { const [c, g] = canvas(256, 256), q = g.createRadialGradient(128, 104, 6, 128, 128, 126); for (const [t, a] of [[0, .55], [.4, .26], [.75, .07], [1, 0]]) q.addColorStop(t, `rgba(255,190,110,${a})`); g.fillStyle = q; g.fillRect(0, 0, 256, 256); return settle(texture(c)); } // the light it throws on the wall
 
 export function framed(place, images) {
   const at = HUNG[place.name]; if (!at) return null; const { size: s } = at, g = new THREE.Group(), w = s + MAT * 2, y0 = -s / 2 - FOOT, y1 = s / 2 + MAT, h = y1 - y0, mid = (y0 + y1) / 2; g.position.set(...at.p); g.rotation.y = at.ry; place.group.add(g);
