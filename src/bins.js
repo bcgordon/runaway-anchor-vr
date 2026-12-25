@@ -8,7 +8,7 @@ import { MIDDLE } from './places/musicroom.js';
 // [x, z, kind]. kind: 'stave' is walnut with brass hoops, 'leather' goes with the office furniture, and 'cask' is weathered wood, for out of doors.
 const door = [[-1.12, 2.44, 'cask']]; // the hidden room and what it turns into share the wall with the way out
 const STAND = {
-  island: [[1.5, 2.52, 'cask']], landing: [[-1.92, -.72, 'stave']], bar: [[-1.04, 4.7, 'stave'], [3.72, -1.72, 'stave']], pit: [[-.8, 3.72, 'stave']],
+  island: [[-3.9, 11.9, 'cask']], landing: [[-1.92, -.72, 'stave']], bar: [[-1.04, 4.7, 'stave'], [3.72, -1.72, 'stave']], pit: [[-.8, 3.72, 'stave']],
   office: [[1.12, 2.13, 'leather'], [1.42, MIDDLE + 2.48, 'leather']], // the office, and the Music Room
   berth: [[-.76, 1.44, 'stave']], well: [[-.72, 1.1, 'stave']], shell: [[-1.12, 2.3, 'stave']], patio: door, lodge: door, course: door,
 };

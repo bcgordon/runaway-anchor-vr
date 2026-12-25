@@ -19,7 +19,7 @@ const AIR = {
   berth: { ...indoors, inside: (x, y, z, p) => p.ground(x, z) !== null && y < 2.2 },
   well: { ...indoors, inside: (x, y, z) => hyp(x, z) < 1.35 && y < 6.7 },
   shell: { ...indoors, inside: (x, y, z) => hyp(x, z) < 2.55 && y < 3.3 },
-  island: { ...out, pace: (x, y, z) => Math.min(12, 4.5 + .16 * hyp(x, y, z)), floor: (x, z, p) => Math.max(0, p.ground(x, z) ?? 0), inside: (x, y, z) => hyp(x, z) < 45 && y < 26 },
+  island: { ...out, reach: 29, top: 20, pace: (x, y, z) => Math.min(14, 4.5 + .16 * hyp(x, y, z)), floor: (x, z, p, y) => Math.max(0, p.def.under(x, z, y)), inside: (x, y, z) => hyp(x, z) < 75 && y < 34 }, // floor's y: how high your feet are, because here one floor can be over another
   course: { ...out, low: -.6, pace: (x, y, z) => Math.min(14, 4.5 + .16 * hyp(x, y, z)), floor: (x, z, p) => p.ground(x, z) ?? p.world.far.floor(x, z), inside: (x, y, z) => hyp(x, z + 12) < 75 && y < 32 && !(Math.abs(x) < 3.8 && z > 2.65 && z < 11.1 && y < 5.1) }, // the clubhouse is an empty shell
   patio: { ...out, low: -.5, wide: true, pace: (x, y, z) => Math.min(45, 5 + .2 * hyp(x, y, z)), floor: (x, z, p) => p.ground(x, z) ?? -92, inside: (x, y, z) => Math.abs(x) < 800 && z > -1500 && z < 120 && y < 420 && !(Math.abs(x) < 4.5 && z > 2.65 && z < 5 && y > -.7 && y < 3.75) },
   lodge: { ...out, low: -.5, wide: true, pace: (x, y, z) => Math.min(75, 5 + .2 * hyp(x, y, z)), floor: (x, z, p) => p.ground(x, z) ?? Math.max(-234, height(x, z)) + (.2 + 2.8 * THREE.MathUtils.smoothstep(hyp(x, z), 10, 40)), inside: (x, y, z) => hyp(x, z) < 2400 && y < 900 && !(Math.abs(x) < 4.6 && z > -3.6 && z < 9.95 && (y < 0 || (z > 2.65 && y < 6.7 - .4 * Math.max(0, z - 6.4)))) }, // not under the deck, nor through the lodge
@@ -29,9 +29,9 @@ const AIR = {
 // What moves is left out (doors have their own say, in p.blocks). What is only there when the floor is set out one way is kept apart, by the name of that way.
 const STILL = ['dome', 'shut', 'desk'], BEYOND = /^(sea bed|lookout|next door)/;
 export function feel(p) {
-  const { cell, low } = AIR[p.name] || {}; if (!cell) return null; const plans = p.def.plans || [], moves = new Set(Object.entries(p.pieces).filter(([k]) => !STILL.includes(k)).map(([, o]) => o)), all = {}, box = new THREE.Box3(), v = new THREE.Vector3();
+  const { cell, low, reach, top = 14 } = AIR[p.name] || {}; if (!cell) return null; const plans = p.def.plans || [], moves = new Set(Object.entries(p.pieces).filter(([k]) => !STILL.includes(k)).map(([, o]) => o)), all = {}, box = new THREE.Box3(), v = new THREE.Vector3();
   p.group.updateMatrixWorld(true); const back = p.group.matrixWorld.clone().invert(), m = new THREE.Matrix4(), found = []; (function look(o) { const set = plans.find((s) => o.name.startsWith(`${s}:`)) || ''; if (moves.has(o) || o.userData.whole || (!o.visible && !set && o !== p.group)) return; if (o.isMesh && !o.isInstancedMesh && o.name && !BEYOND.test(o.name) && o.material.visible !== false) { found.push([o, set]); if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(m.multiplyMatrices(back, o.matrixWorld))); } o.children.forEach(look); })(p.group);
-  const far = cell > .1 ? 24 : 12, x0 = Math.max(-far, box.min.x) - cell, z0 = Math.max(-far * 2, box.min.z) - cell, y0 = low, nx = Math.ceil((Math.min(far, box.max.x) - x0) / cell) + 1, nz = Math.ceil((Math.min(far, box.max.z) - z0) / cell) + 1, ny = Math.ceil((Math.min(14, box.max.y) - y0) / cell) + 1;
+  const far = reach || (cell > .1 ? 24 : 12), x0 = Math.max(-far, box.min.x) - cell, z0 = Math.max(-far * 2, box.min.z) - cell, y0 = low, nx = Math.ceil((Math.min(far, box.max.x) - x0) / cell) + 1, nz = Math.ceil((Math.min(far, box.max.z) - z0) / cell) + 1, ny = Math.ceil((Math.min(top, box.max.y) - y0) / cell) + 1;
   const near = .14, been = new Uint8Array(nx * ny * nz), drop = (into, ax, ay, az, bx, by, bz, cx, cy, cz, n) => {
     const hi = Math.max(ay, by, cy); if (hi < y0 - near) return; const lx = Math.min(ax, bx, cx), ly = Math.min(ay, by, cy), lz = Math.min(az, bz, cz), hx = Math.max(ax, bx, cx), hz = Math.max(az, bz, cz);
     if (n < 7 && Math.max(hx - lx, hi - ly, hz - lz) > cell * 2) { const px = (ax + bx) / 2, py = (ay + by) / 2, pz = (az + bz) / 2, qx = (bx + cx) / 2, qy = (by + cy) / 2, qz = (bz + cz) / 2, rx = (cx + ax) / 2, ry = (cy + ay) / 2, rz = (cz + az) / 2; drop(into, ax, ay, az, px, py, pz, rx, ry, rz, n + 1); drop(into, px, py, pz, bx, by, bz, qx, qy, qz, n + 1); drop(into, rx, ry, rz, qx, qy, qz, cx, cy, cz, n + 1); drop(into, px, py, pz, qx, qy, qz, rx, ry, rz, n + 1); return; }
@@ -40,7 +40,7 @@ export function feel(p) {
   };
   for (const [o, set] of found.sort((a, b) => (a[1] < b[1] ? -1 : 1))) { if (!all[set]) been.fill(0); const into = all[set] ||= new Uint8Array(nx * ny * nz), P = o.geometry.attributes.position, I = o.geometry.index, n = P.count, at = new Float32Array(n * 3); m.multiplyMatrices(back, o.matrixWorld); for (let i = 0; i < n; i++) v.fromBufferAttribute(P, i).applyMatrix4(m).toArray(at, i * 3);
     for (let i = 0, to = I ? I.count : n; i < to; i += 3) { const a = (I ? I.array[i] : i) * 3, b = (I ? I.array[i + 1] : i + 1) * 3, c = (I ? I.array[i + 2] : i + 2) * 3; drop(into, at[a], at[a + 1], at[a + 2], at[b], at[b + 1], at[b + 2], at[c], at[c + 1], at[c + 2], 0); } }
-  return (q) => { const i = Math.floor((q.x - x0) / cell), j = Math.floor((q.y - y0) / cell), k = Math.floor((q.z - z0) / cell); if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return false; const o = (i * ny + j) * nz + k; return !!(all['']?.[o] || all[p.setting?.plan]?.[o]); };
+  return (q) => { const i = Math.floor((q.x - x0) / cell), j = Math.floor((q.y - y0) / cell), k = Math.floor((q.z - z0) / cell); if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return false; const o = (i * ny + j) * nz + k; return !!(all['']?.[o] || all[p.setting?.plan ?? p.plan]?.[o]); };
 }
 
 const holds = ([a, b, c, d, e, f], p, m) => p.x > a - m && p.x < d + m && p.y > b - m && p.y < e + m && p.z > c - m && p.z < f + m;
@@ -49,18 +49,18 @@ const holds = ([a, b, c, d, e, f], p, m) => p.x > a - m && p.x < d + m && p.y > 
 export function flight(me) {
   const { rig, camera } = me, head = new THREE.Vector3(), look = new THREE.Vector3(), want = new THREE.Vector3(), v = new THREE.Vector3(), to = new THREE.Vector3(), step = new THREE.Vector3(), safe = new THREE.Vector3(), over = new THREE.Vector3();
   let on = false, hand = null, lift = 0, sinking = false, coming = null, speed = 0; // hand: whose thumbstick flies you. lift: how much of the take-off is still to come. coming: on the way down
-  const air = () => AIR[me.room.name], eyes = () => camera.getWorldPosition(head), foot = () => air().floor(head.x, head.z, me.room);
+  const air = () => AIR[me.room.name], eyes = () => { const { feet } = me.room.def; if (feet) feet.y = rig.position.y; return camera.getWorldPosition(head); }, /* feet: which floor you mean, where one is over another */ foot = () => air().floor(head.x, head.z, me.room, rig.position.y);
   const inside = (p) => air().inside(p.x, p.y, p.z, me.room);
   function clear(p, from) { // can your eyes go here? What they are already inside of, you can always leave
     const a = air(), { blocks, solids } = me.room, thing = (q) => holds(q, p, NEAR) && !holds(q, from, NEAR);
     if (!inside(p) && (inside(from) || p.distanceTo(safe) >= from.distanceTo(safe))) return false;
     if (blocks.some(thing) || (me.room.felt?.(p) && !me.room.felt(from)) || (a.wide && me.room.world.far.solid(p, from))) return false;
-    const low = LOW + a.floor(p.x, p.z, me.room); return p.y > low || !solids.some(([x0, z0, x1, z1]) => thing([x0, -9, z0, x1, low, z1]));
+    const low = LOW + a.floor(p.x, p.z, me.room, p.y - 1.3); return p.y > low || !solids.some(([x0, z0, x1, z1]) => thing([x0, -9, z0, x1, low, z1]));
   }
   // A move that runs into something slides along it: over a little to either side, down under a sloping ceiling, or up over a roof. Where the floor is higher (gap), there has to be room to be lifted onto it.
   const TURNS = [0, .4, -.4, .8, -.8, 1.2, -1.2], UP = new THREE.Vector3(0, 1, 0);
   function move(d) {
-    const flat = hyp(d.x, d.z); for (const a of flat > 1e-6 ? TURNS : [0]) for (const y of [d.y, d.y - flat * .7, 0, flat * .7]) { step.set(d.x, 0, d.z).applyAxisAngle(UP, a).multiplyScalar(Math.cos(a)); step.y = y; to.copy(head).add(step); const gap = air().floor(to.x, to.z, me.room) - rig.position.y - step.y; if (clear(to, head) && (gap <= 0 || clear(over.copy(to).setY(to.y + gap), head))) { rig.position.add(step); head.copy(to); if (inside(head)) safe.copy(head); return true; } } return false;
+    const flat = hyp(d.x, d.z); for (const a of flat > 1e-6 ? TURNS : [0]) for (const y of [d.y, d.y - flat * .7, 0, flat * .7]) { step.set(d.x, 0, d.z).applyAxisAngle(UP, a).multiplyScalar(Math.cos(a)); step.y = y; to.copy(head).add(step); const gap = air().floor(to.x, to.z, me.room, rig.position.y + step.y) - rig.position.y - step.y; if (clear(to, head) && (gap <= 0 || clear(over.copy(to).setY(to.y + gap), head))) { rig.position.add(step); head.copy(to); if (inside(head)) safe.copy(head); return true; } } return false;
   }
   function takeOff(h = null) {
     if (on || me.busy || !air()) return false; eyes(); safe.copy(head); if (!inside(head)) { const [x, z] = me.nearest(head.x, head.z) || me.room.spots.start; safe.set(x, foot() + 1.3, z); }

@@ -4,8 +4,9 @@ import { nookTools } from './nookkit.js';
 import { SHEETS, COUNT } from '../shelving.js';
 import { captainsChair } from '../oldworld.js';
 import { harbour } from './ride.js';
+import { shore, HATCH } from './island.js';
 
-// The way down: a rabbit hole under the big tree, with books and lamps on its walls, and then a slide.
+// The way down: a rabbit hole under the island's hatch, with books and lamps on its walls, and then a slide.
 // The slide goes through the earth and the rock the island is made of, comes out of its side into a glass tube, and ends at the lobby at the island's foot.
 // You sit in a chair that moves along `way`, and it only ever moves: it never turns or tips, since being turned while you sit still is what makes people ill.
 // After a change here, run `npm run bake -- burrow`.
@@ -89,7 +90,9 @@ export function burrow() {
   for (let i = 0; i < 9; i++) hoop(lerp(OUT + .1, LONG - .02, (i / 8) ** .93), TUNNEL + .02, .045); for (const a of [.62, -.62, 1.62, -1.62]) { const pts = []; for (let i = 0; i <= 24; i++) { const f = frame(lerp(OUT, LONG, i / 24)); pts.push(f.p.addScaledVector(f.U, Math.cos(a) * TUNNEL).addScaledVector(f.R, Math.sin(a) * TUNNEL)); } b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .018, 5), K.brass, S); }
   // the island, from the waterline to the sea bed: a mountain. Two ridges run out from it, one down each side of the slide, so that you see it without looking back
   { const na = 150, nd = 60, pos = [], idx = [], cut = new Set(), kept = new Set(), TOP = -.2, FOOT = BED - 2.2, bump = (a, u) => 1 + .05 * Math.sin(a * 7 + u * 9) + .035 * Math.sin(a * 13 - u * 17) + .02 * Math.sin(a * 23 + u * 31), ridge = (a, m, w) => Math.exp(-(((a - m) / w) ** 2));
-    const reach = (a, u) => (8.9 + 1.2 * u + 7 * u ** 2.2 * (1 - ridge(a, 0, .62)) + 13 * ridge(a, .98, .34) * u ** .85 + 9.5 * ridge(a, -1.12, .36) * u ** 1.1) * bump(a, u), mouth = frame(OUT).p, q = V();
+    // At the waterline it is as wide as the island on top, seen from the hatch. That is behind you, and to the sides. Ahead it draws in quickly under the beach, so that the way out is clear. The slide sets off towards the landing beach, so straight ahead here (-z) is +z on the island
+    const wide = Array.from({ length: na + 1 }, (_, j) => { const a = (j / na * 2 - 1) * PI; let r = 6; while (r < 40 && Math.hypot(HATCH[0] - Math.sin(a) * r, HATCH[1] + Math.cos(a) * r) < shore(Math.atan2(HATCH[0] - Math.sin(a) * r, HATCH[1] + Math.cos(a) * r))) r += .1; return r; }), beach = (a) => { const f = (a / PI + 1) / 2 * na, i = Math.max(0, Math.min(na - 1, Math.floor(f))); return lerp(wide[i], wide[i + 1], f - i); };
+    const old = (a, u) => 8.9 + 1.2 * u + 7 * u ** 2.2 * (1 - ridge(a, 0, .62)) + 13 * ridge(a, .98, .34) * u ** .85 + 9.5 * ridge(a, -1.12, .36) * u ** 1.1, reach = (a, u) => { const r = old(a, u); return (r + Math.max(0, beach(a) * (1 + .1 * u) - r) * lerp(1 - sstep(u, .04, .48), 1, sstep(Math.abs(a), .8, 1.55))) * bump(a, u); }, mouth = frame(OUT).p, q = V();
     for (let i = 0; i <= nd; i++) for (let j = 0; j <= na; j++) { const u = i / nd, a = (j / na * 2 - 1) * PI, r = reach(a, u); pos.push(Math.sin(a) * r, lerp(TOP, FOOT, u) + .25 * Math.sin(a * 11 + u * 14), -Math.cos(a) * r); }
     for (let i = 0; i < nd; i++) for (let j = 0; j < na; j++) { const A = i * (na + 1) + j, B = A + na + 1; for (const tri of [[A, A + 1, B], [B, A + 1, B + 1]]) { q.set(0, 0, 0); for (const k of tri) q.add(V(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2])); q.divideScalar(3); let near = 99; for (let s = -.5; s <= .9; s += .1) near = Math.min(near, q.distanceTo(frame(OUT + s).p)); for (const k of tri) (near > TUNNEL + .28 ? kept : cut).add(k); if (near > TUNNEL + .28) idx.push(...tri); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const pale = C(0xcdb98a), rock = C(0x6f8482), moss = C(0x5f9a6c), deepRock = C(0x4a6870); b.add(faceted(g), (x, y, z, ny) => { const k = (y - FOOT) / (TOP - FOOT); return mix(mix(mix(deepRock, rock, k * 1.6), moss, (ny - .25) * 1.5), pale, Math.max((k - .86) * 7, (.2 - k) * 5 * Math.max(0, ny))); }, S);

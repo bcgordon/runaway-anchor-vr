@@ -15,13 +15,14 @@ import * as slabs from './worlds/surfaces.js';
 import { lookout } from './sea/lookout.js';
 import { lightAt } from './lightat.js';
 import { thinned } from './thin.js';
+import { sundown } from './sundown.js';
 
 // Puts a place on screen: shapes from places/, light from light/, pictures from paint.js and pictures.js.
 const packed = import.meta.glob(['./light/*.bin', '!./light/{shell,patio,lodge,course,bar-den}@*.bin'], { query: '?inline', import: 'default', eager: true }), lights = {};
 const apart = import.meta.glob('./light/{shell,patio,lodge,course,bar-den}@*.bin', { query: '?url', import: 'default', eager: true }); // the hidden room's, and the bar's with the couches out, fetched after the rest so the island isn't kept waiting
 // The light files are gzipped, which more than halves the download. Open them all before building anything.
 const unzip = async (stream) => new Uint8Array(await new Response(stream.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
-export const openLights = () => Promise.all(Object.entries(packed).map(async ([k, data]) => { lights[k] = await unzip(new Blob([Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0))]).stream()); }));
+export const openLights = () => Promise.all(Object.entries(packed).map(async ([k, data]) => { lights[k] = await unzip(new Blob([Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0))]).stream()); })).then(() => { for (const k in lights) { const m = /^(.*)-near\.bin$/.exec(k); if (m) { const a = lights[`${m[1]}.bin`], b = lights[k]; for (let i = 0; i < b.length; i++) b[i] += a[i]; } } }); // `-near`: only what differs from the first way the place is set out
 export const fetchLights = () => Promise.all(Object.entries(apart).map(async ([k, url]) => { const r = await fetch(url); if (!r.ok) throw new Error(`${k}: ${r.status}`); lights[k] = await unzip(r.body); }));
 const once = (f) => { let v; return () => (v ??= f()); };
 const TEX = {
@@ -80,12 +81,13 @@ const drawn = {};
 export function buildPlace(name, images) {
   const def = PLACES[name](), parts = def.b.merge(), group = new THREE.Group(), shiny = [], pieces = {}, tick = [], gloss = [];
   group.name = name;
-  const read = (mood, plan) => lights[`./light/${name}${plan && plan !== def.plans[0] ? '-' + plan : ''}${mood ? '@' + mood : ''}.bin`], sets = {}, moods = def.moods && Object.keys(def.moods), first = def.first ? moods.indexOf(def.first) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
+  const read = (mood, plan) => lights[`./light/${name}${plan && plan !== def.plans[0] ? '-' + (moods ? plan : 'near') : ''}${mood ? '@' + mood : ''}.bin`], sets = {}, moods = def.moods && Object.keys(def.moods), first = def.first ? moods.indexOf(def.first) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
   const buffed = (piece, surface) => { const k = def.parts?.[piece]?.shine; return k?.[surface] ?? (typeof k === 'number' ? k : def.shine.amount ?? 1); }; // how much of its polish a surface has here: a piece can have its own, for everything or by surface
+  const after = def.plans && !moods && read(undefined, def.plans[1]); // what is only there set out the second way has its light from that
   for (const key of Object.keys(parts)) {
     if (key === 'ghost') continue; // only there to throw light
     const p = parts[key], g = new THREE.BufferGeometry(), col = new Uint16Array(p.pos.length), front = key.includes(':') ? key.split(':')[0] : null, set = def.plans?.includes(front) ? front : null, piece = set ? null : front, surface = key.split(':').at(-1), s = SURFACES[surface];
-    for (let i = 0; i < col.length; i++) col[i] = linear[light[at + i]]; const tones = new THREE.BufferAttribute(col, 3, true); lit.push([col, at, tones]); at += col.length;
+    const own = after && set === def.plans[1] ? after : light; for (let i = 0; i < col.length; i++) col[i] = linear[own[at + i]]; const tones = new THREE.BufferAttribute(col, 3, true); lit.push([col, at, tones, set]); at += col.length;
     g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3)); g.setAttribute('color', tones); if (s.map) g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2)); if (s.shine) g.setAttribute('normal', new THREE.BufferAttribute(p.nor, 3)); g.setIndex(new THREE.BufferAttribute(p.idx, 1));
     const map = surface === 'rug' ? { pit: 'clubRug', office: 'persian' }[name] || 'rug' : s.map, m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, map: map ? TEX[map]() : null, side: s.both ? THREE.DoubleSide : THREE.FrontSide })); m.name = key; if (key === 'plain' && def.pics?.some((q) => q.view)) pierce(m.material, def.pics.filter((q) => q.view)); if (s.shine) shiny.push([m.material, s.shine * (buffed(piece, surface)), s.blur || 3.5, ['flap', 'wheel'].includes(piece) || def.parts?.[piece]?.shine ? { eye: def.shine.eye } : def.shine]); // a hidden door swings out of the room, and the Music Room lies beyond it, so their reflections don't look for the walls
     const less = (o) => (o?.cells[surface] ? thinned(m, { ...o, cell: o.cells[surface] }) : m);
@@ -98,7 +100,7 @@ export function buildPlace(name, images) {
   const flat = (geo, map, o = {}) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, ...o })), add = (m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); group.add(m); return m; };
   let screen = null; for (const q of def.pics || []) {
     if (q.kind === 'port' && q.view) { const tube = add(new THREE.Mesh(new THREE.CylinderGeometry(q.w / 2, q.w / 2, .13, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0, -.06), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: pic.tunnel() })), ...q.p); tube.name = 'porthole'; hung.push(tube); tube.rotation.set(...q.r, 'YXZ'); continue; } // the wall is open here: see pierce
-    const m = add(flat(new THREE.PlaneGeometry(q.w, q.h), drawn[q.kind] ||= PICTURES[q.kind](images), { transparent: true, color: q.kind === 'seal' ? 0xe8dcc8 : 0xffffff }), ...q.p); if (q.kind === 'monitor') screen = m; if (!['monitor', 'clock', 'toLobby'].includes(q.kind)) hung.push(m); m.lamplit = name === 'landing' || ['letters', 'enough', 'dumb', 'meet', 'sunburst', 'blue', 'mahogany', 'cedar', 'cherry', 'keys', 'envelope', 'meters', 'flip', 'oym', 'longcase'].includes(q.kind); if (q.piece) pieces[q.piece].add(m), m.position.sub(pieces[q.piece].position); // a picture on something that swings goes with it
+    const m = add(flat(new THREE.PlaneGeometry(q.w, q.h), drawn[q.kind] ||= PICTURES[q.kind](images), { transparent: true, color: q.kind === 'seal' ? 0xe8dcc8 : 0xffffff }), ...q.p); if (q.kind === 'monitor') screen = m; if (!['monitor', 'clock', 'toLobby'].includes(q.kind)) hung.push(m); m.lamplit = name === 'landing' || ['letters', 'enough', 'dumb', 'meet', 'sunburst', 'blue', 'mahogany', 'cedar', 'cherry', 'keys', 'envelope', 'meters', 'flip', 'oym', 'longcase'].includes(q.kind); if (q.set) { m.name = `${q.set}:picture`; const set = q.set.split(':')[0]; (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } if (q.piece) pieces[q.piece].add(m), m.position.sub(pieces[q.piece].position); // a picture on something that swings goes with it
     if (q.kind === 'harp') m.spot = new THREE.Vector3(q.p[0], q.p[1] + .04, q.p[2]); // the strings lie inside the piano, so they are as dark as it is
     m.rotation.set(...q.r, 'YXZ');
   }
@@ -131,7 +133,7 @@ export function buildPlace(name, images) {
   outside(dry);
   for (const o of def.lookouts || []) group.add(lookout(o, { water: TEX.open(), hung, tick }));
   let turning = null; if (def.record) { const { p, s } = def.record, disc = new THREE.Group(); disc.position.set(...p); group.add(disc); const both = { side: THREE.DoubleSide }; disc.add(flat(new THREE.RingGeometry(.05 * s, .15 * s, 72).rotateX(-Math.PI / 2), pic.grooves(), both)); { const e = flat(new THREE.CylinderGeometry(.15 * s, .15 * s, .0026 * s, 72, 1, true), null, { color: 0x131110, ...both }); e.position.y = -.0013 * s; disc.add(e); } const l = flat(new THREE.CircleGeometry(.053 * s, 36).rotateX(-Math.PI / 2), pic.label(), both); l.position.y = .002; disc.add(l); const sheen = add(flat(new THREE.CircleGeometry(.15 * s, 48).rotateX(-Math.PI / 2), pic.sheen(), { transparent: true, opacity: .5, depthWrite: false }), p[0], p[1] + .001, p[2]); sheen.renderOrder = 1; turning = { disc, label: l, sheen }; }
-  if (def.kind === 'sunset') group.add(pic.evening());
+  let evening = null; if (def.kind === 'sunset') { evening = sundown(def); group.add(evening.group); tick.push(evening.tick); }
   if (def.kind === 'ride') {
     const water = add(flat(new THREE.CylinderGeometry(33, 33, 60, 40, 1, true), (() => { const [c, g] = paint.canvas(16, 1024), q = g.createLinearGradient(0, 0, 0, 1024); [[0, '#c8fff0'], [.34, '#7fe0d8'], [.6, '#2f9fae'], [.85, '#17586c'], [1, '#124a5e']].forEach(([t, k]) => q.addColorStop(t, k)); g.fillStyle = q; g.fillRect(0, 0, 16, 1024); return paint.texture(c); })(), { side: THREE.BackSide }), 0, 2, 0); pieces.sea.attach(water);
     ridePast({ parent: pieces.sea, tick });
@@ -152,7 +154,7 @@ export function buildPlace(name, images) {
 
   // Takes one look round, and gives it to everything polished as its reflection.
   place.shine = (renderer, scene) => {
-    if (place.env) return; const target = new THREE.WebGLCubeRenderTarget(name === 'bar' ? 512 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), eye = new THREE.CubeCamera(.1, 200, target); eye.position.set(...def.shine.eye); eye.update(renderer, scene); place.env = target.texture;
+    if (place.env) return; const target = new THREE.WebGLCubeRenderTarget(name === 'bar' ? 512 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), eye = new THREE.CubeCamera(.1, evening ? 900 : 200, target); eye.position.set(...def.shine.eye); eye.update(renderer, scene); place.env = target.texture;
     for (const [m, shine, blur, box] of shiny) polish(m, target.texture, shine, blur, box);
     let next; place.look = () => { // take the new look into a second picture, since the one in use can't be drawn into
       next ||= target.clone(); const was = eye.renderTarget, now = next; eye.renderTarget = now; eye.update(renderer, scene); next = was; place.env = now.texture; group.traverse((o) => { if (o.material?.envMap) o.material.envMap = now.texture; }); // glasses standing in the room too
@@ -173,8 +175,13 @@ export function buildPlace(name, images) {
     place.setMood = (i) => { const a = look(moods[place.mood]), b = look(moods[i]), from = lit.map(([c]) => c.slice()), to = read(moods[i], place.plan), h0 = hand.rotation.z, h1 = turnTo(i); place.mood = i; return (t) => { lit.forEach(([c, at, tones], k) => { const f = from[k]; tones.needsUpdate = true; for (let j = 0; j < c.length; j++) c[j] = f[j] + (linear[to[at + j]] - f[j]) * t; }); dress(a, b, t); for (const d of dials) d.hand.rotation.z = h0 + (h1 - h0) * t; if (t === 1) place.look?.(); }; };
   }
   if (def.plans) { // a room that can be set out in more than one way: the shapes that come and go, and the light on everything else
-    place.plan = def.plans[0]; place.hasLight = (plan) => moods.every((m) => read(m, plan));
-    place.setPlan = (plan) => { const file = read(moods[place.mood], plan); place.plan = plan; for (const [k, list] of Object.entries(sets)) for (const m of list) m.visible = k === plan; for (const [c, at, tones] of lit) { for (let j = 0; j < c.length; j++) c[j] = linear[file[at + j]]; tones.needsUpdate = true; } };
+    place.plan = def.plans[0]; place.hasLight = (plan) => (moods || [undefined]).every((m) => read(m, plan)); place.evening = evening;
+place.showPlan = (plan) => { place.plan = plan; for (const [k, list] of Object.entries(sets)) for (const m of list) m.visible = k === plan; };
+    place.easePlan = (plan) => { // the light goes over little by little. Most of a big place stays as it was, so only the stretches that change are worked out and sent to the graphics chip
+      const file = read(moods?.[place.mood], plan), all = []; for (const [c, at, tones, set] of lit) { if (set) continue; const which = [], spans = []; for (let j = 0; j < c.length; j++) if (Math.abs(file[at + j] - light[at + j]) > 1) { const l = spans.at(-1); if (l && j - l[1] < 1500) l[1] = j; else spans.push([j, j]); which.push(j); } if (which.length) all.push({ c, tones, which, spans, from: Float32Array.from(which, (j) => c[j]), to: Float32Array.from(which, (j) => linear[file[at + j]]) }); }
+      return (k) => { for (const { c, tones, which, spans, from, to } of all) { for (let i = 0; i < which.length; i++) c[which[i]] = from[i] + (to[i] - from[i]) * k; tones.clearUpdateRanges(); for (const [a, b] of spans) tones.addUpdateRange(a, b - a + 1); tones.needsUpdate = true; } };
+    };
+    place.setPlan = (plan) => { const file = read(moods?.[place.mood], plan); place.showPlan(plan); for (const [c, at, tones] of lit) { for (let j = 0; j < c.length; j++) c[j] = linear[file[at + j]]; tones.needsUpdate = true; } };
     place.dim = (k) => { for (const [m, shine] of gloss) { m.color.setScalar(k); if (m.envMap) m.reflectivity = shine * k; } for (const [m] of place.prints || []) if (m.parent === group) m.material.color.setScalar((m.userData.lit ?? 1) * k); }; // all the lamps at once, 1 being as they are. The sea and the screen stay
   }
   return place;
