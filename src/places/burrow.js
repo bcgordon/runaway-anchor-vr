@@ -102,7 +102,7 @@ export function burrow() {
   }
   // what waits at its foot: the lobby, the bar and the listening room, the same as from the elevator
   const DOCK = [END.x, 0, END.z - 2.05]; moved(t, DOCK, () => harbour(t, S, BED, { clear: (x, z) => z > 1 && Math.abs(x) < 3.2 }));
-  { const f = frame(LONG); b.add(new THREE.TorusGeometry(TUNNEL + .12, .17, 9, 40), K.brass, { ...S, at: [f.p.x, f.p.y, END.z - .12] }); b.add(new THREE.CircleGeometry(TUNNEL, 34), 0xffcf90, { ...S, emit: 1.1, at: [f.p.x, f.p.y, END.z - .3] }); } // the hatch, with the lobby's light in it
+  { const f = frame(LONG); b.add(new THREE.TorusGeometry(TUNNEL + .12, .17, 9, 40), K.brass, { ...S, at: [f.p.x, f.p.y, END.z - .12] }); b.add(new THREE.CircleGeometry(TUNNEL, 34), 0xffcf90, { ...S, emit: 1.1, at: [f.p.x, f.p.y, END.z - 9] }); landing(b, f.p.x, f.p.y, END.z - .12); } // the way in, with the lobby's light in it
   b.set = '';
 
   const seat = { x: 0, z: 0, y: .475, face: 0, look: -.06 };
@@ -114,7 +114,18 @@ export function burrow() {
 
 // Builds something round its own middle and then sets it down somewhere else.
 function moved(t, [dx, dy, dz], build) {
-  const { b } = t, had = Object.fromEntries(Object.entries(b.bins).map(([k, v]) => [k, v.length])), lamps = b.lamps.length; build();
+  const { b } = t, had = Object.fromEntries(Object.entries(b.bins).map(([k, v]) => [k, v.length])), lamps = b.lamps.length, shown = t.pics.length; build(); for (const q of t.pics.slice(shown)) { q.p[0] += dx; q.p[1] += dy; q.p[2] += dz; }
   for (const [k, list] of Object.entries(b.bins)) for (const it of list.slice(had[k] || 0)) { it.geo.translate(dx, dy, dz); if (typeof it.color === 'function') { const c = it.color; it.color = (x, y, z, ny) => c(x - dx, y - dy, z - dz, ny); } }
   for (const l of b.lamps.slice(lamps)) { l.p[0] += dx; l.p[1] += dy; l.p[2] += dz; }
+}
+
+// Where the slide comes in: a short lit passage through the lobby's stern, ribbed in brass and floored in wood, so there is something to arrive at.
+function landing(b, x, y, z) {
+  const R = TUNNEL, L = 1.7, inner = new THREE.CylinderGeometry(R, R, L, 40, 10, true).rotateX(Math.PI / 2).scale(-1, 1, 1), at = [x, y, z - L / 2]; b.add(inner, 0x2a5a66, { at });
+  for (const d of [.5, 1.05, 1.6]) b.add(new THREE.TorusGeometry(R - .03, .055, 7, 40), K.brass, { at: [x, y, z - d] }); for (let i = 0; i < 14; i++) { const a = (i + .5) / 14 * 2 * Math.PI; b.add(new THREE.SphereGeometry(.045, 6, 4), K.brass, { at: [x + Math.sin(a) * (R + .13), y + Math.cos(a) * (R + .13), z + .17] }); }
+  b.span(x - 1.12, y - .98, z - L, x + 1.12, y - .92, z, 0x9a6038, { mat: 'wood', grain: 'z', step: .16 });
+  const end = z - L + .02; b.add(new THREE.RingGeometry(.01, R, 40, 6), 0x24505c, { at: [x, y, end] }); // the inner door, panelled wood in a brass ring, with the lobby's lamps behind its window
+  b.add(new THREE.CylinderGeometry(1.08, 1.08, .08, 40).rotateX(Math.PI / 2), 0x8a4522, { mat: 'wood', at: [x, y, end + .05] }); b.add(new THREE.TorusGeometry(1.1, .075, 8, 44), K.brass, { at: [x, y, end + .1] }); b.add(new THREE.RingGeometry(.01, .52, 28, 4), 0xffb765, { emit: 1.15, at: [x, y + .08, end + .11] }); b.add(new THREE.TorusGeometry(.56, .06, 8, 36), K.brass, { at: [x, y + .08, end + .11] });
+  for (let i = 0; i < 8; i++) { const a = (i + .5) / 8 * 2 * Math.PI; b.add(new THREE.SphereGeometry(.04, 6, 4), K.brass, { at: [x + Math.sin(a) * .85, y + Math.cos(a) * .85, end + .1] }); }
+  for (const s of [-1, 1]) { b.lamp(x + s * .8, y + .85, z - .75, 0xffb765, 1.5, { spread: .1 }); b.add(new THREE.SphereGeometry(.1, 10, 7), 0xffd9a0, { emit: 1.4, at: [x + s * .93, y + .98, z - .78] }); }
 }
