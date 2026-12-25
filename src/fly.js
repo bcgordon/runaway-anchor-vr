@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { height } from './worlds/mountains.js';
-// Flying. A hand above your head and any button on it takes you off, and the same again lands you (main.js listens for that). In the air the
-// thumbstick of that hand flies you: forward goes where you look, up and down too, and it stops when you let go. The other one still turns you,
-// and lifts and lowers you. Only where you are changes, never which way you face or which way is up, which is what keeps it easy on the stomach.
+// Flying. A hand above your head and any button on it takes you off, and the same again lands you (main.js listens for that). In the air you
+// steer with your head: either thumbstick at 12 o'clock goes where you look, up and down too, and it stops when you let go. The left one to the
+// side turns you, and the right one to the side slides you. Only where you are changes, never which way you face or which way is up, which is what keeps it easy on the stomach.
 // Indoors you stay inside the walls and the glass, and off the furniture. Out of doors there is a long way to go.
 
 export const RAISED = .15; // how far above your eyes a hand has to be: about level with the top of your head
-const NEAR = .15, LOW = 1.25, TAKEOFF = .4, LEVEL = 5 * Math.PI / 180; // how close your eyes come to things. Furniture is lower than this, so above it there is only the ceiling. How far it lifts you. How near to level counts as level
+const NEAR = .15, LOW = 1.25, TAKEOFF = .4, LEVEL = [2, 8].map((a) => a * Math.PI / 180); // how close your eyes come to things. Furniture is lower than this, so above it there is only the ceiling. How far it lifts you. Looking less than the first of these up or down is level, and from the second on you go exactly where you look
 const hyp = Math.hypot;
 // Each place: how high your feet are held up (floor), how fast it goes (pace), and how far it reaches (inside): indoors that is the walls and the ceiling.
 // What stands about in it is felt for (below), so a new lamp or table needs nothing here. The wide views have their own list of what is solid (worlds/solid.js).
@@ -49,7 +49,7 @@ const holds = ([a, b, c, d, e, f], p, m) => p.x > a - m && p.x < d + m && p.y > 
 // me: what flying needs to know of the rest: { rig, camera, room, busy, still (no motion wanted), stands(x, z), nearest(x, z), clear(x, z), goTo(x, z), blink(f), say, off() }
 export function flight(me) {
   const { rig, camera } = me, head = new THREE.Vector3(), look = new THREE.Vector3(), want = new THREE.Vector3(), v = new THREE.Vector3(), to = new THREE.Vector3(), step = new THREE.Vector3(), safe = new THREE.Vector3(), over = new THREE.Vector3();
-  let on = false, hand = null, lift = 0, sinking = false, coming = null, speed = 0; // hand: whose thumbstick flies you. lift: how much of the take-off is still to come. coming: on the way down
+  let on = false, lift = 0, sinking = false, coming = null, speed = 0; // lift: how much of the take-off is still to come. coming: on the way down
   const air = () => AIR[me.room.name], eyes = () => { const { feet } = me.room.def; if (feet) feet.y = rig.position.y; return camera.getWorldPosition(head); }, /* feet: which floor you mean, where one is over another */ foot = () => air().floor(head.x, head.z, me.room, rig.position.y);
   const inside = (p) => air().inside(p.x, p.y, p.z, me.room);
   function clear(p, from) { // can your eyes go here? What they are already inside of, you can always leave
@@ -63,11 +63,11 @@ export function flight(me) {
   function move(d) {
     const flat = hyp(d.x, d.z); for (const a of flat > 1e-6 ? TURNS : [0]) for (const y of [d.y, d.y - flat * .7, 0, flat * .7]) { step.set(d.x, 0, d.z).applyAxisAngle(UP, a).multiplyScalar(Math.cos(a)); step.y = y; to.copy(head).add(step); const gap = air().floor(to.x, to.z, me.room, rig.position.y + step.y) - rig.position.y - step.y; if (clear(to, head) && (gap <= 0 || clear(over.copy(to).setY(to.y + gap), head))) { rig.position.add(step); head.copy(to); if (inside(head)) safe.copy(head); return true; } } return false;
   }
-  function takeOff(h = null) {
+  function takeOff() {
     if (on || me.busy || !air()) return false; eyes(); safe.copy(head); if (!inside(head)) { const [x, z] = me.nearest(head.x, head.z) || me.room.spots.start; safe.set(x, foot() + 1.3, z); }
-    me.off(); on = true; hand = h; lift = TAKEOFF; sinking = false; coming = null; v.set(0, 0, 0); me.say('Flying. Push the stick to go where you look. Do the same again to land.'); return true;
+    me.off(); on = true; lift = TAKEOFF; sinking = false; coming = null; v.set(0, 0, 0); me.say('Flying. Push the stick to go where you look. Do the same again to land.'); return true;
   }
-  function stop() { on = false; hand = coming = null; speed = 0; v.set(0, 0, 0); }
+  function stop() { on = false; coming = null; speed = 0; v.set(0, 0, 0); }
   function under() { // the nearest place to land: straight down, beside that, or else the first good spot on the way back to where you came in
     eyes(); const { x, z } = head; if (me.stands(x, z)) return me.clear(x, z); const near = me.nearest(x, z); if (near) return me.clear(...near);
     const [a, c] = me.room.spots.start, far = hyp(x - a, z - c); for (let d = 0; d < far; d += .2) { const p = [x + (a - x) * d / far, z + (c - z) * d / far]; if (me.stands(...p)) return me.clear(...p); } return me.clear(a, c);
@@ -81,7 +81,7 @@ export function flight(me) {
   function tick(dt, { ahead = 0, side = 0, rise = 0 } = {}) {
     if (!on) return; if (me.busy) { v.set(0, 0, 0); speed = 0; return; } eyes();
     if (coming) { const c = coming; c.t = Math.min(1, c.t + dt * 1000 / c.ms); const k = c.t * c.t * (3 - 2 * c.t); rig.position.addScaledVector(c.d, k - c.k); c.k = k; rig.updateMatrixWorld(true); if (c.t === 1) me.goTo(...c.at); return; }
-    camera.getWorldDirection(look); const up = Math.asin(THREE.MathUtils.clamp(look.y, -1, 1)), tilt = Math.sign(up) * Math.max(0, Math.abs(up) - LEVEL) * (Math.PI / 2) / (Math.PI / 2 - LEVEL), way = me.heading, fx = -Math.sin(way), fz = -Math.cos(way), c = Math.cos(tilt);
+    camera.getWorldDirection(look); const up = Math.asin(THREE.MathUtils.clamp(look.y, -1, 1)), tilt = up * THREE.MathUtils.smoothstep(Math.abs(up), ...LEVEL), way = me.heading, fx = -Math.sin(way), fz = -Math.cos(way), c = Math.cos(tilt);
     want.set(fx * c * ahead - fz * side * .8, Math.sin(tilt) * ahead + rise * .7, fz * c * ahead + fx * side * .8); const l = want.length(); if (l > 1) want.divideScalar(l); want.multiplyScalar(air().pace(head.x, head.y, head.z)); const idle = l < 1e-3; if (!idle) sinking = want.y < 0 || (sinking && want.y < .1);
     v.lerp(want, 1 - Math.exp(-dt / (idle ? .07 : .12))); if (idle && v.length() < .02) v.set(0, 0, 0);
     if (lift > 0) { const d = Math.min(lift, dt * (.35 + 4 * lift)); lift = lift < .01 ? 0 : lift - d; to.copy(head); to.y += d; if (clear(to, head)) { rig.position.y += d; head.y += d; } else lift = 0; if (!idle && rise < -.3) lift = 0; }
@@ -90,5 +90,5 @@ export function flight(me) {
     const under = foot() - rig.position.y, down = under > -.02; if (under > 0) rig.position.y += Math.min(under, dt * (2 + 2 * speed)); rig.updateMatrixWorld(true); // your feet are never below the floor. Coming back over land, it lifts you
     if (down && idle && sinking && !lift && !v.lengthSq() && me.stands(head.x, head.z)) { stop(); me.say('Landed.'); } // set down by hand
   }
-  return { takeOff, land, stop, tick, under, clear, inside, get on() { return on; }, get hand() { return hand; }, set hand(h) { hand = h; }, get coming() { return !!coming; }, get speed() { return speed; }, get floor() { eyes(); return foot(); } };
+  return { takeOff, land, stop, tick, under, clear, inside, get on() { return on; }, get coming() { return !!coming; }, get speed() { return speed; }, get floor() { eyes(); return foot(); } };
 }
