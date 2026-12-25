@@ -1,9 +1,9 @@
 import { HIDDEN } from './worlds/bubble.js';
 
 // The rooms, for two. You see and hear each other whenever you are in the same place, and that place is then the same for both of you: its lighting, its doors, how the bar is set out, which bottle is open.
-// Whoever was there first has it the way it is. After that, what one of you changes, changes for the other. Each person's music, drinks, golf ball and what is on their screens stay their own, and none of it is sent.
+// Whoever was there first has it the way it is. After that, what one of you changes, changes for the other. Each person's music, games, drinks, golf ball and what is on their screens stay their own, and none of it is sent.
 const SPOTS = { island: 'on the island', landing: 'in the lobby', bar: 'in the bar', pit: 'in the listening room', office: 'in the office', ride: 'on the way', burrow: 'on the way' };
-export const where = (p) => SPOTS[p] || (p === 'berth' || p === 'well' || HIDDEN.includes(p) ? 'somewhere hidden' : 'in another room'); // the hidden places are never given away by name
+export const where = (p) => SPOTS[p] || (['berth', 'well', 'rec'].includes(p) || HIDDEN.includes(p) ? 'somewhere hidden' : 'in another room'); // the hidden places are never given away by name
 export const moving = (p) => p === 'ride' || p === 'burrow', same = (a, b) => a === b || (HIDDEN.includes(a) && HIDDEN.includes(b)); // the room behind the clock and what it turns into are one place
 
 // What there is to agree on. of(room): how it is now, or how it is about to be, undefined where there is no such thing. to(room, value): makes it so, which may be refused for the moment
@@ -16,6 +16,8 @@ export function together({ friends, room, free, does }) {
     cover: { of: (r) => r.cover?.down, to: (r) => r.cover.press() }, // after the plan, which can move it too
     gate: { of: (r) => r.gate && !!(r.gate.moving ? r.gate.to : r.gate.open), to: (r) => does.gate(r) },
     door: { of: (r) => r.secret && !!r.secret.goal, to: (r, v) => does.secret(r, v) },
+    trap: { of: (r) => r.trap && !!r.trap.goal, to: (r, v) => does.trap(r, v) }, // the trapdoor in the office
+    view: { of: (r) => r.vista?.shown, ok: (v, r) => Number.isInteger(v) && !!r.vista?.keys[v], to: (r, v) => does.view(r, v) }, // what is behind the den's window
     hatch: { of: (r) => r.hatch?.goal, to: (r, v) => { if (v) does.hatch(); }, stays: true }, // once open it stays open, so if either of you has opened it, it is
     lamp: { of: (r) => r.lamp?.on, to: (r) => does.lamp(r) }, // the reading light in the Berth
     cheer: { of: (r) => r.cheer?.on, to: (r, v) => does.cheer(v) },
