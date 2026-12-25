@@ -39,7 +39,7 @@ const SURFACES = { // map: texture. shine: how much of the room it reflects. blu
   wood: { map: 'wood' }, floor: { map: 'floor' }, gloss: { map: 'wood', shine: .16, blur: 2.5 }, velvet: { map: 'velvet' }, leather: { shine: .07 }, hide: { shine: .1, blur: 3 }, plain: {}, glass: { shine: .22 }, brass: { shine: .42 }, metal: { shine: .35 }, anchor: { shine: .1 },
   vinyl: { shine: .16 }, rug: { map: 'rug' }, carpet: { map: 'carpet' }, sleeves: { map: 'sleeves' }, spines: { map: 'spines' }, sand: { map: 'sand' }, bark: { map: 'bark' }, leaf: { both: true }, books: { map: 'books' }, cases: { map: 'cases', shine: .03, blur: 4 }, quilt: { map: 'quilt' }, print: { map: 'print' }, drape: { map: 'velvet', both: true },
   pearl: { shine: .025, blur: 5 }, pale: { shine: .16, blur: 3 }, inlay: { shine: .3, blur: 3 }, paver: { map: 'paver' }, brick: { map: 'brick' }, plaid: { map: 'plaid', both: true }, // the hidden room and its spaces
-  shag: {}, panel: { map: 'panel' }, labels: { map: 'labels' }, arcade: { map: 'arcade', shine: .05, blur: 2 }, // the den
+  shag: {}, panel: { map: 'panel' }, paint: {}, labels: { map: 'labels' }, arcade: { map: 'arcade', shine: .05, blur: 2 }, // the den
   enamel: { shine: .08 }, chrome: { shine: .5, blur: 1.2 }, top_oym: { map: 'top_oym', shine: .025, blur: 1.5 }, top_type: { map: 'top_type', shine: .025, blur: 1.5 }, // the record players
 };
 const linear = Float32Array.from({ length: 256 }, (_, i) => 65535 * (i / 255) ** 2.2), vec = (a) => `vec3(${a.map((n) => n.toFixed(2)).join(', ')})`;
