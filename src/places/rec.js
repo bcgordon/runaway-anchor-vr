@@ -5,17 +5,17 @@ import { ART } from '../recpics.js';
 import { couch as lieOn } from '../lie.js'; import { hutch } from './hutch.js';
 import { PHOTOS } from '../photos/list.js'; import { arrange } from '../photos/wall.js';
 
-// The Rec Room: an old basement den under the office, down a trapdoor beneath the corner of the rug (src/trapdoor.js). Wood panelling, a shag rug, bean bags, and a television on two milk crates that plays old games (src/den.js).
+// The Rec Room: an old basement den under the office, down a trapdoor beneath the corner of the rug (src/trapdoor.js). Teal paint over walnut boards, a shag rug, bean bags, and a television on two milk crates that plays old games (src/den.js).
 // Every cartridge and machine in it is made up for this room (see recpics.js). The photos on the wall are real ones (src/photos). A screen rolls down from the ceiling in front of the television, for films (src/roll.js). Each mood has its own file in src/light, so after a change to any shape here run `npm run bake -- rec <mood>` for all of them.
-// tube: the glow of the television. neon: the anchor on the wall, the lava lamp and the arcade machine. led: strips of blue light along the ceiling.
+// tube: the glow of the television. neon: the anchor on the wall, the lava lamp and the arcade machine. led: strips of blue light along the ceiling. paint: the walls, mixed bluer where the lamps are amber, so that they still look teal.
 export const MOODS = moods({
-  whiskey: { lamps: .3, tube: .8, neon: .7 },
-  sunrays: { lamps: .74, tube: .6, neon: .5, dim: [.9, .93, .94] },
+  whiskey: { lamps: .3, tube: .8, neon: .7, paint: 0x0f84c8 },
+  sunrays: { lamps: .74, tube: .6, neon: .5, paint: 0x18798e, dim: [.9, .93, .94] },
   late: { lamps: .1, tube: 1, neon: .8 },
   last: { lamps: .035, tube: 1.1, neon: .55 },
   blue: { name: 'Blue', face: ['#3448b8', '#f6f1e4'], lamps: .07, tube: 1, neon: .5, led: 1, dim: [.42, .5, .88], fill: [.012, .016, .034] },
 });
-const X = 2.45, Z = 2.2, H = 2.36, PINE = 0xa8683a, DARK = 0x5a3320, RUST = 0xb8481f, ORANGE = 0xe08a2c, MUSTARD = 0xe6bb52, CREAM = 0xf0e2c0, BROWN = 0x4a2a1a, CHAR = 0x2a2725;
+const X = 2.45, Z = 2.2, H = 2.36, DARK = 0x5a3320, RUST = 0xb8481f, ORANGE = 0xe08a2c, MUSTARD = 0xe6bb52, CREAM = 0xf0e2c0, BROWN = 0x4a2a1a, CHAR = 0x2a2725;
 const STRIPES = [RUST, ORANGE, MUSTARD, CREAM], ROLL = { x: -.27, z: -1.36, y: 2.235, w: 2.1 }, HATCH = { x: 1.72, z: 1.35, w: .66, d: .56 };
 const LAVA = 1.6, ROOMY = 1.5; // the lava lamp at its brightest, against `neon` below that, and the one over the bean bags, which lights the whole room
 export const UNDER = 2.82; // how far under the office's floor this one is
@@ -24,9 +24,9 @@ export function rec(mood = 'whiskey') {
   const wired = (name, f) => b.wire(name, () => f((x, y, z, c, p, o) => b.lamp(x, y, z, c, p * BRIGHT, o))); // a lamp you can press (see lamps.js), as it is at its brightest
   const glow = .3 + 1.3 * power.lamps, PAN = { mat: 'panel', grain: 'y' }, face = (o, d) => new THREE.Matrix4().compose(V(...o), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, d, 0)), V(1, 1, 1));
   const grid = (w, h, s = .075) => new THREE.PlaneGeometry(w, h, Math.ceil(w / s), Math.ceil(h / s));
-  // ---- the walls: grooved panelling
-  b.add(grid(X * 2, H), PINE, { ...PAN, at: [0, H / 2, -Z] }); b.add(grid(X * 2, H), PINE, { ...PAN, at: face([0, H / 2, Z], Math.PI) }); b.add(grid(Z * 2, H), PINE, { ...PAN, at: face([X, H / 2, 0], -Math.PI / 2) });
-  b.add(grid(Z * 2, H), PINE, { ...PAN, at: face([-X, H / 2, 0], Math.PI / 2) });
+  // ---- the walls: walnut boards with a rail along the top, and teal paint above. The rail stays under the lowest photo
+  const RAIL = .87, PAINT = power.paint || 0x1a8c98, walls = (y0, y1, c, o) => { const h = y1 - y0, y = (y0 + y1) / 2; for (const s of [-1, 1]) { b.add(grid(X * 2, h), c, { ...o, at: face([0, y, s * Z], s > 0 ? Math.PI : 0) }); b.add(grid(Z * 2, h), c, { ...o, at: face([s * X, y, 0], -s * Math.PI / 2) }); } };
+  walls(0, RAIL, 0x7a4a2c, PAN); walls(RAIL, H, PAINT, { mat: 'paint' }); for (const s of [-1, 1]) { b.box(0, RAIL, s * (Z - .012), X * 2, .05, .024, DARK, { ...W, step: .1 }); b.box(s * (X - .012), RAIL, 0, .024, .05, Z * 2, DARK, { ...W, grain: 'z', step: .1 }); }
   // the stripes: along the right wall, round the corner, then up in a sweep and over the ceiling
   { const w = .085, y0 = 1.02, turn = .62, xc = .98, top = (i) => y0 + i * (w + .006); STRIPES.forEach((c, i) => { const y = top(i) + w / 2, r = turn - i * (w + .006), sx = xc - r;
       b.add(new THREE.PlaneGeometry(Z * 2, w, 60, 2), c, { at: face([X - .006, y, 0], -Math.PI / 2) }); b.add(new THREE.PlaneGeometry(X - xc, w, 24, 2), c, { at: [(X + xc) / 2, y, -Z + .006] });
@@ -128,7 +128,7 @@ export function rec(mood = 'whiskey') {
   // ---- light: an amber glass shade on a chain over the rug, a lamp beside the couch, and a little one over the shelves
   { const [x, y, z] = [-.1, 1.86, .62]; wired('hanging', (lit) => { b.lathe([[.2, 0], [.205, .02], [.19, .1], [.11, .19], [.03, .215], [.03, .24]], 40, 0xf0962e, { emit: .25 + 1.5 * SHINE * .8, at: [x, y, z] }); b.lathe([[.198, .004], [.18, .1], [.1, .18], [0, .2]].reverse(), 36, 0xffdca0, { emit: .4 + 2 * SHINE * .8, at: [x, y, z] }); lit(x, y - .06, z, 0xffbe72, 2.3 * ROOMY / BRIGHT, { spread: .16 }); lit(x, H - .16, z, 0xffb460, .5 * ROOMY / BRIGHT, { spread: .3 }); }); lamps.hanging = { name: 'The hanging lamp', p: [x, y + .11, z], size: [.44, .26, .44], soft: low(ROOMY) }; b.add(new THREE.TorusGeometry(.203, .009, 8, 48).rotateX(Math.PI / 2), K.brass, { ...BR, at: [x, y + .004, z] }); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; t.tube([[.203, .01], [.19, .1], [.11, .19], [.035, .215]].map(([r, h]) => V(x + Math.cos(a) * r, y + h, z + Math.sin(a) * r)), .004, K.brass, BR, 10, 5); } b.add(new THREE.CylinderGeometry(.005, .005, H - y - .24, 6), K.brass, { ...BR, at: [x, (H + y + .24) / 2, z] }); }
   { const x = -1.98, z = 1.72, p = kit(x, 0, z, Math.PI / 2); p(new THREE.CylinderGeometry(.22, .22, .025, 36), [0, .5, 0], 0x7a4526, G); p(L([[.13, 0], [.12, .02], [.025, .05], [.025, .47], [.08, .49]], 24), [0, 0, 0], 0x7a4526, G); p(L([[.07, 0], [.085, .03], [.07, .12], [.035, .2], [.014, .22], [.014, .3]], 28), [0, .512, 0], ORANGE, { mat: 'leather' }); wired('table', (lit) => { p(L([[.17, .24], [.11, .45], [.108, .45], [.166, .24]], 36), [0, .512, 0], 0xf2dcae, { emit: .25 + 1.4 * SHINE }); lit(x + .02, .512 + .34, z - .01, 0xffc27a, .3, { spread: .06 }); lit(x + .05, 1.12, z - .05, 0xffc27a, .9, { spread: .13 }); lit(x + .1, .72, z - .24, 0xffc27a, .5, { spread: .13 }); }); lamps.table = { name: 'The lamp by the couch', p: [x, .75, z], size: [.36, .5, .36], soft: low() }; b.solids.push([x - .24, z - .24, x + .24, z + .24]); }
-  { const on = power.led || 0, E = 1.5 * on, c = on ? 0x4a6cff : DARK; for (const s of [-1, 1]) { b.box(0, H - .125, s * (Z - .03), X * 2 - .1, .012, .012, c, { emit: E, step: .2 }); b.box(s * (X - .03), H - .125, 0, .012, .012, Z * 2 - .1, c, { emit: E, step: .2 }); if (!on) continue; for (const k of [-1.5, 0, 1.5]) b.lamp(k, H - .2, s * (Z - .16), 0x4a6cff, .62 * power.led, { spread: .14 }); for (const k of [-.9, .7]) b.lamp(s * (X - .16), H - .2, k, 0x4a6cff, .62 * power.led, { spread: .14 }); } }
+  { const on = power.led || 0, E = 1.5 * on, c = on ? 0x4a6cff : PAINT; for (const s of [-1, 1]) { b.box(0, H - .125, s * (Z - .03), X * 2 - .1, .012, .012, c, { mat: 'paint', emit: E, step: .2 }); b.box(s * (X - .03), H - .125, 0, .012, .012, Z * 2 - .1, c, { mat: 'paint', emit: E, step: .2 }); if (!on) continue; for (const k of [-1.5, 0, 1.5]) b.lamp(k, H - .2, s * (Z - .16), 0x4a6cff, .62 * power.led, { spread: .14 }); for (const k of [-.9, .7]) b.lamp(s * (X - .16), H - .2, k, 0x4a6cff, .62 * power.led, { spread: .14 }); } }
   const dial = t.dialWall(X - .075, 1.6, -.86, -Math.PI / 2);
   const ground = (x, z) => (Math.abs(x) < X - .25 && Math.abs(z) < Z - .25 ? 0 : null);
   return { ...t, lamps, seats, dial, moods: MOODS, deep: power.deep, parts: { shut: { p: [0, 0, 0] }, rails: { p: [0, 0, 0], shine: { brass: .8 } } }, tv, deck: { screen }, ground, floors: [[-X + .1, -Z + .1, X - .1, Z - .1]], size: X, fill: power.fill || [.024, .024, .026], exposure: 1.75, shine: { min: [-X, 0, -Z], max: [X, H, Z], eye: [0, 1.25, .1], amount: .8 }, cd: { p: [X - .24, .734, -.62] }, roll: ROLL,
