@@ -81,6 +81,12 @@ The office computer can show a Mac's screen, live. In the office, press *Connect
 - **The window in the desk** (`src/desk.js`) needs a mixed reality visit, because only then does the headset show its cameras behind the page. *See my keyboard* ends the visit you are in and starts that kind in the office chair. If the headset won't start it by itself, there is a *See my keyboard* button on the page. The page never gets the camera picture. The headset may not show its own boundary in this kind of visit, so if you move about a meter from where you sat down, the whole view turns into your real room. A hand over the window is taken to be typing, not pointing.
 - `src/computer.js`: the screen in the office. `mac.html` and `src/mac.js`: the page on the Mac. `src/link.js`: the code, the lock and the introduction. Set `VITE_LINK` when building to use a PeerJS server of your own, and `VITE_ICE` (a JSON list) for your own STUN and TURN servers.
 
+## An old game console, for a TV in a room
+A test page for now, at `/pad.html` on this site. Nothing links to it. It shows whether a Bluetooth game controller's buttons reach a web page, first on the page and then in VR, with an old game console running on a TV in both. The headset's own controllers work the game too: either thumbstick, A, B, X for Select and Y for Start.
+- **No game comes with it but our own**, the house cartridge, which `npm run cartridge` makes from `scripts/cartridge.mjs`. To play another, the visitor picks a game file they already have. It is kept in that browser only, and never sent anywhere. **There is no other game in this code, and none should be added**, nor any picture or music from one.
+- `src/tv/console.js`: the console, with its picture as a texture for any screen. `src/tv/worker.js` runs it on a thread of its own, so it can't hold up the headset, and `src/tv/speaker.js` plays its sound. `src/tv/pads.js` reads controllers. `src/tv/test.js` and `pad.html` are the test page.
+- The console is [jsnes](https://github.com/bfirsh/jsnes), under the Apache License 2.0 (`public/licenses/jsnes.txt`).
+
 ## Where everything is
 The lobby submarine lies side on, seven metres out from the bar, with a walkway between the two doors. `src/outside.js` lays it out from the lobby's own measurements, so what you see through the bar's portholes is where it should be. The lobby's portholes look back at the bar and the listening room.
 
