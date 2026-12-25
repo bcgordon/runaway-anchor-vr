@@ -359,7 +359,7 @@ const fly = flight({ rig, camera, get room() { return room; }, get busy() { retu
 function raised(h) { return !!h.src?.gamepad?.axes?.length && !h.src.hand && h.c.visible && !busy && !riding && !seat?.end && !realDesk.open && h.c.getWorldPosition(dir).y > camera.getWorldPosition(head).y + RAISED; }
 function wing(h) { // a button on a hand held up: up you go, and the same again brings you down
   if (tele?.playing || !raised(h) || held === h.c || h.near) return false; if (!fly.on && h.found && !['floor', 'blocked', 'wall'].includes(h.found.kind) && h.found.h.distance < .4) return false; // it is only reaching for something high up
-  wakeSound(); if (sheet) putBack(); h.arc = null; h.turned = true; h.src.gamepad.hapticActuators?.[0]?.pulse?.(.5, 70); if (fly.on) fly.land(); else fly.takeOff(h); return true;
+  wakeSound(); if (sheet) putBack(); h.arc = null; h.turned = true; h.src.gamepad.hapticActuators?.[0]?.pulse?.(.5, 70); if (fly.on) fly.land(); else fly.takeOff(); return true;
 }
 
 // ---- a friend, wherever you are
@@ -398,7 +398,7 @@ function company(dt) { // every frame, for whoever is with you
 // ---- headset: controllers or bare hands (a pinch counts as the trigger)
 const hands = [0, 1].map((i) => {
   const c = renderer.xr.getController(i), line = new THREE.Mesh(new THREE.CylinderGeometry(.0016, .0016, 1, 6).rotateX(-Math.PI / 2).translate(0, 0, -.5), new THREE.MeshBasicMaterial({ color: 0xf0d396, transparent: true, opacity: .7 })), dot = new THREE.Mesh(new THREE.SphereGeometry(.009, 12, 8), new THREE.MeshBasicMaterial({ color: 0xf0d396 }));
-  c.add(line); scene.add(dot); const fist = renderer.xr.getControllerGrip(i); rig.add(c, fist); const h = { c, fist, line, dot, src: null, pinch: false, rest: { p: new THREE.Vector3(), q: new THREE.Quaternion(), since: 0 }, found: null, near: null, turned: false, arc: null, pressed: false, up: 0 }; c.visible = dot.visible = false;
+  c.add(line); scene.add(dot); const fist = renderer.xr.getControllerGrip(i); rig.add(c, fist); const h = { c, fist, line, dot, src: null, pinch: false, rest: { p: new THREE.Vector3(), q: new THREE.Quaternion(), since: 0 }, found: null, near: null, turned: false, arc: null, pressed: false, up: 0, flown: false }; c.visible = dot.visible = false;
   c.addEventListener('connected', (e) => { h.src = e.data; h.pinch = false; stir(h); mine.join(h); }); c.addEventListener('disconnected', () => { h.src = null; h.arc = null; if (held === c) putDown(); letDrop(c); });
   // The trigger does everything. The grip picks things up too, since that is what a hand expects.
   let by = null; const grab = (how) => { if (things.of(c)) return true; const t = h.near || (h.found?.kind === 'take' && h.found.u.thing); if (!t || busy || held === c) return false; by = how; return things.take(t, c); }, drop = (how) => { if (by === how) { by = null; letDrop(c); } };
@@ -434,10 +434,11 @@ let clicked = false;
 function sticks(dt) {
   if (tele?.playing) { for (const h of hands) { h.arc = null; h.turned = true; h.pressed = true; h.up = 63; } dots.visible = false; return; } // they are playing
   { const both = hands.every((h) => h.src?.gamepad?.buttons[3]?.pressed); if (both && !clicked) speed.toggle(); clicked = both; } // the readout
-  const drive = { ahead: 0, side: 0, rise: 0 }; if (fly.on && !fly.hand?.src) { const h = hands.find((q) => q.src?.gamepad); if (h) fly.hand = h; }
+  const drive = { ahead: 0, side: 0 };
   for (const h of hands) {
     const pad = h.src?.gamepad, a = pad?.axes, up = [3, 4, 5].reduce((n, i) => n | (pad?.buttons?.[i]?.pressed ? 1 << i : 0), 0), did = (up & ~h.up) && wing(h); h.up = up; const b = !!pad?.buttons?.[4]?.pressed; if (did) h.pressed = b; if (b && !h.pressed && !busy && room === places.pit) records?.show(); else if (b && !h.pressed && !busy && room === places.course) round?.show(); h.pressed = b; if (!a || a.length < 4) { h.arc = null; continue; } const x = a[2], y = a[3], far = Math.hypot(x, y);
-    if (fly.on) { h.arc = null; if (fly.hand === h) { drive.ahead = -push(y); drive.side = push(x); h.turned = true; continue; } if (Math.abs(y) > Math.abs(x)) drive.rise = -push(y); if (far < .4) h.turned = false; if (!h.turned && !busy && Math.abs(x) > .7 && Math.abs(x) > Math.abs(y)) { turn(-Math.sign(x) * Math.PI / 6); h.turned = true; } continue; }
+    if (fly.on) { h.arc = null; if (far < .4) h.turned = false; if (Math.abs(y) >= Math.abs(x)) { if (Math.abs(push(y)) > Math.abs(drive.ahead)) drive.ahead = -push(y); } else if (h.src.handedness !== 'left') drive.side = push(x); else if (!h.turned && !busy && Math.abs(x) > .7) { turn(-Math.sign(x) * Math.PI / 6); h.turned = true; } h.flown = far > .4; continue; } // in the air: only one thing at a time, so a thumb a little off 12 o'clock still goes where you look
+    if (far < .4) h.flown = false; if (h.flown) continue; // just landed with the stick still pushed: let go of it first
     if (h.arc) { if (busy) h.arc = null; else if (far < .45) { const to = h.arc.to; h.arc = null; h.turned = false; if (to?.seat) takeSeat(to.seat); else if (to?.hole) downHole(); else if (to) jump(to); } else h.arc = throwArc(h.c); continue; }
     if (far < .4) h.turned = false; if (h.turned || busy) continue; if (y < -.65 && Math.abs(x) < -y * .7) { h.turned = true; h.arc = throwArc(h.c); } else if (Math.abs(x) > .7 && Math.abs(x) > Math.abs(y)) { turn(-Math.sign(x) * Math.PI / 6); h.turned = true; } else if (seat?.lie && y > .65 && Math.abs(x) < y * .7) { h.turned = true; if (seat.end) sitUp(); else if (!shared(seat.lie)) lie(seat.lie, best(seat.lie, seat.x, seat.z, null)); }
   }
