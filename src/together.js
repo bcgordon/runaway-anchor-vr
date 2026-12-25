@@ -18,6 +18,7 @@ export function together({ friends, room, free, does }) {
     door: { of: (r) => r.secret && !!r.secret.goal, to: (r, v) => does.secret(r, v) },
     trap: { of: (r) => r.trap && !!r.trap.goal, to: (r, v) => does.trap(r, v) }, // the trapdoor in the office
     roll: { of: (r) => r.roll?.goal, to: (r, v) => does.roll(r, v) }, // the big screen in the den
+    fridge: { of: (r) => r.fridge?.goal, to: (r, v) => does.fridge(r, v) }, // its door, and not who took what
     hatch: { of: (r) => r.hatch?.goal, to: (r, v) => { if (v) does.hatch(); }, stays: true }, // once open it stays open, so if either of you has opened it, it is
     lamp: { of: (r) => r.lamp?.on, to: (r) => does.lamp(r) }, // the reading light in the Berth
     lamps: { of: (r) => r.lamps?.code, ok: (v, r) => !!r.lamps?.fits(v), to: (r, v) => does.lamps(r, v) }, // the lamps in the office, the Music Room and the den: off, low or bright, one figure for each
