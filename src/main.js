@@ -17,14 +17,14 @@ import { deck as makeDeck } from './deck.js';
 import { computer as makeComputer } from './computer.js';
 import { desk as makeDesk } from './desk.js';
 import { otter, openOtters } from './otters.js';
-import { press, bell, door, tune, rush, wind, clink, wakeSound } from './sounds.js';
+import { press, bell, door, tune, rush, wind, shore, clink, wakeSound } from './sounds.js';
 import { meet } from './meet.js'; import { together, moving, same } from './together.js';
 import { stand as makeStand, card as makeMeetCard } from './stand.js';
 import { person } from './friend.js'; import { CREW } from './looks.js'; import { looks, lookCard } from './picker.js';
 import { voice } from './voice.js';
 import { myHands } from './hands.js';
 import { cheer, remember } from './cheer.js';
-import { bins } from './bins.js'; import { framed } from './framed.js';
+import { bins } from './bins.js'; import { framed } from './framed.js'; import { hatch } from './hatch.js';
 import { clocks } from './clocks.js';
 import { thanks } from './thanks.js';
 import { ways } from './ways.js';
@@ -61,13 +61,15 @@ const realDesk = makeDesk({ camera, scene }); let mixed = false; // the window o
 
 // ---- where you can stand
 const R = .2;
-export function canStand(x, z, p = room) { return p.ground(x, z) !== null && !p.solids.some(([a, b, c, d]) => x > a - R && x < c + R && z > b - R && z < d + R); }
-function nearest(x, z) { // the closest free bit of floor, for getting up out of a seat
-  for (let r = .1; r < 1.6; r += .1) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, p = [x + Math.sin(a) * r, z + Math.cos(a) * r]; if (canStand(...p)) return p; } return null;
+// y: how high up you mean, where one floor is over another, as on the island. Left out, it is about where your feet are now
+export function canStand(x, z, p = room, y) { return p.ground(x, z, y) !== null && !p.solids.some(([a, b, c, d]) => x > a - R && x < c + R && z > b - R && z < d + R); }
+function nearest(x, z, y) { // the closest free bit of floor, for getting up out of a seat
+  for (let r = .1; r < 1.6; r += .1) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, p = [x + Math.sin(a) * r, z + Math.cos(a) * r]; if (canStand(...p, room, y)) return p; } return null;
 }
 const head = new THREE.Vector3(), dir = new THREE.Vector3();
+function jump({ x, y, z }) { eye = EYE; const [a, b] = clear(x, z, y); goTo(a, b, undefined, room.ground(a, b, y) ?? y); } // to a spot you pointed at or threw to
 function goTo(x, z, face, foot = room.ground(x, z) ?? 0) { // puts your head over x,z, wherever you are in your real room
-  seat = null; walking = null; fly.stop();
+  seat = null; walking = null; fly.stop(); if (room.def.feet) room.def.feet.y = foot;
   if (renderer.xr.isPresenting) {
     if (face !== undefined) turn(face - headYaw());
     camera.getWorldPosition(head); rig.position.x += x - head.x; rig.position.z += z - head.z; rig.position.y = foot; rig.updateMatrixWorld(true);
@@ -96,7 +98,8 @@ function headYaw() { camera.getWorldDirection(dir); return Math.atan2(-dir.x, -d
 function turn(a) { camera.getWorldPosition(head); const v = rig.position.clone().sub(head).applyAxisAngle(new THREE.Vector3(0, 1, 0), a); rig.position.set(head.x + v.x, rig.position.y, head.z + v.z); rig.rotation.y += a; rig.updateMatrixWorld(true); }
 function glide(fx, fz, dist) { // fx: right, fz: forward
   if (!fx && !fz) return; eye = EYE; seat = null; walking = null; const a = renderer.xr.isPresenting ? headYaw() : yaw, s = Math.sin(a), c = Math.cos(a), dx = (fx * c - fz * s) * dist, dz = (-fx * s - fz * c) * dist; camera.getWorldPosition(head); if (!canStand(head.x, head.z)) { const p = nearest(head.x, head.z); if (p) goTo(...p); return; }
-  if (canStand(head.x + dx, head.z)) rig.position.x += dx, head.x += dx; if (canStand(head.x, head.z + dz)) rig.position.z += dz, head.z += dz; rig.position.y = room.ground(head.x, head.z) ?? rig.position.y;
+  const level = rig.position.y, ok = (x, z) => canStand(x, z) && (!room.def.feet || Math.abs(room.ground(x, z) - level) < .5); // you can't walk up or down more than a big step
+  if (ok(head.x + dx, head.z)) rig.position.x += dx, head.x += dx; if (ok(head.x, head.z + dz)) rig.position.z += dz, head.z += dz; rig.position.y = room.ground(head.x, head.z) ?? rig.position.y; if (room.def.feet) room.def.feet.y = rig.position.y;
 }
 
 let walking = null; // on a screen: walks you over to where you can see the ball. Anything else you do calls it off
@@ -113,7 +116,7 @@ function find(rc) {
   if (['stool', 'lie'].includes(h.object.userData.kind)) h = all.find((q) => q.object.userData.kind === 'lamp' && q.distance - h.distance < .7) || h; // pointing up past the pillows, at the lamp over them
   const u = h.object.userData, out = { kind: u.kind, h, u };
   if (u.kind === 'menu' || u.kind === 'panel') { const t = 1 - h.uv.y; out.row = u.rows.find((r) => t >= r.top && t <= r.bottom && h.uv.x >= (r.left || 0) && h.uv.x <= (r.right || 1)); if (!out.row) out.kind = null; }
-  if (u.kind === 'floor' && !canStand(h.point.x, h.point.z)) out.kind = 'blocked';
+  if (u.kind === 'floor' && !canStand(h.point.x, h.point.z, room, h.point.y)) out.kind = 'blocked';
   if (u.stool?.bed) out.u = { ...u, stool: onBed(u.stool, h.point) };
   if (busy) out.kind = null;
   return out;
@@ -121,9 +124,10 @@ function find(rc) {
 function show(list) { // highlight whatever is being pointed at
   mark.visible = glowRow.visible = frameLines.visible = false; if (room === places.pit) records?.point(list.find((f) => f?.kind === 'record')?.u.spot);
   for (const f of list) {
-    if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = room.ground(f.h.point.x, f.h.point.z) + .03; }
+    if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = room.ground(f.h.point.x, f.h.point.z, f.h.point.y) + .03; }
+    if (f?.kind === 'hole') { mark.visible = true; mark.position.copy(f.h.point).y += .03; }
     if (f?.kind === 'stool') { mark.visible = true; mark.position.set(f.u.stool.x, f.u.stool.y + (f.u.stool.bed ? .06 : .02), f.u.stool.z); }
-    if (f?.kind === 'door' || f?.kind === 'cover' || f?.kind === 'lever' || f?.kind === 'bin' || f?.kind === 'lamp' || f?.kind === 'tee' || f?.kind === 'trap' || f?.kind === 'tv' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
+    if (f?.kind === 'door' || f?.kind === 'cover' || f?.kind === 'lever' || f?.kind === 'bin' || f?.kind === 'lamp' || f?.kind === 'anchor' || f?.kind === 'ladder' || f?.kind === 'tee' || f?.kind === 'trap' || f?.kind === 'tv' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'lie') { const { mid: [x, z], len, feet } = f.u.end; frameLines.visible = true; frameLines.position.set(x, f.u.lie.y + .06, z); frameLines.rotation.set(0, feet, 0); frameLines.scale.set(.5, .03, len); } // the length of you
     if (f?.kind === 'gate' || f?.kind === 'view') { frameLines.visible = true; f.h.object.matrixWorld.decompose(frameLines.position, frameLines.quaternion, frameLines.scale); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'card') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
@@ -154,12 +158,14 @@ export function act(f, hand) {
   if (f.kind === 'bin') clearAway();
   if (f.kind === 'lamp') reading(room);
   if (f.kind === 'menu') { const at = f.u.drink, reading = f.h.object === sheet && !held; if (reading) putBack(); serve(f.row.drink, at ? new THREE.Vector3(...at) : SPOT, f.u.ry); if (reading) lookAtDrink(); }
-  if (f.kind === 'floor') { eye = EYE; goTo(...clear(f.h.point.x, f.h.point.z)); }
+  if (f.kind === 'floor') jump(f.h.point);
   if (f.kind === 'stool' && takeSeat(f.u.stool)) { if (seat.lie) say(seat.bed ? 'Press the pillows to lie down.' : 'Press a pillow or an arm of the couch to lie down.'); }
   if (f.kind === 'lie') { if (seat?.end === f.u.end) sitUp(); else if (shared(f.u.lie)) say('There is somebody there.'); else { lie(f.u.lie, f.u.end); say(`Lying down. Press the same end again, or ${room.stools.some((s) => s.bed) ? 'anywhere on the bed' : 'any seat'}, to sit up.`); } }
   if (f.kind === 'card') putCard(false);
   if (f.kind === 'desk') records.show();
-  if (f.kind === 'branch') pull();
+  if (f.kind === 'anchor') room.hatch.pull();
+  if (f.kind === 'hole') downHole();
+  if (f.kind === 'ladder') { const [x, z, a, y] = f.u.to; blink(() => { eye = EYE; goTo(x, z, a, y); }); }
   if (f.kind === 'lift') pushButton(f.u.button);
   if (f.kind === 'secret') useSecret(room);
   if (f.kind === 'gate') useGate(room);
@@ -203,15 +209,18 @@ let busy = false, riding = null; const wait = (ms) => new Promise((ok) => setTim
 const jobs = new Set(), over = (ms, f, ride = false) => new Promise((ok) => { jobs.add({ t: 0, ms, f, ok, ride }); }); // runs f(0..1) over some time, inside the frame loop
 const fade = (to, ms = 380) => { const from = dark.material.opacity; dark.visible = true; return over(calm.matches ? 60 : ms, (t) => { dark.material.opacity = from + (to - from) * t; if (t === 1 && !to) dark.visible = false; }); };
 function openDoor(d) { travel(d.to, d.at); }
-// The island's door has no handle. The low branch beside it opens it, and it sways and rustles a little when you are near.
-let pulled = 0, heard = 0; // pulled: how far down the branch is
-function openHatch(at = 1) { const p = places.island, box = p.shut; if (box) { p.shut = null; p.hits.splice(p.hits.indexOf(box), 1); box.removeFromParent(); p.solids.splice(p.solids.indexOf(box.userData.solid), 1); } p.pieces.hatch.rotation.y = p.def.parts.hatch.open * at; }
-async function pull() {
-  if (pulled) return; const p = places.island, was = !p.shut; say(was ? 'The branch dips. The door is already open.' : 'The branch comes down, and something in the tree gives way.'); door('branch', .5); await over(calm.matches ? 60 : 520, (t) => { pulled = Math.max(.001, smooth(t)); });
-  const swing = was ? null : over(calm.matches ? 60 : 1700, (t) => openHatch(smooth(t))); if (!was) door('open', .5, 1.7); await over(calm.matches ? 60 : 900, (t) => { pulled = Math.max(.001, (1 - t) ** 2 * Math.cos(t * 11)); }); await swing; pulled = 0;
+// The way down in the ground (src/hatch.js): the anchor that opens it, and going down it.
+const HOLE_R = 3.2, byHatch = (p) => { const q = room.hatch?.open && room.def.hatch.p; return !!q && Math.hypot(p[0] - q[0], p[2] - q[2]) < HOLE_R && Math.abs(p[1] - q[1] - 1.3) < 2; };
+function downHole() { press(); board(room.def.lift.down, 'slide', byHatch); }
+function fitHatch(p) {
+  const post = ways(p, ['slide', ''].map((how) => () => { press(); board(p.def.lift.down, how, byHatch); }), p.def.hatch.sign), swap = (on) => { post.g.visible = on; const i = p.hits.indexOf(post.board); if (on && i < 0) p.hits.push(post.board); if (!on && i >= 0) p.hits.splice(i, 1); }, [x, , z] = p.def.hatch.p; swap(false);
+  p.hatch = hatch(p, { over, say, still: () => calm.matches,
+    async clearOff() { if (room !== p || seat || fly.on || busy) return; camera.getWorldPosition(head); if (Math.hypot(head.x - x, head.z - z) < 1.6 || Math.hypot(head.x - x - 1.9, head.z - z) < 1.3) await blink(() => { eye = EYE; const [a, b, face] = p.spots.hatch; goTo(...clear(a, b), face); }); }, // you are standing on it, or where the anchor will fall
+    follow() { if (room !== p || seat || fly.on) return; camera.getWorldPosition(head); if (Math.hypot(head.x - x, head.z - z) < 3.2) { rig.position.y = p.ground(head.x, head.z) ?? rig.position.y; p.def.feet.y = rig.position.y; } } });
+  p.hatch.opened = () => { swap(true); p.hits.push(p.hatch.hole); if (room === p) { mark.visible = frameLines.visible = false; } };
 }
-const UP = new THREE.Vector3(0, 1, 0), bough = new THREE.Vector3(), tip = new THREE.Vector3();
-function sway(t, dt) { const { branch: d } = room.def, b = room.pieces.branch; camera.getWorldPosition(head); const near = 1 - THREE.MathUtils.smoothstep(tip.set(...d.tip).distanceTo(head), 1.6, 3.6); heard -= dt; if (near > .2 && room.shut && heard < 0 && !pulled) { door('near', .12 + .22 * near); heard = 5 + Math.random() * 4; } const s = calm.matches ? 0 : Math.sin(t * 1.9) * (.008 + .05 * near) + Math.sin(t * 5.3) * .009 * near; b.quaternion.setFromAxisAngle(bough.crossVectors(UP, tip.set(...d.dir)).normalize(), s + pulled * .5); }
+const FALL_IN = 12, FIRE_IN = 6; let fallAt = null; // from how far off you hear the waterfall and the fire
+function hearIsland() { if (room !== places.island || busy) { shore(room === places.island ? { sea: .4, fall: 0, fire: 0 } : null); return; } camera.getWorldPosition(head); const { fire, fall } = room.def, near = (p, far) => Math.max(0, 1 - Math.hypot(head.x - p[0], head.y - p[1], head.z - p[2]) / far) ** 2; fallAt ||= fall(1).toArray(); shore({ sea: THREE.MathUtils.clamp(1.1 - head.y / 24, .25, 1), fall: near(fallAt, FALL_IN), fire: near(fire, FIRE_IN) }); }
 // The elevator's two buttons. The one that goes somewhere is lit.
 let arrows = null; const arrow = (up, lit) => { arrows ||= {}; return arrows[`${up}${lit}`] ||= (() => { const [c, g] = canvas(128, 128); g.fillStyle = lit ? '#ffe3a6' : '#8d8272'; g.fillRect(0, 0, 128, 128); g.translate(64, 64); if (!up) g.rotate(Math.PI); g.fillStyle = lit ? '#7a3410' : '#4a4238'; g.beginPath(); g.moveTo(0, -36); g.lineTo(36, 22); g.lineTo(-36, 22); g.fill(); return texture(c); })(); };
 function liftButtons(p) {
@@ -219,13 +228,13 @@ function liftButtons(p) {
   for (const way of ['up', 'down']) { const go = p.def.lift[way], b = new THREE.Group(); b.position.set(0, way === 'up' ? .072 : -.072, 0); g.add(b); b.add(new THREE.Mesh(new THREE.CylinderGeometry(.04, .042, .02, 30, 1, true).rotateX(Math.PI / 2).translate(0, 0, .008), new THREE.MeshBasicMaterial({ color: 0x9a7430 }))); const face = new THREE.Mesh(new THREE.CircleGeometry(.04, 30).translate(0, 0, .018), new THREE.MeshBasicMaterial({ map: arrow(way === 'up', !!go) })); b.add(face);
     const button = p.buttons[way] = { way, go, b, face, glow: 0, light(on) { face.material.map = arrow(way === 'up', on); } }, m = new THREE.Mesh(new THREE.BoxGeometry(.15, .14, .07), solid()); m.position.set(0, b.position.y, .02); m.userData = { kind: 'lift', button }; g.add(m); p.hits.push(m); }
 }
-function pushButton(q) { press(); over(260, (t) => { q.b.position.z = -.013 * Math.sin(Math.min(1, t) * Math.PI); }); if (!q.go) { say(q.way === 'up' ? 'This is as high as it goes.' : 'This is as low as it goes.'); return; } wait(160).then(() => board(q.go, room === places.island ? 'slide' : 'lift')); }
-const LEAD = 1300, inLift = (p) => { const [x, z] = room.spots.lift || []; return Math.hypot(p[0] - x, p[2] - z) < 1.15; }; // LEAD: on the slide, how long the second of two people waits, so that you go one after the other
-function board(go, how) { // whoever is in the elevator with you comes along
-  const two = !busy && !!withMe() && inLift(withMe().h); if (two) friends.send({ type: 'ride', from: room.name, to: go.to, at: go.at, how }); travel(go.to, go.at, how, two ? { side: -1 } : {});
+function pushButton(q) { press(); over(260, (t) => { q.b.position.z = -.013 * Math.sin(Math.min(1, t) * Math.PI); }); if (!q.go) { say(q.way === 'up' ? 'This is as high as it goes.' : 'This is as low as it goes.'); return; } wait(160).then(() => board(q.go, 'lift')); }
+const LEAD = 1300, inLift = (p) => { const [x, z] = room.spots.lift || []; return Math.hypot(p[0] - x, p[2] - z) < 1.15 && Math.abs(p[1] - (room.def.lift?.p[1] ?? p[1])) < 2; }; // LEAD: on the slide, how long the second of two people waits, so that you go one after the other
+function board(go, how, near = inLift) { // whoever is in the elevator with you, or round the hatch, comes along
+  const two = !busy && !!withMe() && near(withMe().h); if (two) friends.send({ type: 'ride', from: room.name, to: go.to, at: go.at, how }); travel(go.to, go.at, how, two ? { side: -1 } : {});
 }
 function boarded({ from, to, at, how }) { // your friend pressed the button
-  const { up, down } = room.def.lift || {}, go = up || down; camera.getWorldPosition(head); if (busy || from !== room.name || go?.to !== to || go.at !== at || !['', 'lift', 'slide'].includes(how) || !inLift(head.toArray())) return;
+  const { up, down } = room.def.lift || {}, go = up || down; camera.getWorldPosition(head); if (busy || from !== room.name || go?.to !== to || go.at !== at || !['', 'lift', 'slide'].includes(how) || !(inLift(head.toArray()) || byHatch(head.toArray()))) return;
   wait(how === 'slide' ? LEAD : 0).then(() => { if (room.name === from) travel(to, at, how, { side: 1 }); });
 }
 // The two hidden doors: the porthole in the bar's back wall, and the left speaker in the listening room. Open, you see the nook itself through them, standing where it really is.
@@ -288,7 +297,7 @@ async function pour(space) { // the bottle of the space you are in goes back; an
 }
 const TIP = $('tip').textContent;
 function outdoors() { // the view in the hidden room goes on for miles, and is worth drawing less sharply out at the edges
-  const far = hidden?.has(room.name), golf = room === places.course; camera.far = far ? 12000 : room.name === 'island' ? 420 : 180; // from over the water, the far side of the island's sky is a long way off
+  const far = hidden?.has(room.name), golf = room === places.course; camera.far = far ? 12000 : room.name === 'island' ? 900 : 180; // from over the water, the far side of the island's sky is a long way off
   camera.updateProjectionMatrix(); if (renderer.xr.isPresenting) renderer.xr.setFoveation(far ? 1 : .5); $('golf').hidden = !golf; $('tip').textContent = golf ? `${round.words()} Pull back from the ball and let go to putt. Click it to go to it.` : room.name === 'rec' ? 'Click the TV to play. Arrow keys, X for A, Z for B, Enter for Start. Escape pauses.' : TIP;
 }
 function light(i) { // change the lighting, in places that have a dial for it
@@ -312,7 +321,7 @@ function holidayOver(now) { for (const p of decked()) if (p.cheer.check(now)) p.
 function fresher() { if (room?.cheer?.stale && room.look) { room.cheer.stale = false; mine.hide(); mark.visible = frameLines.visible = glowRow.visible = false; room.look(renderer, scene); } } // the polished things in the room reflect the change
 function arrive(name, at, { side = 0, join = false } = {}) { // swap what is on show, while it is dark. side: which of two people who came together you are. join: go to where your friend is
   const from = room; if (room) room.group.visible = false; room = places[name] || makePlace(name); if (from?.secret) secretAt(from, 0); if (from?.trap) trapAt(from, 0); if (from === places.rec) tele?.pause(); if (room.pieces.shut) stand(room, null); room.group.visible = true; scene.background.set({ ride: 0x124a5e, burrow: 0x140c07 }[name] ?? 0x07161d); if (from === places.course) round?.left(); hidden?.enter(name); if (room.secret) secretAt(room, at === room.def.secret.to ? 1 : 0); if (room.trap) trapAt(room, at === room.def.trap.to ? 1 : 0); if (room.gate) { room.gate.at++; room.gate.moving = false; setGate(room, 0); } outdoors();
-  let [x, z, face] = room.spots[at] || room.spots.start; const them = withMe(); eye = EYE; if (moving(name)) x += side * .27; else if (join && them) { const [a, , b] = them.h, p = aside(a, b, a, b); if (p) { [x, z] = p; face = Math.atan2(x - a, z - b); } } else if (side > 0) [x, z] = aside(x, z, x, z) || [x, z]; else [x, z] = clear(x, z); if (name === 'island' && at === 'lift') openHatch(); things.moved(room); if (name !== 'bar') putCard(false); pitch = -.03; camera.position.y = renderer.xr.isPresenting ? camera.position.y : EYE; goTo(x, z, face); mark.visible = frameLines.visible = glowRow.visible = false; mouse = null;
+  let [x, z, face] = room.spots[at] || room.spots.start; const them = withMe(); eye = EYE; if (room.def.feet) room.def.feet.y = join && them ? them.f : room.def.under(x, z, 99); if (moving(name)) x += side * .27; else if (join && them) { const [a, , b] = them.h, p = aside(a, b, a, b); if (p) { [x, z] = p; face = Math.atan2(x - a, z - b); } } else if (side > 0) [x, z] = aside(x, z, x, z) || [x, z]; else [x, z] = clear(x, z); things.moved(room); if (name !== 'bar') putCard(false); pitch = -.03; camera.position.y = renderer.xr.isPresenting ? camera.position.y : EYE; goTo(x, z, face); mark.visible = frameLines.visible = glowRow.visible = false; mouse = null;
   music?.move(name); computer?.moved(name); if (name !== 'bar') wall?.away();
   holidayOver(); $('tunes').hidden = name !== 'pit'; $('game').hidden = name !== 'rec'; $('lights').hidden = !room.setMood; if (room.setMood) $('lights').textContent = `Lights: ${room.moodNames[room.mood]}`;
   document.querySelectorAll('#places button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.to === name));
@@ -365,10 +374,10 @@ function whereIAm() { // what a friend needs to draw you
   const o = { p: room.name, f: Math.round((fly.on ? fly.floor : rig.position.y) * 1e3) / 1e3, h: seven(camera), ...(seat?.end && { b: Math.round(seat.end.feet * 1e3) / 1e3 }), ...(room === places.burrow && { c: room.pieces.chair.position.toArray().map((v) => Math.round(v * 1e3) / 1e3) }) }; if (renderer.xr.isPresenting) for (const h of hands) { const side = { right: 'r', left: 'l' }[h.src?.handedness]; if (side && h.fist.visible) o[side] = seven(h.fist, shut(h)); } return o;
 }
 const withMe = () => { const l = friends.status === 'here' && friends.last; return l && same(l.p, room.name) ? l : null; }; // your friend, if they are in the same place
-const shares = together({ friends, room: () => room, free: () => !busy && !riding && !hidden?.moving && ![...jobs].some((j) => j.dial), does: { view: lookOut, pour, light, gate: useGate, branch: pull, cheer: holiday, lamp: reading, secret(p, on) { const s = p.secret; if (on && !s.moving && !s.open) useSecret(p); if (!on && s.open && !s.moving) shutSecret(p); }, trap(p, on) { const t = p.trap; if (on && !t.moving && !t.open) useTrap(p); if (!on && t.open && !t.moving) shutTrap(p); } } });
+const shares = together({ friends, room: () => room, free: () => !busy && !riding && !hidden?.moving && ![...jobs].some((j) => j.dial), does: { view: lookOut, pour, light, gate: useGate, hatch: () => places.island.hatch.pull(), cheer: holiday, lamp: reading, secret(p, on) { const s = p.secret; if (on && !s.moving && !s.open) useSecret(p); if (!on && s.open && !s.moving) shutSecret(p); }, trap(p, on) { const t = p.trap; if (on && !t.moving && !t.open) useTrap(p); if (!on && t.open && !t.moving) shutTrap(p); } } });
 // Two people can't stand on one spot, or sit on one seat.
-function aside(x, z, a, b) { for (const r of [.8, 1, 1.25, 1.6]) for (let i = 0; i < 16; i++) { const t = i * Math.PI / 8, p = [x + Math.sin(t) * r, z + Math.cos(t) * r]; if (canStand(...p) && Math.hypot(p[0] - a, p[1] - b) > .7) return p; } return null; } // the nearest free bit of floor that isn't too close to somebody at a, b
-function clear(x, z) { const l = withMe(); return l && Math.hypot(l.h[0] - x, l.h[2] - z) < .55 && Math.abs(l.f - (room.ground(x, z) ?? l.f)) < 1 ? aside(x, z, l.h[0], l.h[2]) || [x, z] : [x, z]; }
+function aside(x, z, a, b, y) { for (const r of [.8, 1, 1.25, 1.6]) for (let i = 0; i < 16; i++) { const t = i * Math.PI / 8, p = [x + Math.sin(t) * r, z + Math.cos(t) * r]; if (canStand(...p, room, y) && Math.hypot(p[0] - a, p[1] - b) > .7) return p; } return null; } // the nearest free bit of floor that isn't too close to somebody at a, b
+function clear(x, z, y) { const l = withMe(); return l && Math.hypot(l.h[0] - x, l.h[2] - z) < .55 && Math.abs(l.f - (room.ground(x, z, y) ?? l.f)) < 1 ? aside(x, z, l.h[0], l.h[2], y) || [x, z] : [x, z]; }
 const taken = (s) => { const l = withMe(), up = l ? l.h[1] - s.y : 0; return !!l && up > .1 && up < 1.3 && Math.hypot(l.h[0] - s.x, l.h[2] - s.z) < (s.on ? .5 : .38); };
 const shared = (L) => room.stools.some((s) => s.lie === L && (taken(s) || (s.bed && withMe() && overBed({ x: withMe().h[0], z: withMe().h[2] })))) || (Number.isFinite(withMe()?.b) && L.ends.some((e) => Math.hypot(withMe().h[0] - e.x, withMe().h[2] - e.z) < .6));
 function takeSeat(s) { // the seat you asked for, or the free one beside it
@@ -427,7 +436,7 @@ function sticks(dt) {
   for (const h of hands) {
     const pad = h.src?.gamepad, a = pad?.axes, up = [3, 4, 5].reduce((n, i) => n | (pad?.buttons?.[i]?.pressed ? 1 << i : 0), 0), did = (up & ~h.up) && wing(h); h.up = up; const b = !!pad?.buttons?.[4]?.pressed; if (did) h.pressed = b; if (b && !h.pressed && !busy && room === places.pit) records?.show(); else if (b && !h.pressed && !busy && room === places.course) round?.show(); h.pressed = b; if (!a || a.length < 4) { h.arc = null; continue; } const x = a[2], y = a[3], far = Math.hypot(x, y);
     if (fly.on) { h.arc = null; if (fly.hand === h) { drive.ahead = -push(y); drive.side = push(x); h.turned = true; continue; } if (Math.abs(y) > Math.abs(x)) drive.rise = -push(y); if (far < .4) h.turned = false; if (!h.turned && !busy && Math.abs(x) > .7 && Math.abs(x) > Math.abs(y)) { turn(-Math.sign(x) * Math.PI / 6); h.turned = true; } continue; }
-    if (h.arc) { if (busy) h.arc = null; else if (far < .45) { const to = h.arc.to; h.arc = null; h.turned = false; if (to?.seat) takeSeat(to.seat); else if (to) { eye = EYE; goTo(...clear(to.x, to.z)); } } else h.arc = throwArc(h.c); continue; }
+    if (h.arc) { if (busy) h.arc = null; else if (far < .45) { const to = h.arc.to; h.arc = null; h.turned = false; if (to?.seat) takeSeat(to.seat); else if (to?.hole) downHole(); else if (to) jump(to); } else h.arc = throwArc(h.c); continue; }
     if (far < .4) h.turned = false; if (h.turned || busy) continue; if (y < -.65 && Math.abs(x) < -y * .7) { h.turned = true; h.arc = throwArc(h.c); } else if (Math.abs(x) > .7 && Math.abs(x) > Math.abs(y)) { turn(-Math.sign(x) * Math.PI / 6); h.turned = true; } else if (seat?.lie && y > .65 && Math.abs(x) < y * .7) { h.turned = true; if (seat.end) sitUp(); else if (!shared(seat.lie)) lie(seat.lie, best(seat.lie, seat.x, seat.z, null)); }
   }
   fly.tick(dt, drive); const arc = hands.find((h) => h.arc)?.arc; dots.visible = !!arc; if (!arc) return; arc.path.forEach((p, i) => dots.setMatrixAt(i, step.makeTranslation(p.x, p.y, p.z))); dots.count = arc.path.length; dots.instanceMatrix.needsUpdate = true; dots.material.color.copy(arc.to ? GOLD : NO);
@@ -438,7 +447,8 @@ function throwArc(c) { // the way a ball would go if you tossed it from your han
     path.push(p.clone()); v.y -= 9.8 * dt; p.addScaledVector(v, dt); const s = room.stools.find((q) => !q.bed && Math.hypot(p.x - q.x, p.z - q.z) < (q.wide ? .36 : .28) && p.y < q.y + .3 && p.y > q.y - .35); if (s) { to = { seat: s, x: s.x, y: s.y + .02, z: s.z }; break; }
     { const q = room.stools.find((s) => s.bed), [w, a, f] = q?.bed.edge || []; if (q && p.z < f && (p.y < q.y + .06 || p.z < a || Math.abs(p.x) > w)) { const s = onBed(q, p); to = { seat: s, x: s.x, y: s.y + .06, z: s.z }; break; } } // thrown at the bed, or at the wall or window behind it, it lands on the bed
     if (room.blocks.some(([a, b, c, d, e, f]) => p.x > a && p.x < d && p.y > b && p.y < e && p.z > c && p.z < f)) break;
-    const g = room.ground(p.x, p.z); if (g !== null ? p.y <= g : p.y < -1) { const q = canStand(p.x, p.z) ? [p.x, p.z] : nearest(p.x, p.z); if (q && Math.hypot(q[0] - p.x, q[1] - p.z) < .45) to = { x: q[0], y: (room.ground(...q) ?? 0) + .03, z: q[1] }; break; }
+    if (room.hatch?.over(p) && p.y < room.def.hatch.p[1]) { const [x, y, z] = room.def.hatch.p; to = { hole: true, x, y: y + .12, z }; break; } // in you go
+    if (room.def.feet && v.y > 0) continue; const g = room.def.under ? room.def.under(p.x, p.z, p.y) : room.ground(p.x, p.z); if (g !== null ? p.y <= g : p.y < -1) { const q = canStand(p.x, p.z, room, p.y) ? [p.x, p.z] : nearest(p.x, p.z, p.y); if (q && Math.hypot(q[0] - p.x, q[1] - p.z) < .45) to = { x: q[0], y: (room.ground(...q, p.y) ?? 0) + .03, z: q[1] }; break; }
   } return { path, to };
 }
 
@@ -469,7 +479,7 @@ export function frame(t) {
   for (const p of Object.values(places)) if (p.group.visible) p.clocks.tell();
   hidden?.tick(dt, t / 1000); round?.tick(dt, hands);
   things.tick(dt); room.bins?.show(hands.map((h) => things.of(h.c)).filter((t) => t?.kind === 'drink').map((t) => t.g.getWorldPosition(new THREE.Vector3()))); if (close && !calm.matches) close.g.rotation.y = Math.sin(t / 1400) * .7;
-  if (room === places.island) sway(t / 1000, dt); if (room.buttons) for (const b of Object.values(room.buttons)) { b.b.scale.setScalar(1 + .1 * b.glow); b.glow = Math.max(0, b.glow - dt * 6); }
+  if (room.def.feet && !seat) room.def.feet.y = rig.position.y; if (room.hatch) { camera.getWorldPosition(head); room.hatch.tick(t / 1000, dt, head); } hearIsland(); if (room.buttons) for (const b of Object.values(room.buttons)) { b.b.scale.setScalar(1 + .1 * b.glow); b.glow = Math.max(0, b.glow - dt * 6); }
   if (card?.mesh.visible) { camera.getWorldPosition(head); card.mesh.rotation.y = Math.atan2(head.x - card.mesh.position.x, head.z - card.mesh.position.z); }
   if (room === bar) { camera.getWorldPosition(head); wall.tick(t, head); }
   if (room.secret?.open) { const q = places[room.def.secret.to], s = room.secret; if (!calm.matches) for (const f of q.tick) f(t / 1000); if (!s.moving && !busy) { camera.getWorldPosition(head); s.left = Math.hypot(head.x - s.way.position.x, head.z - s.way.position.z) > 2.6 ? s.left + dt : 0; if (s.left > 20) shutSecret(room); } } // left open and walked away from, it closes itself
@@ -514,8 +524,8 @@ function makePlace(name) {
   const put = (geo, kind, data = {}) => { const m = new THREE.Mesh(geo, solid()); m.userData = { kind, ...data }; p.group.add(m); p.hits.push(m); return m; };
   if (p.def.floors) { for (const [a, b, d, e] of p.def.floors) put(new THREE.PlaneGeometry(d - a, e - b).rotateX(-Math.PI / 2), 'floor').position.set((a + d) / 2, .001, (b + e) / 2); for (const [x, z, r] of p.def.rounds || []) put(new THREE.CircleGeometry(r, 48).rotateX(-Math.PI / 2), 'floor').position.set(x, .001, z); }
   else if (p.def.size > 10) { // a big one is felt for along the ray, which is closer to the mark than a net over it
-    const m = put(new THREE.BufferGeometry(), 'floor'), q = new THREE.Vector3(), under = (l, { origin, direction }) => { const y = p.ground(q.copy(origin).addScaledVector(direction, l).x, q.z); return y !== null && q.y <= y; };
-    m.raycast = ({ ray: r }, out) => { for (let l = .3, was = 0; l < 30; was = l, l += Math.max(.08, l * .03)) if (under(l, r)) { let a = was, b = l; for (let i = 0; i < 8; i++) { const c = (a + b) / 2; if (under(c, r)) b = c; else a = c; } under(b, r); out.push({ distance: b, point: q.clone(), object: m }); return; } };
+    const m = put(new THREE.BufferGeometry(), 'floor'), q = new THREE.Vector3(), many = p.def.under, far = many ? 45 : 30, under = (l, { origin, direction }) => { q.copy(origin).addScaledVector(direction, l); const y = many ? many(q.x, q.z, direction.y > 0 ? -99 : q.y) : p.ground(q.x, q.z); return y !== null && q.y <= y; }; // many: floors over floors. Looking up from under one, it is not somewhere to go
+    m.raycast = ({ ray: r }, out) => { for (let l = .3, was = 0; l < far; was = l, l += Math.max(.08, l * .03)) if (under(l, r)) { let a = was, b = l; for (let i = 0; i < 8; i++) { const c = (a + b) / 2; if (under(c, r)) b = c; else a = c; } under(b, r); out.push({ distance: b, point: q.clone(), object: m }); return; } };
   } else { // follow the ground, up and down
     const n = 72, S = p.def.size, pos = [], idx = [], flat = [...Array(n + 1)].map(() => []); for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const x = (i / n * 2 - 1) * S, z = (j / n * 2 - 1) * S, y = p.ground(x, z); flat[i][j] = y === null ? -1 : pos.length / 3; if (y !== null) pos.push(x, y, z); }
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const [a, b, c, d] = [flat[i][j], flat[i][j + 1], flat[i + 1][j], flat[i + 1][j + 1]]; if (Math.min(a, b, c, d) >= 0) idx.push(a, b, c, c, b, d); }
@@ -528,15 +538,14 @@ function makePlace(name) {
   for (const L of new Set(p.stools.map((s) => s.lie).filter(Boolean))) for (const end of L.ends) { const { p: at, size, ry } = end.hit, m = put(new THREE.BoxGeometry(...size), 'lie', { lie: L, end, set: p.stools.find((s) => s.lie === L).set }); m.position.set(...at); m.rotation.y = ry; }
   for (const d of p.doors) { const [a, b, c, e, f, g] = d.box, size = new THREE.Vector3(e - a, f - b, g - c); put(new THREE.BoxGeometry(...size), 'door', { door: d, size }).position.set((a + e) / 2, (b + f) / 2, (c + g) / 2); }
   for (const m of p.dialBoards || []) { m.userData.kind = 'dial'; p.hits.push(m); }
-  if (p.def.lift) { liftButtons(p); const { up, down } = p.def.lift, go = up || down; if (go) ways(p, [down ? 'slide' : 'lift', ''].map((how) => () => { press(); board(go, how); })); }
+  if (p.def.lift) { liftButtons(p); const { up, down } = p.def.lift, go = up || down; if (go) ways(p, ['lift', ''].map((how) => () => { press(); board(go, how); })); }
   if (p.def.secret) secretDoor(p);
   if (p.def.gate) doubleDoors(p);
   if (p.def.trap) trapHits(p);
   if (p.vista) for (const key of p.vista.keys) { const size = new THREE.Vector3(.132, .1, .05), m = new THREE.Mesh(new THREE.BoxGeometry(...size), solid()); m.userData = { kind: 'view', i: key.view, size }; m.position.set(key.position.x, 0, .01); key.parent.add(m); p.hits.push(m); }
   if (name === 'rec') tele = television(p, { say, camera, session: () => renderer.xr.getSession(), flat: () => !renderer.xr.isPresenting, quiet: () => music?.quiet(), choose: chooseGame, begun() { keys.clear(); for (const h of hands) h.arc = null; mark.visible = false; if (fly.on) fly.land(); } });
-  if (name === 'island') { // the shut door, and the branch that opens it
-    const [a, b, c, d, e, f] = p.def.hatch, wallBox = put(new THREE.BoxGeometry(d - a, e - b, f - c), 'wall'); wallBox.position.set((a + d) / 2, (b + e) / 2, (c + f) / 2); wallBox.userData.solid = [a, c, d, f]; p.solids.push(wallBox.userData.solid); p.shut = wallBox; const t = p.def.branch.tip; put(new THREE.SphereGeometry(.34, 10, 8), 'branch').position.set(...t);
-  }
+  if (p.def.hatch) fitHatch(p);
+  for (const { p: at, size, ry, to } of p.def.ladders || []) { const m = put(new THREE.BoxGeometry(...size), 'ladder', { to, size: new THREE.Vector3(...size) }); m.position.set(...at); m.rotation.y = ry; }
   if (p.def.book) podium = makeStand(p, friends, yours, { near: () => !!withMe(), joinThem });
   if (name === 'office') for (const o of p.def.otters) things.add(otter(o.name), { place: p, at: o.p, ry: o.ry, kind: 'keepsake', r: o.name === 'big' ? .075 : .045, tall: .145 });
   if (name === 'bar') {

@@ -22,7 +22,7 @@ export function score(c, name, loud = .5, long = 1) {
     }
   }
 }
-// The hidden doors: a heavy, well-oiled wooden door, and never a creak. `long` is how many seconds it takes to swing. The branch is only leaves.
+// The hidden doors: a heavy, well-oiled wooden door, and never a creak. `long` is how many seconds it takes to swing. The hatch on the island is a chain, sand, and a lid as soft as the doors.
 export function door(name, loud = .5, long = 1.6) { const c = on(); if (c?.state === 'running') swing(c, name, loud, long); }
 const hiss = new WeakMap(); let hall = null; // hall: a small room for the sound to be in, so it is not bone dry
 export function swing(c, name, loud = .5, long = 1.6) {
@@ -34,13 +34,15 @@ export function swing(c, name, loud = .5, long = 1.6) {
   const HUMP = [0, .1, .38, .75, 1, .92, .62, .3, .1, 0], DROP = [1, .45, .2, .08, .03, 0], sweep = (at, dur, much) => { air(at, dur, much, 'lowpass', [170, 260, 420, 520, 430, 270, 170], .5, HUMP); air(at, dur, much * .16, 'bandpass', [500, 750, 1050, 1150, 950, 700, 500], .7, HUMP); }; // the air it moves
   const latch = (at, much) => { air(at, .035, much * .7, 'bandpass', [1900, 1500], 1.4, DROP); knock(at, much * .4, [[300, 1, .014], [520, .5, .009]]); };
   const wood = (at, much) => { knock(at, much, [[78, 1, .06], [128, .6, .045], [212, .35, .03], [335, .16, .018]]); air(at, .09, much * .9, 'lowpass', [900, 260], .6, DROP); };
-  const leaves = (at, dur, much) => { const n = Math.round(dur * 60), h = [...Array(n)].map((_, i) => Math.sin(Math.PI * i / (n - 1)) * (.12 + .88 * Math.random() ** 3)); h[0] = h[n - 1] = 0; air(at, dur, much, 'bandpass', [2300, 3100, 2700, 2100], .6, h); };
   if (name === 'open') { latch(0, .5); latch(.11, .95); wood(.125, .45); sweep(.13, long, .42); wood(.06 + long, .3); } // the handle, the catch, the weight of it coming free, and a soft stop
   if (name === 'shut') { sweep(0, long, .4); wood(long, .5); latch(long + .04, .7); }
   if (name === 'turn') { air(0, long, .22, 'bandpass', [620, 760, 820, 760, 640], 1.1, HUMP); } // the porthole coming round
   if (name === 'furniture') { for (const [at, dur, f] of [[0, .34, 210], [.3, .4, 180], [.62, .3, 240], [.86, .45, 190]]) { air(at * long, dur * long, .5, 'lowpass', [f, f * 1.5, f * 1.35, f * 1.6, f], .9, HUMP); wood((at + dur) * long, .32); } wood(1.34 * long, .4); } // tables and couches slid over the floorboards, and set down
-  if (name === 'near') leaves(0, .9, .5);
-  if (name === 'branch') { leaves(0, .65, .8); knock(.4, .3, [[150, 1, .035], [240, .4, .02]]); }
+  const link = (at, much) => { const f = 780 + Math.random() * 520; knock(at, much, [[f, .5, .03], [f * 1.63, .3, .02], [f * 2.71, .14, .012]]); air(at, .03, much * .25, 'bandpass', [2600, 1900], 1.2, DROP); };
+  if (name === 'clink') { link(0, .3); link(.13, .2); link(.31, .1); } // the chain stirring
+  if (name === 'chain') { for (let i = 0, t = 0; t < long; i++) { link(t, .16 + .26 * Math.sin(Math.PI * t / long)); t += .05 + Math.random() * .09; } knock(long * .96, .9, [[62, 1, .09], [104, .5, .06]]); air(long * .96, .3, .8, 'lowpass', [620, 180], .5, DROP); } // paying out, and the anchor coming down on the sand
+  if (name === 'sand') { air(0, long, .42, 'bandpass', [1500, 2300, 2700, 2400, 1700, 1200], .5, HUMP); air(0, long, .4, 'lowpass', [180, 300, 380, 300, 180], .5, HUMP); }
+  if (name === 'lid') { latch(0, .8); wood(.03, .35); sweep(.05, long - .1, .4); wood(long - .06, .32); }
 }
 // The air going past while you fly (src/fly.js). Told all the time how fast you go, 0 to 1. Once you have hung still for a while it lets go of everything.
 let blow = null;
@@ -49,6 +51,19 @@ export function wind(k) {
   if (!blow) { if (!hiss.has(c)) { const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; hiss.set(c, b); } const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = hiss.get(c); s.loop = true; f.type = 'lowpass'; f.Q.value = .5; f.frequency.value = 200; g.gain.value = 0; s.connect(f).connect(g).connect(c.destination); s.start(); blow = { s, f, g, k: 0, at: now }; }
   if (k) blow.at = now; else if (now - blow.at > 1.5) { blow.s.stop(); blow.g.disconnect(); blow = null; return; }
   if (Math.abs(k - blow.k) > .02 || (!k && blow.k)) { blow.k = k; blow.g.gain.setTargetAtTime(.2 * k, now, .12); blow.f.frequency.setTargetAtTime(200 + 620 * k, now, .16); }
+}
+// The island, all the time you are on it: the sea on the sand, and the waterfall and the fire as you come near them. near: how loud each is, 0 to 1, or null once you have left.
+let isle = null;
+export function shore(near) {
+  if (!near && !isle) return; const c = ctx; if (c?.state !== 'running') return; const now = c.currentTime; // not before you have touched something: a browser won't have it
+  if (!near) { const { all, made } = isle; isle = null; all.gain.setTargetAtTime(0, now, .15); for (const s of made) s.stop(now + 1); return; }
+  if (!isle) {
+    const n = c.sampleRate * 6, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0), e = c.createBuffer(1, n, c.sampleRate), k = e.getChannelData(0), all = c.createGain(), made = []; for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; all.connect(c.destination);
+    for (let i = 0; i < 46; i++) { const at = Math.floor(Math.random() * (n - 4000)), much = .1 + .9 * Math.random() ** 3, dies = 300 + Math.random() * 900; for (let j = 0; j < 4000; j++) k[at + j] += (Math.random() * 2 - 1) * much * Math.exp(-j * dies / c.sampleRate); } // the fire's crackle
+    const voice = (buf, type, f, q) => { const s = c.createBufferSource(), w = c.createBiquadFilter(), g = c.createGain(); s.buffer = buf; s.loop = true; w.type = type; w.frequency.value = f; w.Q.value = q; g.gain.value = 0; s.connect(w).connect(g).connect(all); s.start(now, Math.random() * 5); made.push(s); return g; };
+    isle = { all, made, sea: voice(b, 'lowpass', 520, .3), fall: voice(b, 'bandpass', 900, .35), fire: voice(e, 'bandpass', 1500, .4), at: 0 };
+  }
+  if (now - isle.at < .15) return; isle.at = now; const swell = .55 + .45 * Math.sin(now * .62) * Math.sin(now * .23 + 1); isle.sea.gain.setTargetAtTime(.055 * near.sea * swell, now, .5); isle.fall.gain.setTargetAtTime(.1 * near.fall, now, .3); isle.fire.gain.setTargetAtTime(.22 * near.fire, now, .3);
 }
 export function press(loud = .4) { const c = on(); if (!c || c.state !== 'running') return; const n = Math.floor(c.sampleRate * .09), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0); for (let i = 0; i < n; i++) { const s = i / c.sampleRate; d[i] = Math.exp(-s * 90) * (Math.sin(s * 6.2832 * 210) + .5 * (Math.random() * 2 - 1) * Math.exp(-s * 300)) + (s > .035 ? .4 * Math.exp(-(s - .035) * 160) * Math.sin(s * 6.2832 * 520) : 0); } play(c, buf, loud, 3000); }
 export function bell(loud = .5) { const c = on(); if (!c || c.state !== 'running') return; const n = Math.floor(c.sampleRate * 2.2), buf = c.createBuffer(1, n, c.sampleRate), d = buf.getChannelData(0); for (const at of [0, .34]) for (let i = Math.floor(at * c.sampleRate); i < n; i++) { const s = i / c.sampleRate - at; for (const [f, a, k] of [[1180, .5, 2.6], [1187, .3, 2.2], [2790, .3, 5], [4710, .16, 9]]) d[i] += a * Math.exp(-s * k) * Math.sin(s * 6.2832 * f) * Math.min(1, s * 900) * .6; } play(c, buf, loud, 7000); } // a ship's bell, struck twice: somebody is at the door

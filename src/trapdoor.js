@@ -5,7 +5,7 @@ import { heap } from './cheer.js';
 // Nothing here is in the baked light, so the office needs no bake for it. The rug keeps the light it was baked with, corner by corner, as it rolls. What was under it takes the light that fell on the rug.
 // k runs from 0, shut, to 1, open. First the rug rolls, then the door opens.
 const V = (...a) => new THREE.Vector3(...a), { clamp, smoothstep: ease, lerp } = THREE.MathUtils, OAK = 0x7d4f2e, BRASS = 0xc99a45;
-const R0 = .078, THICK = .017, PEEP = .2, LEAN = Math.PI / 2 + .2; // R0: how fat the roll is. PEEP: how much of the corner is always turned up, for whoever looks closely. LEAN: how far the door opens
+const R0 = .078, THICK = .017, PEEP = .3, LEAN = Math.PI / 2 + .2; // R0: how fat the roll is. PEEP: how much of the corner is always turned up, for whoever looks closely. LEAN: how far the door opens
 export const LIFT = .42; // the rug is out of the way, and the door starts to open
 
 export function trapdoor(place) {

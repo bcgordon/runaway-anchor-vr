@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { canvas, texture, rnd } from './paint.js';
 import { EDGE } from './grand.js';
 
-// Everything drawn in 2D for the island, the landing and the listening room: record sleeves, the rug, the evening sky, the sea.
+// Everything drawn in 2D for the landing, the listening room and the office: record sleeves, the rug, the sea.
 
 // 64 made-up record sleeves
 function art(g, n, s) {
@@ -81,20 +81,6 @@ export function above() {
   const [c, g] = canvas(1024, 1024), q = g.createRadialGradient(560, 430, 10, 512, 512, 560); [[0, '#f2fff4'], [.25, '#a6f0e4'], [.7, '#4fbcc4'], [1, '#2b8c9e']].forEach(([t, k]) => q.addColorStop(t, k)); g.fillStyle = q; g.fillRect(0, 0, 1024, 1024);
   for (let i = 0; i < 120; i++) { const x = rnd() * 1024, y = rnd() * 1024, a = rnd() * 6.28, l = 40 + rnd() * 90; g.strokeStyle = `rgba(240,255,250,${.12 + rnd() * .3})`; g.lineWidth = 2 + rnd() * 9; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l * .6 - Math.sin(a) * 28, y + Math.sin(a) * l * .6 + Math.cos(a) * 28, x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
   return texture(c);
-}
-
-// the evening sky, the sea and the foam round the island
-export function evening() {
-  const k = { sky: [[0, '#39498a'], [.28, '#8a6f9e'], [.42, '#e8937a'], [.5, '#ffd08a']], shallow: '#7fc4b0', far: '#3d6a8c', near: '#e8a27c', cloud: '255,196,160', fog: '#f4b98c' }, group = new THREE.Group();
-  const [c, g] = canvas(4096, 2048), q = g.createLinearGradient(0, 0, 0, 2048); k.sky.forEach(([t, v]) => q.addColorStop(t, v)); g.fillStyle = q; g.fillRect(0, 0, 4096, 2048); // centre of the picture is straight ahead (-z)
-  { const su = g.createRadialGradient(1560, 960, 10, 1560, 960, 620); su.addColorStop(0, 'rgba(255,250,220,1)'); su.addColorStop(.09, 'rgba(255,236,170,.9)'); su.addColorStop(1, 'rgba(255,180,110,0)'); g.fillStyle = su; g.fillRect(800, 300, 1600, 740); }
-  const lay = canvas(4096, 2048), L = lay[1]; for (let i = 0; i < 24; i++) { const x = (i + rnd() * .7) / 24 * 4096, y = 520 + rnd() * 380, s = .5 + rnd() * 1.1; for (const [dy, col] of [[10, '#c9809a'], [0, `rgb(${k.cloud})`]]) { L.fillStyle = col; for (let j = 0; j < 9; j++) { const w = Math.sin((j + .5) / 9 * 3.14); L.beginPath(); L.ellipse(x + (j - 4) * 36 * s, y + dy * s - w * 20 * s * (1 + (j * 7 + i) % 3 * .5), 44 * s, (12 + w * 22) * s, 0, 0, 7); L.fill(); } } } g.globalAlpha = .7; g.drawImage(lay[0], 0, 0); g.globalAlpha = 1;
-  const st = texture(c, true); st.repeat.x = -1; st.offset.x = .25; const sky = new THREE.Mesh(new THREE.SphereGeometry(150, 48, 32), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide })); group.add(sky);
-  const pos = [], col = [], uv = [], idx = [], R = [0, 6, 7, 7.6, 8, 8.4, 8.8, 9.4, 10.5, 12, 15, 20, 30, 50, 90, 149], A = new THREE.Color(k.shallow), N = new THREE.Color(k.near), F = new THREE.Color(k.far), H = new THREE.Color(k.fog); R.forEach((r, i) => { for (let j = 0; j <= 96; j++) { const a = j / 96 * 6.28319, x = Math.sin(a) * r, z = Math.cos(a) * r; pos.push(x, 0, z); uv.push(x / 7, z / 7); const e = A.clone().lerp(N, THREE.MathUtils.smoothstep(r, 8.4, 12)).lerp(F, THREE.MathUtils.smoothstep(r, 11, 36)).lerp(H, THREE.MathUtils.smoothstep(r, 40, 149) * .75); col.push(e.r, e.g, e.b); if (i && j < 96) { const p = i * 97 + j; idx.push(p - 97, p, p - 96, p, p + 1, p - 96); } } });
-  const [w, h2] = canvas(1024, 1024); h2.fillStyle = '#e4e4e4'; h2.fillRect(0, 0, 1024, 1024); for (let i = 0; i < 520; i++) { const x = rnd() * 1024, y = rnd() * 1024, l = 14 + rnd() * 50; h2.fillStyle = rnd() < .5 ? 'rgba(255,255,255,.55)' : 'rgba(150,170,185,.35)'; for (const dx of [-1024, 0, 1024]) { h2.beginPath(); h2.ellipse(x + dx, y, l, 3 + rnd() * 3, 0, 0, 7); h2.fill(); } } const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); wg.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); wg.setIndex(idx); const sea = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ vertexColors: true, map: texture(w, true), transparent: true, opacity: .9 })); sea.position.y = -.02; group.add(sea);
-  // foam where the sea meets the sand
-  const [f, fg] = canvas(2048, 2048); fg.translate(1024, 1024); for (const [r0, a, lw] of [[8.0, .85, 14], [8.35, .45, 9], [8.9, .25, 7]]) { fg.strokeStyle = `rgba(255,255,255,${a})`; fg.lineWidth = lw; fg.beginPath(); for (let i = 0; i <= 400; i++) { const t = i / 400 * 6.28319, r = (r0 + Math.sin(t * 9) * .1 + Math.sin(t * 23 + r0) * .06) / 10 * 1024; fg.lineTo(Math.cos(t) * r, Math.sin(t) * r); } fg.stroke(); } const foam = new THREE.Mesh(new THREE.PlaneGeometry(20, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: texture(f), transparent: true, depthWrite: false })); foam.position.y = .012; group.add(foam);
-  return group;
 }
 
 // ---- the office. Made up: no real names or addresses. The posters are in posters.js.

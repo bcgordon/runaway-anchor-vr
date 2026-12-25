@@ -36,7 +36,7 @@ export function television(place, me) {
     let y = 116; if (loaded) { row('Keep playing', y, resume, { on: true }); y += 140; } if (mine && (!loaded || loaded.house)) { row(`Play ${mine.name}`, y, () => play(mine), { on: !loaded }); y += 140; }
     row(mine ? 'Pick another game file' : 'Pick my game file', y, me.choose, { on: !mine && !loaded }); y += 140; if (!loaded?.house) { row('Play the house cartridge', y, () => play(null)); y += 140; }
     ui.button(swap ? 'A and B: swapped' : 'Swap A and B', 40, y, 400, 126, flip, { size: 46, on: swap }); ui.button('–', 456, y, 104, 126, () => louder(-1), { size: 64 }); ui.text(loud, 612, y + 80, { size: 54, align: 'center' }); ui.button('+', 664, y, 104, 126, () => louder(1), { size: 64 }); ui.button('Off', 784, y, 176, 126, off, { size: 46 }); y += 140;
-    const foot = note || (mine ? 'Your game file stays in this browser.' : 'A .nes file of your own. It stays in this browser and is never sent.'); ui.text(foot, 40, Math.min(744, y + 38), { size: 34, weight: 400, color: note ? INK.gold : INK.soft, max: wide }); ui.done();
+    const foot = note || (mine ? 'Your game file stays in this browser.' : 'A .nes file. It stays in this browser, and is never sent.'); ui.text(foot, 40, Math.min(744, y + 38), { size: 34, weight: 400, color: note ? INK.gold : INK.soft, max: wide }); ui.done();
   }
   wear(still, 'tv');
   return {
