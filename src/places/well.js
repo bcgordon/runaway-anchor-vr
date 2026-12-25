@@ -3,6 +3,7 @@ import { K, V, W, G, BR } from './kit.js';
 import { nookTools } from './nookkit.js';
 import { SHEETS } from '../shelving.js';
 import { moods } from '../moods.js';
+import { SECRET } from '../layout.js';
 
 // The Book Well: a hidden reading nook. A round tower of books with one chair at the bottom and the sea at the top.
 // It stands behind the bar's back wall (layout.js), and the little porthole there opens it. Anything marked `shut:` is only there while you are inside, so it is out of the way when you look in from the bar.
@@ -52,6 +53,8 @@ export function well(mood = 'whiskey') {
   const da = TAU / BAYS, dy = y0 + 3.5 * step - .013, dc = circle(da, R - .035, dy); on(mat(dc.x, dc.y, dc.z, 0, da + Math.PI))(RB(.4, step - .03, .02, .006, 1), [0, 0, 0], K.walnut, { ...W, grain: 'x' }); const dp = circle(da, R - .105, dy), dial = t.dialWall(dp.x, dp.y, dp.z, da + Math.PI);
   b.block(-.62, 0, -1.02, .28, 1.2, -.22); b.block(-.2, 0, .1, .34, .4, .5); b.block(.5, 0, -.72, .94, .56, -.28); b.block(-1.14, 0, -.84, -.9, 1.6, -.6); // chair, footstool, table, lamp
   const seats = [{ x: -.15, z: -.6, y: .56, face: Math.PI + .2, wide: true, look: .06 }];
-  return { ...t, seats, dial, moods: MOODS, deep: power.deep, parts: { shut: { p: [0, 0, 0] } }, ground: (x, z) => Math.hypot(x, z) < 1.4 ? 0 : null, size: 1.8, fill: power.fill || [.022, .024, .026], exposure: 1.8, shine: { eye: [0, 1.4, .3], amount: .8 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1, .92]), sea: water([.05, .16, .19]) }, skylight: { r: 1.06, y: H + .1 }, column: { r0: .95, r1: 1.2, y0: .05, y1: H - .05 }, doors: [{ to: 'bar', at: 'well', name: 'Back to the bar', box: [-.47, 0, 1.6, .47, 2.08, 1.82] }], spots: { start: [.1, 1.15, 0] } };
+  return { ...t, seats, dial, moods: MOODS, deep: power.deep, parts: { shut: { p: [0, 0, 0] } }, ground: (x, z) => Math.hypot(x, z) < 1.4 ? 0 : null, size: 1.8, fill: power.fill || [.022, .024, .026], exposure: 1.8, shine: { eye: [0, 1.4, .3], amount: .8 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1, .92]), sea: water([.05, .16, .19]) }, skylight: { r: 1.06, y: H + .1 }, column: { r0: .95, r1: 1.2, y0: .05, y1: H - .05 }, doors: [],
+    // the door, from this side (src/main.js). It swings out into the passage on its left-hand edge, and stays as you left it: open, you see the bar through it
+    secret: { to: 'bar', at: 'well', ajar: true, flap: { open: 1.38, ms: 1500, hinge: [.47, R + .08], leaf: [.94, 2.06] }, peek: { p: SECRET.well.map((v) => -v), ry: 0 }, way: { p: [0, 1.04, R + .06], ry: 0, size: [.94, 2.08, .1] }, found: 'The door swings open, and there is the bar.' }, spots: { start: [.1, 1.15, 0] } };
 }
 class RoundedBack extends THREE.ExtrudeGeometry { constructor() { const s = new THREE.Shape(); s.moveTo(-.29, -.3); s.lineTo(.29, -.3); s.lineTo(.3, .38); s.quadraticCurveTo(.22, .47, .12, .46); s.quadraticCurveTo(0, .55, -.12, .46); s.quadraticCurveTo(-.22, .47, -.3, .38); s.closePath(); super(s, { depth: .07, bevelEnabled: true, bevelSize: .035, bevelThickness: .045, bevelSegments: 4, curveSegments: 14 }); } }
