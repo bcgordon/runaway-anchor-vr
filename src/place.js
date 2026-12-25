@@ -15,7 +15,7 @@ import * as slabs from './worlds/surfaces.js'; import * as rec from './recpics.j
 import { lookout } from './sea/lookout.js';
 import { lightAt } from './lightat.js';
 import { thinned } from './thin.js';
-import { sundown } from './sundown.js'; import { settle } from './lean.js';
+import { sundown } from './sundown.js'; import { FIRST } from './moods.js'; import { settle } from './lean.js'; import { plate } from './framed.js';
 
 // Puts a place on screen: shapes from places/, light from light/, pictures from paint.js and pictures.js.
 // The light files are gzipped, which more than halves the download. There is one for each lighting of each room, and together they are big, so only what is showing is fetched and kept.
@@ -23,9 +23,9 @@ const FILES = import.meta.glob('./light/*.bin', { query: '?url', import: 'defaul
 const fetchLight = (k) => (lights[k] ? Promise.resolve() : (coming[k] ||= (async () => { const r = await fetch(FILES[k], { cache: 'force-cache' }); if (!r.ok) throw new Error(`${k}: ${r.status}`); lights[k] = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); })().finally(() => { delete coming[k]; }))); // the names change with what is in them, so one the browser already has is still good
 const fetchAll = (names) => Promise.all(names.map((n) => fetchLight(`./light/${n}.bin`)));
 // What every room looks like when you first come in. openLights: all there has to be before the island is put together. fetchLights: the hidden rooms', after the rest so that nobody is kept waiting.
-export const openLights = async () => { await fetchAll(['island', 'island-near', 'burrow', 'ride', 'office@sunrays', ...['landing', 'bar', 'pit', 'berth', 'well'].map((n) => `${n}@whiskey`)]); const a = lights['./light/island.bin'], b = lights['./light/island-near.bin']; for (let i = 0; i < b.length; i++) b[i] += a[i]; }; // `-near`: only what differs from the first way the place is set out
+export const openLights = async () => { await fetchAll(['island', 'island-near', 'burrow', 'ride', ...['landing', 'bar', 'pit', 'office', 'berth', 'well'].map((n) => `${n}@${FIRST}`)]); const a = lights['./light/island.bin'], b = lights['./light/island-near.bin']; for (let i = 0; i < b.length; i++) b[i] += a[i]; }; // `-near`: only what differs from the first way the place is set out
 export const unpacked = () => Object.keys(lights).map((k) => k.slice(8, -4)); // which light is being kept, for the checks
-export const fetchLights = () => fetchAll(['shell', 'patio', 'lodge', 'course', 'rec'].map((n) => `${n}@whiskey`));
+export const fetchLights = () => fetchAll(['shell', 'patio', 'lodge', 'course', 'rec'].map((n) => `${n}@${FIRST}`));
 const once = (f, still = true) => { let v; return () => (v ??= still ? settle(f()) : f()); }; // still: nothing paints on it again, so its canvas can go
 const TEX = {
   labels: once(rec.labels), panel: once(rec.panel), arcade: once(rec.arcade), paver: once(slabs.paver), brick: once(slabs.brick), plaid: once(slabs.plaid),
@@ -77,6 +77,8 @@ const PICTURES = {
   oym: ({ oym }) => { const [c, g] = paint.canvas(960, 960); g.drawImage(oym, 0, 0, 960, 960); return paint.texture(c); },
   plank: () => paint.sign('', { lines: ['No bar here'], w: 1000, h: 300, size: 150, bg: '#b88450', fg: '#3a2212', border: false, font: 'Lato', weight: 900 }),
   toBar: () => paint.sign('The Runaway Anchor', { w: 1290, h: 260, size: 100, under: 'Est. 2023' }),
+  cabinet: () => plate(['Great-Grandma’s', 'Liquor Cabinet'], .286),
+  pane: () => { const [c, g] = paint.canvas(256, 256), q = g.createLinearGradient(0, 40, 256, 216); for (const [t, a] of [[0, .03], [.2, .05], [.26, .2], [.36, .15], [.4, .04], [.62, .05], [.68, .16], [.72, .05], [1, .03]]) q.addColorStop(t, `rgba(255,244,226,${a})`); g.fillStyle = q; g.fillRect(0, 0, 256, 256); return paint.texture(c); }, // glass in a cabinet's doors
   toClub: () => paint.sign('Own Your Media Club', { w: 1290, h: 260, size: 130, bg: '#f2ebd9', fg: '#1c1b19', font: 'Lato', weight: 900 }),
   ...Object.fromEntries(Object.entries(PHOTOS).map(([k, url]) => [k, () => { const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }])), display: rec.display, player: pic.player, meters: pic.meters, flip: pic.flip, harp: pic.harp, longcase: pic.longcase, monitor: ({ seal }) => pic.monitor(seal), clock: pic.clock, ...Object.fromEntries(['sunburst', 'blue', 'mahogany', 'cedar', 'cherry'].map((k) => [k, pic.front(k)])), keysDark: () => pic.keys('#1f1d1b'), keysLight: () => pic.keys('#f3ead8'), mat: pic.deskMat, envelope: ({ seal }) => pic.envelope(seal), sheet: pic.sheetMusic, letters: posters.letters, enough: posters.findEnough, dumb: posters.goDumb, meet: posters.meetYourself, print1: () => pic.print(1), keys: pic.typeKeys,
 };
@@ -85,7 +87,7 @@ const drawn = {}, LIVE = ['monitor', 'clock', 'display', ...Object.keys(PHOTOS)]
 export function buildPlace(name, images) {
   const def = PLACES[name](), parts = def.b.merge(), group = new THREE.Group(), shiny = [], pieces = {}, tick = [], gloss = [];
   group.name = name; def.b.bins = {}; // every shape it was put together from, now that they are in `parts`. They took more memory than everything else in the room
-  const file = (mood, plan) => `./light/${name}${plan && plan !== def.plans[0] ? '-' + (moods ? plan : 'near') : ''}${mood ? '@' + mood : ''}.bin`, read = (mood, plan) => lights[file(mood, plan)], sets = {}, moods = def.moods && Object.keys(def.moods), first = def.first ? moods.indexOf(def.first) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
+  const file = (mood, plan) => `./light/${name}${plan && plan !== def.plans[0] ? '-' + (moods ? plan : 'near') : ''}${mood ? '@' + mood : ''}.bin`, read = (mood, plan) => lights[file(mood, plan)], sets = {}, moods = def.moods && Object.keys(def.moods), first = moods ? moods.indexOf(FIRST) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
   const buffed = (piece, surface) => { const k = def.parts?.[piece]?.shine; return k?.[surface] ?? (typeof k === 'number' ? k : def.shine.amount ?? 1); }; // how much of its polish a surface has here: a piece can have its own, for everything or by surface
   const after = def.plans && !moods && read(undefined, def.plans[1]); // what is only there set out the second way has its light from that
   for (const key of Object.keys(parts)) {
@@ -104,7 +106,7 @@ export function buildPlace(name, images) {
   const flat = (geo, map, o = {}) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, ...o })), add = (m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); group.add(m); return m; };
   let screen = null; for (const q of def.pics || []) {
     if (q.kind === 'port' && q.view) { const tube = add(new THREE.Mesh(new THREE.CylinderGeometry(q.w / 2, q.w / 2, .13, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0, -.06), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: pic.tunnel() })), ...q.p); tube.name = 'porthole'; hung.push(tube); tube.rotation.set(...q.r, 'YXZ'); continue; } // the wall is open here: see pierce
-    const m = add(flat(new THREE.PlaneGeometry(q.w, q.h), drawn[q.kind] ||= LIVE.includes(q.kind) ? PICTURES[q.kind](images) : settle(PICTURES[q.kind](images)), { transparent: true, color: q.kind === 'seal' ? 0xe8dcc8 : 0xffffff }), ...q.p); if (q.kind === 'monitor') screen = m; if (q.kind === 'display') m.name = 'display'; if (!['monitor', 'clock', 'toLobby', 'display'].includes(q.kind)) hung.push(m); if (q.kind.startsWith('photo')) m.gain = 1.6; m.lamplit = name === 'landing' || ['letters', 'enough', 'dumb', 'meet', 'sunburst', 'blue', 'mahogany', 'cedar', 'cherry', 'keys', 'envelope', 'meters', 'flip', 'oym', 'longcase'].includes(q.kind) || q.kind.startsWith('photo'); if (q.set) { m.name = `${q.set}:picture`; const set = q.set.split(':')[0]; (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } if (q.piece) pieces[q.piece].add(m), m.position.sub(pieces[q.piece].position); // a picture on something that swings goes with it
+    const m = add(flat(new THREE.PlaneGeometry(q.w, q.h), drawn[q.kind] ||= LIVE.includes(q.kind) ? PICTURES[q.kind](images) : settle(PICTURES[q.kind](images)), { transparent: true, color: q.kind === 'seal' ? 0xe8dcc8 : 0xffffff }), ...q.p); if (q.kind === 'monitor') screen = m; if (q.kind === 'display') m.name = 'display'; if (!['monitor', 'clock', 'toLobby', 'display'].includes(q.kind)) hung.push(m); if (q.kind.startsWith('photo')) m.gain = 1.6; if (q.kind === 'cabinet') m.gain = 1.5; m.lamplit = name === 'landing' || ['letters', 'enough', 'dumb', 'meet', 'sunburst', 'blue', 'mahogany', 'cedar', 'cherry', 'keys', 'envelope', 'meters', 'flip', 'oym', 'longcase', 'cabinet'].includes(q.kind) || q.kind.startsWith('photo'); if (q.set) { m.name = `${q.set}:picture`; const set = q.set.split(':')[0]; (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } if (q.piece) pieces[q.piece].add(m), m.position.sub(pieces[q.piece].position); // a picture on something that swings goes with it
     if (q.kind === 'harp') m.spot = new THREE.Vector3(q.p[0], q.p[1] + .04, q.p[2]); // the strings lie inside the piano, so they are as dark as it is
     m.rotation.set(...q.r, 'YXZ');
   }

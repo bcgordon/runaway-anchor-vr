@@ -11,4 +11,6 @@ const NAMED = {
 export const HONEY = [[.63, .22, .035], [.33, .19, .04]];
 // Out of doors the sky does the work, so Whiskey there is the last hour of the sun: no amber lamps, and no amber sea.
 export const SUNDOWN = { tone: null, water: null, honey: 0, dim: [1, 1, 1] };
+// The lighting every room has when you first come in. Its light files are the ones fetched before you arrive (openLights and fetchLights in place.js).
+export const FIRST = 'blue';
 export const moods = (room) => Object.fromEntries(Object.entries(room).map(([k, m]) => [k, { ...NAMED[k], ...m }]));
