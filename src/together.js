@@ -20,6 +20,7 @@ export function together({ friends, room, free, does }) {
     roll: { of: (r) => r.roll?.goal, to: (r, v) => does.roll(r, v) }, // the big screen in the den. What is on it stays your own
     hatch: { of: (r) => r.hatch?.goal, to: (r, v) => { if (v) does.hatch(); }, stays: true }, // once open it stays open, so if either of you has opened it, it is
     lamp: { of: (r) => r.lamp?.on, to: (r) => does.lamp(r) }, // the reading light in the Berth
+    lamps: { of: (r) => r.lamps?.code, ok: (v, r) => !!r.lamps?.fits(v), to: (r, v) => does.lamps(r, v) }, // the lamps in the office, the Music Room and the den: off, low or bright, one figure for each
     cheer: { of: (r) => r.cheer?.on, to: (r, v) => does.cheer(v) },
   };
   const state = (r) => Object.fromEntries(Object.entries(THINGS).map(([k, t]) => [k, t.of(r)]).filter(([, v]) => v !== undefined)), differs = (a, b) => Object.keys(a).filter((k) => k in b && a[k] !== b[k]);

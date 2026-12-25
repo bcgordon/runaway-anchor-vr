@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { K, V, W, G, BR } from './kit.js';
-import * as old from '../oldworld.js';
+import * as old from '../oldworld.js'; import * as tiffany from '../tiffany.js';
 import { couch as lieOn } from '../lie.js';
 
 // The Music Room: a round glass dome past double doors in the office's far window, with the piano, a couch and two chairs.
@@ -17,7 +17,7 @@ const zc = FRONT - .35 - Math.sqrt(R * R - (w + .05) ** 2), RIB = PI * .375;
 // a spot on one of the two big ribs across the room from each other, for what hangs there. side: -1 or 1
 export const onRib = (side, y, out = .125) => { const r = R * Math.sqrt(1 - ((y - Y) / H) ** 2) - out; return { p: [side * Math.sin(RIB) * r, y, zc + Math.cos(RIB) * r], ry: side * RIB + PI }; };
 export const MIDDLE = zc, inDome = (x, z) => Math.hypot(x, z - zc) < R - .38 || (Math.abs(x) < w - .28 && z > zc + 2.5 && z < FRONT + .35); // where you can stand
-export function musicRoom(t, { lamp, power, shine, strip, line: glow }) {
+export function musicRoom(t, { lamp, power, shine, strip, line: glow, wired, bulb, lamps, low }) {
   const { b, kit, RB } = t, Z0 = FRONT, at = [0, 0, zc], rad = (y) => (y <= Y ? R : R * Math.sqrt(Math.max(0, 1 - ((y - Y) / H) ** 2))), gap = Math.asin((w + .06) / R), turn = { from: gap, sweep: 2 * PI - 2 * gap, at };
   b.set = 'dome';
   // the floor, and a low panelled wall all round under the glass
@@ -46,12 +46,14 @@ export function musicRoom(t, { lamp, power, shine, strip, line: glow }) {
   const seats = [], put = (x, z, ry, make, side) => { make(kit(x, 0, z, ry)); const lie = side.length > 1 ? lieOn(x, z, ry + PI, 1.9, .5, .12) : null; for (const k of side) seats.push({ x: x + Math.cos(ry) * k + Math.sin(ry) * .06, z: z - Math.sin(ry) * k + Math.cos(ry) * .06, y: .5, face: ry + PI, lie }); };
   put(-1.72, zc + .42, X + .3, old.settee, [-.54, 0, .54]); put(1.42, zc + 1.42, -X - .62, old.readingChair, [0]); put(1.98, zc + .02, -X - .1, old.readingChair, [0]);
   t.rug(0, zc + .45, 2.0, 2.5);
-  // an end table at each end of the couch, with the reading lamp behind the near one
+  const glassOn = (key, name, x, z) => { tiffany.table(kit(x, .56, z), wired(key)); tiffany.tableLight(x, .56, z, (...q) => bulb(key, ...q)); lamps[key] = { name, p: [x, .82, z], size: [.4, .52, .4], soft: low() }; };
+  // an end table at each end of the couch, with a standing lamp behind the near one. All three lamps in here are stained glass
   { const c = Math.cos(X + .3), q = Math.sin(X + .3), end = (along, back = 0) => [-1.72 + c * along - q * back, zc + .42 - q * along - c * back], r = .24; for (const k of [-1.27, 1.27]) { const [x, z] = end(k); sideTable(b, kit(x, 0, z, X + .3)); b.solids.push([x - r, z - r, x + r, z + r]); }
-    { const [x, z] = end(1.27), p = kit(x, .56, z, X); old.bankersLamp(p, power.lamps); lamp(x + .06, .82, z, 0xffcf8c, .4, { spread: .07 }); }
-    { const [x, z] = end(-1.27), p = kit(x - .1, .56, z + .08, X + .6); for (const [i, k] of [[0, 0x1f4550], [1, 0x7a2a1e]]) { p(RB(.2 - i * .02, .03, .145 - i * .01, .004, 1), [0, .015 + i * .031, 0], k, {}, [0, i * .2, 0]); p(new THREE.BoxGeometry(.194 - i * .02, .022, .146 - i * .01), [.004, .015 + i * .031, .001], 0xe9dcbe, {}, [0, i * .2, 0]); } }
-    const [x, z] = end(-1.27, .46); old.readingLamp(kit(x, 0, z), power.lamps); lamp(x, 1.24, z, 0xffc98a, .9, { spread: .15 }); lamp(x, 1.62, z, 0xffc98a, .5, { spread: .15 }); b.solids.push([x - .14, z - .14, x + .14, z + .14]); }
-  sideTable(b, kit(2.12, 0, zc + .86)); old.bankersLamp(kit(2.12, .56, zc + .86, -X), power.lamps); lamp(2.02, .8, zc + .86, 0xffcf8c, .45, { spread: .07 });
+    { const [x, z] = end(1.27); glassOn('couch', 'The lamp by the couch', x, z); }
+    { const [x, z] = end(-1.27), p = kit(x - .1, .56, z + .08, X + .6); for (const [i, k] of [[0, 0x1f4550], [1, 0x7a2a1e]]) { p(RB(.2 - i * .02, .03, .145 - i * .01, .004, 1), [0, .015 + i * .031, 0], k, {}, [0, i * .2, 0]); p(new THREE.BoxGeometry(.194 - i * .02, .022, .146 - i * .01), [.004, .015 + i * .031, .001], 0xe9dcbe, {}, [0, i * .2, 0]); }
+      const q = kit(x + .1, .575, z - .1, X - .5); q(new THREE.TorusGeometry(.075, .011, 8, 26, PI), [0, .01, 0], 0x8f959c, { mat: 'metal' }, [-1.45, 0, 0]); for (const s of [-1, 1]) q(new THREE.TorusGeometry(.032, .015, 9, 22), [s * .075, .01, .03], 0x6d5a4c, {}, [1.4, 0, 0]); } // two books and the headphones
+    const [x, z] = end(-1.27, .46); tiffany.standing(kit(x, 0, z), wired('standing')); tiffany.standingLight(x, z, (...q) => bulb('standing', ...q)); lamps.standing = { name: 'The standing lamp', p: [x, 1.38, z], size: [.56, .36, .56], soft: low() }; b.solids.push([x - .14, z - .14, x + .14, z + .14]); }
+  sideTable(b, kit(2.12, 0, zc + .86)); glassOn('chairs', 'The lamp between the chairs', 2.12, zc + .86);
   for (const k of [-.72, -.24, .24, .72]) { const x = -1.72 + Math.cos(X + .3) * k, z = zc + .42 - Math.sin(X + .3) * k; b.solids.push([x - .37, z - .37, x + .37, z + .37]); }
   for (const [x, z, r] of [[1.42, zc + 1.42, .42], [1.98, zc + .02, .42], [2.12, zc + .86, .27]]) b.solids.push([x - r, z - r, x + r, z + r]);
   // a clock and a second lighting dial, each on a round of walnut held by one of the big ribs. The clock itself is in clocks.js

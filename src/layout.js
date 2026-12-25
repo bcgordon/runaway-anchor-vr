@@ -34,7 +34,7 @@ export const MENUS = [
 ];
 export const ANCHOR = [0, 2.63, -3.86];
 // The hidden way to the Book Well: a piece of the back wall, by the bottles, with a porthole in it that turns.
-export const SECRET = { x0: -4.62, x1: -3.6, h: 2.45, port: [-4.12, 2.0, -3.96], end: -5.45 }; // end: how far back the little passage goes
+export const SECRET = { x0: -4.62, x1: -3.6, h: 2.45, port: [-4.12, 2.0, -3.96], end: -5.45, well: [-4.11, -.002, -7.28] }; // end: how far back the little passage goes. well: where the Book Well stands, at the far end of it
 export const PLAYER = { p: [1.58, BAR.top + .215, -2.42], tip: -.3, w: .5, h: .34 }; // the bartender's music screen, facing the bottles
 export const DIAL = { p: [.89, 1.38, 4.925], ry: Math.PI, tip: 0, r: .125 };
 export const PORTS = [1.5, 2.7, 3.9]; // portholes, this far either side of the door
