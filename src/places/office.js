@@ -7,6 +7,7 @@ import { shipLantern, goose } from '../fixtures.js';
 import { instrument, amp, INSTRUMENTS } from '../instruments.js';
 import { typewriter as machine, MACHINES } from '../typewriters.js';
 import * as old from '../oldworld.js';
+import * as tiffany from '../tiffany.js'; import { BRIGHT, SHINE, soft as low } from '../lamps.js';
 import { officeDoor } from '../officedoor.js';
 import { grand, DECK, SHELF } from '../grand.js';
 import { musicRoom, sideTable, inDome, MIDDLE } from './musicroom.js';
@@ -32,6 +33,7 @@ const BAYS = { [-1]: [-3.3, 1.62], 1: [-3.3, .95] }; // from and to along the ro
 export function office(mood = 'sunrays') {
   const t = tools(), { b, kit, RB, soft, L } = t, seats = [], otters = [], ink = 0x2f2a28, white = 0xece8df, wood = old.WOOD, deep = old.DEEP, M = { mat: 'metal' }, power = MOODS[mood], hue = 0x3f6063;
   const house = power.house ?? 1, lamp = (x, y, z, c, p, o) => b.lamp(x, y, z, c, p * power.lamps * (o?.house ? house : 1), o);
+  const wired = (name) => (f) => b.wire(name, () => f(SHINE)), bulb = (name, x, y, z, c, p, o) => b.wire(name, () => b.lamp(x, y, z, c, p * BRIGHT, o)), lamps = {}; // the lamps you can press (see lamps.js): what glows on one, and a light it throws
   const strip = power.strip ? 0x6a7cff : 0xffb866, line = 2.4 * power.strip + 1.5 * power.rail, shine = .25 + 1.15 * power.lamps;
   const SUN = V(.42, 1, -.62).normalize().toArray(), water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1));
   // a spot in the room to build furniture around: +z is its front
@@ -58,7 +60,7 @@ export function office(mood = 'sunrays') {
   // the far end is glass too, either side of the way into the Music Room
   { for (const k of [-1, 1]) { const q = (a, c) => [Math.min(k * a, k * c), Math.max(k * a, k * c)], [x0, x1] = q(.96, 2.56), [u0, u1] = q(.96, 2.64); b.span(x0, 0, Z0 - .02, x1, .92, Z0 + .03, 0x5f3b26, { ...W, grain: 'y', step: .16 }); b.span(u0, .92, Z0 - .02, u1, .97, Z0 + .16, K.light, G); t.tube([V(k * .98, 1.0, Z0 + .08), V(k * 1.8, 1.0, Z0 + .08), V(k * (R - .04), 1.0, Z0 + .08)], .045, K.brass, BR, 10, 8); const y = 2.07; t.tube([V(k * .98, y, Z0 + .08), V(k * 1.7, y, Z0 + .08), V(k * Math.sqrt((R - .02) ** 2 - (y - CY) ** 2), y, Z0 + .08)], .02, K.brass, BR, 6, 7); }
     for (const a of [.25, .5, .75].map((v) => v * Math.PI)) { const c = Math.cos(a), n = Math.sin(a), d = 2.07 - CY, r1 = -n * d + Math.sqrt(n * n * d * d - d * d + (R - .02) ** 2); t.tube([V(c * .96, 2.07 + n * .96, Z0 + .08), V(c * (.96 + r1) / 2, 2.07 + n * (.96 + r1) / 2, Z0 + .08), V(c * r1, 2.07 + n * r1, Z0 + .08)], .02, K.brass, BR, 6, 7); } }
-  const music = musicRoom(t, { lamp, power, shine, strip, line });
+  const music = musicRoom(t, { lamp, power, shine, strip, line, wired, bulb, lamps, low });
 
   // ---- light: three domes overhead, a lamp on the desk and by the reading chair, and a blue strip under each rail and along the ceiling
   for (const z of [-2.35, -.55, 1.25]) { lamp(0, 3.45, z, 0xffcf98, 2.9, { spread: .2, house: true }); b.lathe([[0, 0], [.09, .01], [.14, .06], [.14, .09]], 22, 0xffe6bc, { emit: (.25 + 1.3 * power.lamps) * house, at: [0, 3.6, z] }); b.add(new THREE.TorusGeometry(.145, .017, 8, 28).rotateX(Math.PI / 2), K.brass, { ...BR, at: [0, 3.67, z] }); }
@@ -89,7 +91,7 @@ export function office(mood = 'sunrays') {
     p(RB(SCREEN.w + .026, SCREEN.h + .03, .028, .012), [0, SCREEN.y, -.21], ink); p(RB(.07, .14, .03, .005, 1), [0, top + .135, -.225], ink); p(RB(.28, .012, .15, .005, 1), [0, top + .076, -.2], ink); d.pic('monitor', SCREEN.w, SCREEN.h, 0, SCREEN.y, SCREEN.z);
     p(RB(.34, .018, .125, .006, 1), [0, top + .01, .14], 0x4a413b); for (let r = 0; r < 4; r++) for (let i = 0; i < 11; i++) p(RB(.023, .009, .022, .003, 1), [-.146 + i * .0292, top + .023, .098 + r * .028], 0xd8cfbf); p(new THREE.SphereGeometry(.042, 16, 10).scale(.8, .5, 1.25), [.27, top + .008, .16], white);
     // to the left: the lamp, the clock and the microphone
-    old.bankersLamp(d.kit(-1.0, top, -.2, .25), power.lamps); d.lamp(-.985, top + .245, -.14, 0xffcf8c, .5, { spread: .07 }); d.lamp(-1.0, top + .46, -.18, 0xbfe0a8, .16, { spread: .1 });
+    old.bankersLamp(d.kit(-1.0, top, -.2, .25), wired('desk')); for (const [x, y, z, c, p, spread] of [[-.985, .245, -.14, 0xffcf8c, .5, .07], [-1.0, .46, -.18, 0xbfe0a8, .16, .1]]) { const [a, e] = d.at(x, z); bulb('desk', a, top + y, e, c, p, { spread }); } { const [a, e] = d.at(-1.0, -.18); lamps.desk = { name: 'The desk lamp', p: [a, top + .19, e], size: [.24, .4, .34], soft: low() }; }
     p(RB(.15, .06, .06, .01), [-.66, top + .032, -.2], K.mid, W); d.pic('clock', .13, .044, -.66, top + .034, -.168);
     p(new THREE.CapsuleGeometry(.03, .065, 6, 14), [-.84, top + .16, .06], 0xa3322c); p(new THREE.TorusGeometry(.045, .006, 7, 24), [-.84, top + .14, .06], ink); p(new THREE.CylinderGeometry(.05, .055, .015, 22), [-.84, top + .01, .06], ink); p(new THREE.CylinderGeometry(.006, .006, .1, 8), [-.84, top + .06, .06], ink);
     // to the right: the typewriter
@@ -135,10 +137,10 @@ export function office(mood = 'sunrays') {
     stand('cedar', -.68, .085, .1); stand('sunburst', -.335, .085, .1); stand('mahogany', .005, .085, .1); stand('blue', .3, .085, .08); amp(o.kit(.82, 0, -.03)); stand('cherry', .78, .012, .3, -.36, .07);
     p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(.65, .378, .1), V(.62, .3, .16), V(.6, .05, .2), V(.62, .008, .36), V(.8, .008, .42), V(.9, .02, .36), V(.86, .05, .29)]), 40, .0045, 7), [0, 0, 0], 0x1b1b1d); o.block(-.82, -.2, .54, .2, .9); o.block(.58, -.16, 1.06, .34, .45); }
 
-  // ---- the reading chair to sit and look at it all from, with its footstool and a lamp
+  // ---- the reading chair to sit and look at it all from, with its footstool and a stained-glass lamp
   { const [x, z, ry] = P.club, o = spot(P.club), at = .81, [fx, fz] = o.at(0, at); old.readingChair(o.p); seats.push({ x: x + Math.sin(ry) * .06, z: z + Math.cos(ry) * .06, y: .5, face: ry + Math.PI }); b.solids.push([x - .42, z - .42, x + .42, z + .42]);
     old.footstool(o.kit(0, 0, at)); b.solids.push([fx - .27, fz - .25, fx + .27, fz + .25]);
-    const lx = -2.05, lz = .82; old.readingLamp(kit(lx, 0, lz), power.lamps); lamp(lx, 1.24, lz, 0xffc98a, .9, { spread: .15 }); lamp(lx, 1.62, lz, 0xffc98a, .5, { spread: .15 }); b.solids.push([lx - .14, lz - .14, lx + .14, lz + .14]); }
+    const lx = -2.05, lz = .82; tiffany.standing(kit(lx, 0, lz), wired('reading')); tiffany.standingLight(lx, lz, (...q) => bulb('reading', ...q)); lamps.reading = { name: 'The Tiffany lamp', p: [lx, 1.38, lz], size: [.56, .36, .56], soft: low() }; b.solids.push([lx - .14, lz - .14, lx + .14, lz + .14]); }
 
   // ---- an end table at the chair's other side, for a drink and what you are reading
   { const [x, z] = spot(P.club).at(-.74, .06), p = kit(x, 0, z, P.club[2]); sideTable(b, p); b.solids.push([x - .24, z - .24, x + .24, z + .24]); books.stack(p, -.09, .56, -.07, 2, .8); }
@@ -157,7 +159,7 @@ export function office(mood = 'sunrays') {
 
   const cells = { hide: .028, plain: .02, metal: .02, brass: .011 }; // how fine each surface stays from the other room
   const ground = (x, z) => (Math.abs(x) < 2.15 && z > Z0 + .3 && z < Z1 - .25) || inDome(x, z) ? 0 : null; seats.push(...music.seats);
-  return { ...t, backs: books.backs, seats, otters, thin: { room: { mid: [0, 1.5, -.55], far: 4.1, cells, only: (x, z) => z > -2.4 }, dome: { mid: [0, 1.5, MIDDLE], far: 4.3, cells, only: (x, z) => z < -4.9 } }, // each room, drawn with fewer triangles while you are in the other one
+  return { ...t, lamps, backs: books.backs, seats, otters, thin: { room: { mid: [0, 1.5, -.55], far: 4.1, cells, only: (x, z) => z > -2.4 }, dome: { mid: [0, 1.5, MIDDLE], far: 4.3, cells, only: (x, z) => z < -4.9 } }, // each room, drawn with fewer triangles while you are in the other one
     // the grandfather clock and the panelling round it are waxed, not varnished: `calm` and the flap's own shine
     gate: music.gate, dials: [music.dial], walls: [music.glass], floors: [[-2.2, Z0 + .1, 2.2, Z1 - .1], [-.9, MIDDLE + 2.6, .9, Z0 + .1]], rounds: [[0, MIDDLE, 3]], dome: MIDDLE, parts: { ...music.parts, arm, flap: { p: [P.clock[0], 0, P.clock[1] + DOOR.w / 2], shine: { gloss: .14, brass: .6 } } }, record, deck: { screen }, under: [P.clock[0] - .27, P.clock[1] - .3, 2.4, P.clock[1] + .3], ground, size: R, exposure: 1.6, deep: power.deep, fill: power.fill || [.026, .03, .03].map((f) => f * (mood === 'blue' ? .6 : 1)), shine: { min: [-2.5, 0, Z0], max: [2.5, 3.7, Z1], eye: [0, 1.5, .1], amount: .8, calm: { min: [1.72, -.1, P.clock[1] - .85], max: [2.6, 2.6, P.clock[1] + .85], k: .18 } },
     sun: { dir: SUN, color: [2.6, 2.9, 2.3].map((c) => c * power.sun), soft: .05 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) }, aquarium: { p: [0, 1.2, -3.4], r: 9.6, span: 2, dir: SUN, shafts: [[-1.3, -8.2, .7], [.9, -8.6, .6], [-.5, -6.4, .6], [1.5, -6.9, .5], [-2, -6.6, .45], [-1.2, -1.3, .6], [.9, -1.5, .5], [-.9, .3, .5], [.35, .9, .7], [.2, -.6, .45], [1.0, 1.3, .4], [-.3, 1.5, .55]] },

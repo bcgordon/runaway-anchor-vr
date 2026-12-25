@@ -177,19 +177,13 @@ export function moulding(p, w, z0, z1, y, steps, color = WOOD, o = G) {
 }
 export const PLINTH = [[.018, 0], [.018, .05], [.012, .06], [.008, .072], [0, .076]], CORNICE = [[0, 0], [.006, .004], [.01, .016], [.02, .024], [.022, .032]];
 
-// ---- lamps. Each only draws the lamp: it needs a b.lamp() for its light.
-// A banker's lamp: green glass on a brass stand, 37 cm high.
-export function bankersLamp(p, shine) {
+// ---- lamps. Each only draws the lamp: it needs a b.lamp() for its light. The stained-glass ones are in tiffany.js.
+// A banker's lamp: green glass on a brass stand, 37 cm high. wired(f): puts in what glows, giving it how brightly (see lamps.js).
+export function bankersLamp(p, wired) {
   turned(p, 0, 0, 0, [[.085, 0], [.088, .012], [.07, .022], [.03, .03], [.016, .045], [.011, .06], [.011, .12], [.018, .13], [.011, .14], [.009, .3], [.016, .31], [.006, .372], [0, .374]], K.brass, BR, 18);
   const half = (r, y, flip) => sheet(14, 6, (i, j) => { const a = lerp(-.12, PI + .12, i / 14), x = lerp(-.135, .135, j / 6), e = round(.135 - Math.abs(x) + .012, .04); return [x, y + Math.sin(a) * r * .8 * (.55 + .45 * e), Math.cos(a) * r]; }, [0, flip, 0]);
-  p(half(.07, .29, 1), [0, 0, .02], 0x1f6b45, { mat: 'glass', emit: .1 + .42 * shine }); p(half(.066, .287, -1), [0, 0, .02], 0xffe9c0, { emit: .2 + 1.1 * shine }); for (const s of [-1, 1]) { p(new THREE.SphereGeometry(.009, 8, 6), [s * .138, .325, .02], K.brass, BR); p(new THREE.CylinderGeometry(.0045, .0045, .012, 6).rotateZ(PI / 2), [s * .137, .29, .02], K.brass, BR); }
+  wired((shine) => { p(half(.07, .29, 1), [0, 0, .02], 0x1f6b45, { mat: 'glass', emit: .1 + .42 * shine }); p(half(.066, .287, -1), [0, 0, .02], 0xffe9c0, { emit: .2 + 1.1 * shine }); }); for (const s of [-1, 1]) { p(new THREE.SphereGeometry(.009, 8, 6), [s * .138, .325, .02], K.brass, BR); p(new THREE.CylinderGeometry(.0045, .0045, .012, 6).rotateZ(PI / 2), [s * .137, .29, .02], K.brass, BR); }
   p(new THREE.CylinderGeometry(.0012, .0012, .09, 4), [.05, .245, .035], K.brass, BR); p(new THREE.SphereGeometry(.006, 8, 6), [.05, .198, .035], K.brass, BR);
-}
-// A tall reading lamp with a pleated shade.
-export function readingLamp(p, shine) {
-  turned(p, 0, 0, 0, [[.15, 0], [.155, .02], [.14, .035], [.07, .05], [.04, .075], [.03, .09]], WOOD, G, 24); turned(p, 0, .085, 0, [[.034, 0], [.034, .01], [.016, .03], [.024, .07], [.012, .11], [.012, .5], [.022, .53], [.022, .55], [.012, .58], [.011, 1.1], [.02, 1.12], [.008, 1.15], [.008, 1.5], [.016, 1.515], [.004, 1.545], [0, 1.55]], K.brass, BR, 14);
-  const n = 56, wall = (k, out) => sheet(n, 3, (i, j) => { const a = i / n * 2 * PI, q = j / 3, r = (lerp(.205, .1, q ** .8) + (i % 2 ? .006 : -.004)) * k; return [Math.cos(a) * r, 1.29 + q * .26, Math.sin(a) * r, i % 2 ? 1 : .72]; }, [-out, 0, 0]); p(wall(1, 1), [0, 0, 0], 0xffd99a, { emit: .12 + .95 * shine }); p(wall(.96, -1), [0, 0, 0], 0xffeccb, { emit: .15 + 1.1 * shine });
-  for (const [r, y] of [[.206, 1.288], [.101, 1.552]]) p(new THREE.TorusGeometry(r, .005, 6, 30).rotateX(PI / 2), [0, y, 0], K.brass, BR); for (let i = 0; i < 3; i++) p(new THREE.CylinderGeometry(.003, .003, .1, 5).rotateZ(PI / 2).translate(.05, 0, 0).rotateY(i * 2.094), [0, 1.55, 0], K.brass, BR);
 }
 
 // ---- the grandfather clock, 2.27 m tall. Its face is a picture ('longcase' in pictures.js), hung at CLOCK.

@@ -3,7 +3,7 @@ import '@fontsource/diplomata-sc/latin-400.css'; import '@fontsource/special-eli
 import '@fontsource/lato/latin-400.css'; import '@fontsource/lato/latin-400-italic.css'; import '@fontsource/lato/latin-700.css'; import '@fontsource/lato/latin-700-italic.css'; import '@fontsource/lato/latin-900.css';
 import './style.css';
 import sealUrl from './seal.png?inline'; import oymUrl from './oym.png?inline'; // inlined, so the page can paint with it wherever it is hosted
-import { buildPlace, openLights, fetchLights, unpacked } from './place.js'; import { PLACES } from './places/index.js';
+import { buildPlace, openLights, fetchLights, unpacked } from './place.js'; import { NEXT, SAID } from './lamps.js'; import { PLACES } from './places/index.js';
 import { SPOT } from './room.js';
 import { card as makeCard } from './paint.js';
 import { makeDrink } from './drink.js'; import { trapdoor, LIFT } from './trapdoor.js'; import { television } from './den.js'; import { cdPlayer } from './cd.js'; import { roll } from './roll.js';
@@ -113,7 +113,7 @@ function find(rc) {
   const all = rc.intersectObjects(room.hits, false).filter((q) => q.object.userData.kind !== 'tray' || realDesk.open); let h = all[0]; if (!h) return null;
   if (h.object.userData.kind === 'wall') h = all.find((q) => ['stool', 'dial', 'cheer', 'lie'].includes(q.object.userData.kind) && q.distance - h.distance < .5) || h; // a couch is solid, but you can still point at its seats, and at a dial on a curved wall
   if (h.object.userData.kind === 'stool') h = all.find((q) => q.object.userData.kind === 'lie' && q.distance - h.distance < .45) || h; // the pillow or the arm just past a seat
-  if (['stool', 'lie'].includes(h.object.userData.kind)) h = all.find((q) => q.object.userData.kind === 'lamp' && q.distance - h.distance < .7) || h; // pointing up past the pillows, at the lamp over them
+  if (['stool', 'lie'].includes(h.object.userData.kind)) h = all.find((q) => q.object.userData.kind === 'lamp' && !q.object.userData.wire && q.distance - h.distance < .7) || h; // pointing up past the pillows, at the lamp over them
   const u = h.object.userData, out = { kind: u.kind, h, u };
   if (u.kind === 'menu' || u.kind === 'panel') { const t = 1 - h.uv.y; out.row = u.rows.find((r) => t >= r.top && t <= r.bottom && h.uv.x >= (r.left || 0) && h.uv.x <= (r.right || 1)); if (!out.row) out.kind = null; }
   if (u.kind === 'floor' && !canStand(h.point.x, h.point.z, room, h.point.y)) out.kind = 'blocked';
@@ -156,7 +156,7 @@ export function act(f, hand) {
   if (f.kind === 'lever' && ![...jobs].some((j) => j.dial)) room.setting.press();
   if (f.kind === 'cheer') holiday(!room.cheer.on);
   if (f.kind === 'bin') clearAway();
-  if (f.kind === 'lamp') reading(room);
+  if (f.kind === 'lamp') { if (f.u.wire) pressLamp(room, f.u.wire); else reading(room); }
   if (f.kind === 'menu') { const at = f.u.drink, reading = f.h.object === sheet && !held; if (reading) putBack(); serve(f.row.drink, at ? new THREE.Vector3(...at) : SPOT, f.u.ry); if (reading) lookAtDrink(); }
   if (f.kind === 'floor') jump(f.h.point);
   if (f.kind === 'stool' && takeSeat(f.u.stool)) { if (seat.lie) say(seat.bed ? 'Press the pillows to lie down.' : 'Press a pillow or an arm of the couch to lie down.'); }
@@ -315,6 +315,9 @@ async function aroundYou(f) {
 }
 // The lamp over the pillows in the Berth, on or off in any lighting. The light with it off was worked out ahead of time too, so nothing is lit here (`plans` in src/places/berth.js)
 async function reading(p) { const to = p.plan === 'lamp' ? 'dark' : 'lamp', no = () => p.plan === to || [...jobs].some((j) => j.dial) || !p.hasLight(p.mood, to); if ([...jobs].some((j) => j.dial)) return; press(); if (!await p.fetchLight(p.mood, to)) { if (p === room) say('The lamp only clicks. Try it again in a moment.'); return; } if (no()) return; p.setPlan(to); p.lamp.on = p.plan === 'lamp'; things.relight(p); if (p === room) { mine.hide(); mark.visible = frameLines.visible = glowRow.visible = false; p.look?.(); } say(`Reading light ${p.lamp.on ? 'on' : 'off'}.`); }
+// The other lamps you can press (src/lamps.js): low, bright, off, and round again
+function pressLamp(p, wire) { const i = Object.keys(p.lamps.level).indexOf(wire), to = NEXT[p.lamps.level[wire]], code = [...p.lamps.code]; code[i] = to; if (setLamps(p, code.join(''))) say(`${p.def.lamps[wire].name}: ${SAID[to]}.`); }
+function setLamps(p, code) { if (p.lamps.code === code || !p.hasLight() || [...jobs].some((j) => j.dial)) return false; press(); p.lamps.set(code); things.relight(p); for (const l of Object.values(lights)) l.left = 0; if (p === room) { mine.hide(); mark.visible = frameLines.visible = glowRow.visible = false; p.look?.(); } return true; }
 // The holiday decorations, in the lobby, the bar and the listening room (src/cheer.js). One switch works them all, and they are gone once the holidays are over.
 const decked = () => Object.values(places).filter((p) => p.cheer);
 function holiday(on) { press(); remember(on); for (const p of decked()) { p.cheer.set(on); p.cheer.stale = true; } fresher(); say(`Holiday lights ${on ? 'on' : 'off'}.`); }
@@ -374,7 +377,7 @@ function whereIAm() { // what a friend needs to draw you
   const o = { p: room.name, f: Math.round((fly.on ? fly.floor : rig.position.y) * 1e3) / 1e3, h: seven(camera), ...(seat?.end && { b: Math.round(seat.end.feet * 1e3) / 1e3 }), ...(room === places.burrow && { c: room.pieces.chair.position.toArray().map((v) => Math.round(v * 1e3) / 1e3) }) }; if (renderer.xr.isPresenting) for (const h of hands) { const side = { right: 'r', left: 'l' }[h.src?.handedness]; if (side && h.fist.visible) o[side] = seven(h.fist, shut(h)); } return o;
 }
 const withMe = () => { const l = friends.status === 'here' && friends.last; return l && same(l.p, room.name) ? l : null; }; // your friend, if they are in the same place
-const shares = together({ friends, room: () => room, free: () => !busy && !riding && !hidden?.moving && ![...jobs].some((j) => j.dial), does: { roll(p, on) { if (p.roll.goal !== on) p.roll.press(); }, pour, light, gate: useGate, hatch: () => places.island.hatch.pull(), cheer: holiday, lamp: reading, secret(p, on) { const s = p.secret; if (on && !s.moving && !s.open) useSecret(p); if (!on && s.open && !s.moving) shutSecret(p); }, trap(p, on) { const t = p.trap; if (on && !t.moving && !t.open) useTrap(p); if (!on && t.open && !t.moving) shutTrap(p); } } });
+const shares = together({ friends, room: () => room, free: () => !busy && !riding && !hidden?.moving && ![...jobs].some((j) => j.dial), does: { roll(p, on) { if (p.roll.goal !== on) p.roll.press(); }, pour, light, gate: useGate, hatch: () => places.island.hatch.pull(), cheer: holiday, lamp: reading, lamps: setLamps, secret(p, on) { const s = p.secret; if (on && !s.moving && !s.open) useSecret(p); if (!on && s.open && !s.moving) shutSecret(p); }, trap(p, on) { const t = p.trap; if (on && !t.moving && !t.open) useTrap(p); if (!on && t.open && !t.moving) shutTrap(p); } } });
 // Two people can't stand on one spot, or sit on one seat.
 function aside(x, z, a, b, y) { for (const r of [.8, 1, 1.25, 1.6]) for (let i = 0; i < 16; i++) { const t = i * Math.PI / 8, p = [x + Math.sin(t) * r, z + Math.cos(t) * r]; if (canStand(...p, room, y) && Math.hypot(p[0] - a, p[1] - b) > .7) return p; } return null; } // the nearest free bit of floor that isn't too close to somebody at a, b
 function clear(x, z, y) { const l = withMe(); return l && Math.hypot(l.h[0] - x, l.h[2] - z) < .55 && Math.abs(l.f - (room.ground(x, z, y) ?? l.f)) < 1 ? aside(x, z, l.h[0], l.h[2], y) || [x, z] : [x, z]; }
@@ -573,6 +576,7 @@ function makePlace(name) {
     const c = makeCard(); card = { ...c, mesh: new THREE.Mesh(new THREE.PlaneGeometry(.64, .48), new THREE.MeshBasicMaterial({ map: c.map })) }; card.mesh.position.set(.56, 1.36, -2.3); card.mesh.visible = false; card.mesh.userData = { kind: 'card', size: [.64, .48] }; p.group.add(card.mesh);
   }
   if (name === 'berth') { const { p: at, size } = p.def.lamp; put(new THREE.BoxGeometry(...size), 'lamp', { size: new THREE.Vector3(...size) }).position.set(...at); p.lamp = { on: false }; }
+  for (const [wire, { p: at, size }] of Object.entries(p.def.lamps || {})) put(new THREE.BoxGeometry(...size), 'lamp', { wire, size: new THREE.Vector3(...size) }).position.set(...at);
   p.felt = feel(p); p.bins = bins(p); p.cheer = cheer(p); p.clocks = clocks(p); p.thanks = thanks(p); p.framed = framed(p, images);
   if (!['burrow', 'ride'].includes(name)) split(p.group, ['books', 'cases'].map((k) => p.group.getObjectByName(k))); // the way down and the way up are looked at from one spot. Books come and go with the visitor's shelf
   const shown = room?.group.visible; if (room) room.group.visible = false; p.group.visible = true; scene.updateMatrixWorld(true); p.shine(renderer, scene); p.clocks.polish(); p.group.visible = false; if (room) room.group.visible = shown; if (hidden.has(name)) hidden.finish(p);
@@ -601,6 +605,6 @@ async function start() {
   const last = async () => { await openHidden(); if (!places.rec) { await wait(60); makePlace('rec'); } }; if (await Promise.race([far, wait(8000)])) await last(); await setupVR(); far.then((ok) => { if (ok && !renderer.xr.isPresenting) last(); }); // the room behind the clock comes last. On a slow line nobody is kept waiting for it
 }
 setInterval(() => { if (!busy) holidayOver(); }, 60000);
-export const app = { fly, speed, every, get hidden() { return hidden; }, get round() { return round; }, pour, yours, holiday, holidayOver, secretAt, useSecret, useGate, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, lie, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get tele() { return tele; }, get cds() { return cds; }, trapAt, useTrap, shutTrap, get computer() { return computer; }, realDesk, friends, shares, joinThem, takeSeat, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
+export const app = { pressLamp, fly, speed, every, get hidden() { return hidden; }, get round() { return round; }, pour, yours, holiday, holidayOver, secretAt, useSecret, useGate, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, lie, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get tele() { return tele; }, get cds() { return cds; }, trapAt, useTrap, shutTrap, get computer() { return computer; }, realDesk, friends, shares, joinThem, takeSeat, get podium() { return podium; }, get other() { return other; }, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
 if (import.meta.env.DEV) window.bar = { app, frame, canStand, unpacked, THREE };
 start().catch((e) => { console.error(e); $('loading').textContent = 'The island did not load. Refresh to try again.'; });

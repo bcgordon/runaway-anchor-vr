@@ -13,7 +13,7 @@ import { MENU } from './menu.js'; import { makeDrink } from './drink.js';
 import { honeyed } from './sea/honey.js';
 import * as slabs from './worlds/surfaces.js'; import * as rec from './recpics.js'; import { compactDisc } from './cd.js';
 import { lookout } from './sea/lookout.js';
-import { lightAt } from './lightat.js';
+import { lightAt } from './lightat.js'; import { withLamps, LOW } from './lamps.js'; import * as tiffany from './tiffany.js';
 import { thinned } from './thin.js';
 import { sundown } from './sundown.js'; import { settle } from './lean.js';
 
@@ -22,13 +22,14 @@ import { sundown } from './sundown.js'; import { settle } from './lean.js';
 const FILES = import.meta.glob('./light/*.bin', { query: '?url', import: 'default', eager: true }), lights = {}, coming = {}; // lights: what is unpacked now. coming: what is on its way
 const fetchLight = (k) => (lights[k] ? Promise.resolve() : (coming[k] ||= (async () => { const r = await fetch(FILES[k], { cache: 'force-cache' }); if (!r.ok) throw new Error(`${k}: ${r.status}`); lights[k] = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); })().finally(() => { delete coming[k]; }))); // the names change with what is in them, so one the browser already has is still good
 const fetchAll = (names) => Promise.all(names.map((n) => fetchLight(`./light/${n}.bin`)));
+const lampFile = (room, lamp, mood) => { const f = `./light/${room}~${lamp}`; return FILES[`${f}@${mood}.bin`] ? `${f}@${mood}.bin` : `${f}.bin`; }, wiresOf = (room) => [...new Set(Object.keys(FILES).filter((f) => f.startsWith(`./light/${room}~`)).map((f) => f.slice(9 + room.length, -4).split('@')[0]))], lampsOf = (room, mood) => wiresOf(room).map((k) => lampFile(room, k, mood).slice(8, -4)); // the lamps you can press, whose light is apart from the room's: lamps.js
 // What every room looks like when you first come in. openLights: all there has to be before the island is put together. fetchLights: the hidden rooms', after the rest so that nobody is kept waiting.
-export const openLights = async () => { await fetchAll(['island', 'island-near', 'burrow', 'ride', 'office@sunrays', ...['landing', 'bar', 'pit', 'berth', 'well'].map((n) => `${n}@whiskey`)]); const a = lights['./light/island.bin'], b = lights['./light/island-near.bin']; for (let i = 0; i < b.length; i++) b[i] += a[i]; }; // `-near`: only what differs from the first way the place is set out
+export const openLights = async () => { await fetchAll(['island', 'island-near', 'burrow', 'ride', 'office@sunrays', ...lampsOf('office', 'sunrays'), ...['landing', 'bar', 'pit', 'berth', 'well'].map((n) => `${n}@whiskey`)]); const a = lights['./light/island.bin'], b = lights['./light/island-near.bin']; for (let i = 0; i < b.length; i++) b[i] += a[i]; }; // `-near`: only what differs from the first way the place is set out
 export const unpacked = () => Object.keys(lights).map((k) => k.slice(8, -4)); // which light is being kept, for the checks
-export const fetchLights = () => fetchAll(['shell', 'patio', 'lodge', 'course', 'rec'].map((n) => `${n}@whiskey`));
+export const fetchLights = () => fetchAll([...['shell', 'patio', 'lodge', 'course', 'rec'].map((n) => `${n}@whiskey`), ...lampsOf('rec', 'whiskey')]);
 const once = (f, still = true) => { let v; return () => (v ??= still ? settle(f()) : f()); }; // still: nothing paints on it again, so its canvas can go
 const TEX = {
-  labels: once(rec.labels), panel: once(rec.panel), arcade: once(rec.arcade), paver: once(slabs.paver), brick: once(slabs.brick), plaid: once(slabs.plaid),
+  tiffany: once(tiffany.glass), labels: once(rec.labels), panel: once(rec.panel), arcade: once(rec.arcade), paver: once(slabs.paver), brick: once(slabs.brick), plaid: once(slabs.plaid),
   top_oym: once(() => playerTop('oym'), false), top_type: once(() => playerTop('type'), false),
   books: once(() => sheet('books'), false), cases: once(() => sheet('cases'), false), spines: once(() => sheet('spines'), false), quilt: once(nk.quilt), print: once(nk.print),
   wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), rug: once(paint.rug), clubRug: once(pic.clubRug), persian: once(pic.persian), carpet: once(pic.carpet), sleeves: once(pic.sleeves, false),
@@ -39,6 +40,7 @@ const SURFACES = { // map: texture. shine: how much of the room it reflects. blu
   wood: { map: 'wood' }, floor: { map: 'floor' }, gloss: { map: 'wood', shine: .16, blur: 2.5 }, velvet: { map: 'velvet' }, leather: { shine: .07 }, hide: { shine: .1, blur: 3 }, plain: {}, glass: { shine: .22 }, brass: { shine: .42 }, metal: { shine: .35 }, anchor: { shine: .1 },
   vinyl: { shine: .16 }, rug: { map: 'rug' }, carpet: { map: 'carpet' }, sleeves: { map: 'sleeves' }, spines: { map: 'spines' }, sand: { map: 'sand' }, bark: { map: 'bark' }, leaf: { both: true }, books: { map: 'books' }, cases: { map: 'cases', shine: .03, blur: 4 }, quilt: { map: 'quilt' }, print: { map: 'print' }, drape: { map: 'velvet', both: true },
   pearl: { shine: .025, blur: 5 }, pale: { shine: .16, blur: 3 }, inlay: { shine: .3, blur: 3 }, paver: { map: 'paver' }, brick: { map: 'brick' }, plaid: { map: 'plaid', both: true }, // the hidden room and its spaces
+  tiffany: { map: 'tiffany', shine: .05, blur: 2 }, // stained glass
   shag: {}, panel: { map: 'panel' }, labels: { map: 'labels' }, arcade: { map: 'arcade', shine: .05, blur: 2 }, // the den
   enamel: { shine: .08 }, chrome: { shine: .5, blur: 1.2 }, top_oym: { map: 'top_oym', shine: .025, blur: 1.5 }, top_type: { map: 'top_type', shine: .025, blur: 1.5 }, // the record players
 };
@@ -85,7 +87,7 @@ const drawn = {}, LIVE = ['monitor', 'clock', 'display', ...Object.keys(PHOTOS)]
 export function buildPlace(name, images) {
   const def = PLACES[name](), parts = def.b.merge(), group = new THREE.Group(), shiny = [], pieces = {}, tick = [], gloss = [];
   group.name = name; def.b.bins = {}; // every shape it was put together from, now that they are in `parts`. They took more memory than everything else in the room
-  const file = (mood, plan) => `./light/${name}${plan && plan !== def.plans[0] ? '-' + (moods ? plan : 'near') : ''}${mood ? '@' + mood : ''}.bin`, read = (mood, plan) => lights[file(mood, plan)], sets = {}, moods = def.moods && Object.keys(def.moods), first = def.first ? moods.indexOf(def.first) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
+  const file = (mood, plan) => `./light/${name}${plan && plan !== def.plans[0] ? '-' + (moods ? plan : 'near') : ''}${mood ? '@' + mood : ''}.bin`, wires = Object.keys(def.lamps || {}), level = Object.fromEntries(wires.map((k) => [k, LOW])), mixed = {}, read = (mood, plan) => (wires.length ? mixed[mood] ||= withLamps(lights[file(mood)], wires.filter((k) => level[k]).map((k) => [lights[lampFile(name, k, mood)], ...(level[k] === LOW ? def.lamps[k].soft(def.moods[mood]) : [1, 1])]), def.moods[mood].deep) : lights[file(mood, plan)]), sets = {}, moods = def.moods && Object.keys(def.moods), first = def.first ? moods.indexOf(def.first) : 0, light = read(moods?.[first]), glow = moods && lightAt(def, parts, read), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
   const buffed = (piece, surface) => { const k = def.parts?.[piece]?.shine; return k?.[surface] ?? (typeof k === 'number' ? k : def.shine.amount ?? 1); }; // how much of its polish a surface has here: a piece can have its own, for everything or by surface
   const after = def.plans && !moods && read(undefined, def.plans[1]); // what is only there set out the second way has its light from that
   for (const key of Object.keys(parts)) {
@@ -177,9 +179,16 @@ export function buildPlace(name, images) {
       for (const [m, o] of rays) { m.material.opacity = o * shine; m.visible = shine > .001; m.material.color.lerpColors(white, gold, honey.value); }
       for (const [m, k] of place.prints || []) { m.userData.lit = k * mix('print'); if (m.parent === group) m.material.color.setScalar(m.userData.lit); } };
     { const now = look(moods[first]); dress(now, now, 1); }
-    place.hasLight = (i = place.mood, plan = place.plan) => !!read(moods[i], plan); place.fetchLight = async (i = place.mood, plan = place.plan) => { try { await fetchLight(file(moods[i], plan)); return true; } catch (e) { console.warn(e); return false; } }; // before setMood or setPlan: fetch what it needs
-    place.tidy = (next = place.mood) => { for (const [i, m] of moods.entries()) if (i !== place.mood && i !== next) for (const plan of def.plans || [undefined]) delete lights[file(m, plan)]; }; // lets go of every lighting but this one, and the next if it is known
+    const needs = (k, plan) => [file(k, plan), ...wires.map((w) => lampFile(name, w, k))]; place.hasLight = (i = place.mood, plan = place.plan) => needs(moods[i], plan).every((f) => lights[f]); place.fetchLight = async (i = place.mood, plan = place.plan) => { try { await Promise.all(needs(moods[i], plan).map(fetchLight)); return true; } catch (e) { console.warn(e); return false; } }; // before setMood or setPlan: fetch what it needs
+    place.tidy = (next = place.mood) => { for (const [i, m] of moods.entries()) if (i !== place.mood && i !== next) { delete mixed[m]; for (const plan of def.plans || [undefined]) delete lights[file(m, plan)]; } const kept = [place.mood, next].flatMap((i) => needs(moods[i])); for (const m of moods) for (const f of needs(m).slice(1)) if (!kept.includes(f)) delete lights[f]; }; // lets go of every lighting but this one, and the next if it is known
     place.setMood = (i) => { const a = look(moods[place.mood]), b = look(moods[i]), from = lit.map(([c]) => c.slice()), to = read(moods[i], place.plan), h0 = hand.rotation.z, h1 = turnTo(i); place.mood = i; return (t) => { lit.forEach(([c, at, tones], k) => { const f = from[k]; tones.needsUpdate = true; for (let j = 0; j < c.length; j++) c[j] = f[j] + (linear[to[at + j]] - f[j]) * t; }); dress(a, b, t); for (const d of dials) d.hand.rotation.z = h0 + (h1 - h0) * t; if (t === 1) { place.look?.(); place.tidy(); } }; };
+    if (wires.length) place.lamps = { // the lamps you can press: off, low or bright, each by itself, and they stay that way in every lighting
+      level, get code() { return wires.map((k) => level[k]).join(''); }, fits: (code) => typeof code === 'string' && code.length === wires.length && /^[012]*$/.test(code),
+      set(code) { // only the shapes a lamp reaches are sent to the graphics chip again
+        wires.forEach((k, i) => { level[k] = Number(code[i]); }); for (const m in mixed) delete mixed[m]; glow.forget(); const to = read(moods[place.mood]); for (const [c, at, tones] of lit) { let other = false; for (let j = 0; j < c.length; j++) { const v = Math.trunc(linear[to[at + j]]); if (c[j] !== v) { c[j] = v; other = true; } } if (other) tones.needsUpdate = true; }
+        for (const m of hung) m.lit = null; const now = look(moods[place.mood]); dress(now, now, 1);
+      },
+    };
   }
   if (def.plans) { // a room that can be set out in more than one way: the shapes that come and go, and the light on everything else
     place.plan = def.plans[0]; place.evening = evening;
