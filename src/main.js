@@ -155,7 +155,7 @@ export function act(f, hand) {
   if (f.kind === 'cover') room.cover.press();
   if (f.kind === 'tv') tele.press();
   if (f.kind === 'roll') room.roll.press();
-  if (f.kind === 'piano') piano?.press();
+  if (f.kind === 'piano') { if (f.u.book) piano?.show('book'); else piano?.press(); }
   if (f.kind === 'trap') { if (f.u.what === 'way') travel(room.def.trap.to); else if (room.trap.open === 1) shutTrap(room); else useTrap(room); }
   if (f.kind === 'lever' && ![...jobs].some((j) => j.dial)) room.setting.press();
   if (f.kind === 'cheer') holiday(!room.cheer.on);
@@ -500,7 +500,7 @@ export function frame(t) {
   if (room.trap?.open) { const t = room.trap; if (!t.moving && !busy) { camera.getWorldPosition(head); t.left = Math.hypot(head.x - t.hole.x, head.z - t.hole.z) > 2.6 ? t.left + dt : 0; if (t.left > 20) shutTrap(room); } } room.trap?.tick();
   if (room === places.rec) { tele?.tick(); cds?.tick(dt); }
   if (room === places.pit && records) { camera.getWorldPosition(head); records.tick(t, dt, head); }
-  if (room === places.office) { deck?.tick(dt); piano?.tick(dt); } else if (piano?.choosing) piano.away();
+  if (room === places.office) { deck?.tick(dt); piano?.tick(dt); } else piano?.away();
   wind(fly.on ? Math.min(1, fly.speed / 14) : 0); company(dt); draw();
 }
 // The first time anything is drawn, the graphics chip has to get it ready, and that can hold up the picture. So when a room comes into view, or you go into the headset, one picture is drawn with everything in it, behind you as well.
