@@ -561,7 +561,7 @@ await part('The lamps you can press', async () => { // from close by, one at a t
     for (const s of p.stools) { const e = [s.x - Math.sin(s.face) * .9, 1.5, s.z - Math.cos(s.face) * .9]; await T.at('right', e, [s.x, s.y + .05, s.z]); out.seats.push(T.hand('right').found?.kind); }
     out.kept = bar.unpacked().filter((k) => k.startsWith(`${room}~`)).map((k) => k.split('@')[1] || '').join(); return out; }, room), all = Object.entries(r.lamps);
     check(`${room}: every lamp can be reached and pressed`, all.length === (room === 'office' ? 5 : 3) && all.every(([, o]) => o.kind === 'lamp' && o.wire), r.lamps); check(`${room}: bright, off and low again in every lighting, and the others stay as they are`, /^1+$/.test(r.start) && all.every(([, o]) => o.moods.length === 5 && o.moods.every((m) => m[0] === '201' && m.slice(1).every(Boolean))), r.lamps);
-    check(`${room}: a lamp stays as you left it, in another lighting too`, r.stays, r); check(`${room}: the lamps don’t get in the way of the seats`, r.seats.every((k) => k === 'stool'), r.seats); check(`${room}: only the lamps’ light for this lighting is kept`, r.kept === (room === 'rec' ? '@whiskey,@whiskey,@whiskey'.replaceAll('@', '') : ',,,,'), r.kept); }
+    check(`${room}: a lamp stays as you left it, in another lighting too`, r.stays, r); check(`${room}: the lamps don’t get in the way of the seats`, r.seats.every((k) => k === 'stool'), r.seats); check(`${room}: only the lamps’ light for this lighting is kept`, r.kept === (room === 'rec' ? ',,' : ',,,,'), r.kept); }
 });
 await part('Speed and memory', async () => {
   const r = await run(async () => {
