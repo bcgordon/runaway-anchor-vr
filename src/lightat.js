@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // Nothing extra is baked. The light files hold the colour of every corner in the room, and the shapes hold the paint under it, so the light that fell there can be worked back out.
 // Corners are put together in small patches. The light at a spot is that of the patches around it, the nearest counting most.
 const CELL = .3, NEAR = .02, PAINT = .4; // CELL: the size of a patch. NEAR: how closely a thing follows what it stands on. PAINT: how light a middling colour is
-const PICTURED = ['labels', 'arcade', 'top_oym', 'top_type', 'rug', 'carpet', 'books', 'cases', 'quilt']; // baked as if white, since their colour is in their pictures (AVG in scripts/bake.mjs)
+const PICTURED = ['tiffany', 'labels', 'arcade', 'top_oym', 'top_type', 'rug', 'carpet', 'books', 'cases', 'quilt']; // baked as if white, since their colour is in their pictures (AVG in scripts/bake.mjs)
 const PALE = .25; // takes a little colour out of the light, or a lime drink by an amber lamp would only be brown
 const LEAST = .02; // so that nothing in your hand is ever lost in the dark
 
@@ -33,10 +33,12 @@ export function lightAt(def, parts, read) {
     for (let i = 0; i < m; i++) { if (whose[i] && whose[i] !== here) continue; const id = of[i * 2] * 6, at = of[i * 2 + 1], p = i * 3; if (tone && Math.max(paint[p + 1], paint[p + 2]) > paint[p]) continue; for (let k = 0; k < 3; k++) { out[id + k] += much[i] * back[file[at + k]]; out[id + 3 + k] += much[i] * paint[p + k]; } } // where the lamps have a tone, cool paint was changed in the bake
     return out;
   }
-  return (mood, p, color, plan = def.plans?.[0]) => { // plan: how the room is set out, where there is more than one way
+  const at = (mood, p, color, plan = def.plans?.[0]) => { // plan: how the room is set out, where there is more than one way
     const L = lit[mood + (plan || '')] ||= under(mood, plan), { n, where } = patches, got = [0, 0, 0], of = [0, 0, 0], { deep = 1 } = def.moods[mood];
     for (let i = 0; i < n; i++) { const a = i * 6, x = p.x - where[a], y = p.y - where[a + 1], z = p.z - where[a + 2], d = x * x + y * y + z * z, face = x * where[a + 3] + y * where[a + 4] + z * where[a + 5]; if (face <= 0 || d > 9) continue; const w = face / Math.sqrt(d) / (d + NEAR); for (let k = 0; k < 3; k++) { got[k] += L[a + k] * w; of[k] += L[a + 3 + k] * w; } }
     const c = got.map((g, k) => Math.max(LEAST, (1 - Math.exp(-EXPOSURE * PAINT * g / (of[k] || 1))) ** deep / PAINT)), grey = .3 * c[0] + .59 * c[1] + .11 * c[2], top = Math.max(1, ...c.map((v) => v + (grey - v) * PALE));
     return color.setRGB(...c.map((v) => (v + (grey - v) * PALE) / top));
   };
+  at.forget = () => { for (const k in lit) delete lit[k]; }; // a lamp has been pressed
+  return at;
 }

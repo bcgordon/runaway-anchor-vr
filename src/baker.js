@@ -5,7 +5,7 @@ import * as THREE from 'three';
 // So the headset does no lighting at all, and the room can have as many lamps as we like.
 
 export class Baker {
-  constructor() { this.bins = {}; this.lamps = []; this.blocks = []; this.solids = []; this.turned = []; this.set = ''; this.hue = null; } // turned: { p, size, ry }, more things you can't point through, at an angle
+  constructor() { this.bins = {}; this.lamps = []; this.blocks = []; this.solids = []; this.turned = []; this.set = ''; this.wired = ''; this.hue = null; } // turned: { p, size, ry }, more things you can't point through, at an angle
 
   // Some rooms can be set out in more than one way. Whatever f puts in belongs to that setting only: its shapes, its lamps, and what you can't walk or point through.
   within(set, f, ...lists) {
@@ -13,12 +13,15 @@ export class Baker {
     all.forEach((l, i) => { for (const q of l.slice(from[i])) q.set = set; });
   }
 
+  // A lamp you can press (see lamps.js). What f puts in glows, and shines, for that lamp only, and has light of its own.
+  wire(name, f) { this.wired = name; f(); this.wired = ''; }
+
   // hue: [what lamps throw, what glows, how much stronger the lamps are], for a lighting that turns them another colour. Only the warm ones turn. The low lamps (pool), one that is always as bright (on), and whatever is marked warm stay as they are.
   turns(color, { pool, on, warm }) { if (!this.hue || pool || on || warm || typeof color === 'function') return false; const c = new THREE.Color(color); return c.r > c.b * 1.15; }
 
   // spread: how soft its shadows are. down: 0 shines all round, 1 is a downlight.
   // only: shines on the shapes with this prefix and nothing else, for a lamp that is not always there.
-  lamp(x, y, z, color, power, { spread = .12, down = 0, only = '', ...o } = {}) { if (this.turns(color, o)) { color = this.hue[0]; power *= this.hue[2]; } this.lamps.push({ p: [x, y, z], c: new THREE.Color(color).multiplyScalar(power).toArray(), spread, down, only }); }
+  lamp(x, y, z, color, power, { spread = .12, down = 0, only = '', ...o } = {}) { if (this.turns(color, o)) { color = this.hue[0]; power *= this.hue[2]; } this.lamps.push({ p: [x, y, z], c: new THREE.Color(color).multiplyScalar(power).toArray(), spread, down, only, wire: this.wired }); }
 
   // Something you can't point through. solid: you can't walk through it either.
   block(x0, y0, z0, x1, y1, z1, solid = true) { this.blocks.push([x0, y0, z0, x1, y1, z1]); if (solid) this.solids.push([x0, z0, x1, z1]); }
@@ -40,7 +43,7 @@ export class Baker {
       }
       g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     }
-    (this.bins[this.set && !mat.includes(':') ? `${this.set}:${mat}` : mat] ||= []).push({ geo: g, color: typeof color === 'function' ? color : new THREE.Color(color).toArray(), emit });
+    (this.bins[this.set && !mat.includes(':') ? `${this.set}:${mat}` : mat] ||= []).push({ geo: g, color: typeof color === 'function' ? color : new THREE.Color(color).toArray(), emit, wire: emit ? this.wired : '' });
   }
 
   box(x, y, z, w, h, d, color, o = {}) {
@@ -56,18 +59,18 @@ export class Baker {
   merge() {
     const out = {};
     for (const mat of Object.keys(this.bins).sort()) {
-      const items = this.bins[mat]; let nv = 0, ni = 0;
+      const items = this.bins[mat], wires = []; let nv = 0, ni = 0;
       for (const { geo } of items) { nv += geo.attributes.position.count; ni += geo.index ? geo.index.count : geo.attributes.position.count; }
       const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), mix = new Float32Array(nv * 4), idx = new Uint32Array(ni); let v = 0, k = 0;
-      for (const { geo, color, emit } of items) {
-        const n = geo.attributes.position.count; pos.set(geo.attributes.position.array, v * 3); nor.set(geo.attributes.normal.array, v * 3); uv.set(geo.attributes.uv.array, v * 2);
+      for (const { geo, color, emit, wire } of items) {
+        const n = geo.attributes.position.count; if (wire) wires.push([wire, v, n]); pos.set(geo.attributes.position.array, v * 3); nor.set(geo.attributes.normal.array, v * 3); uv.set(geo.attributes.uv.array, v * 2);
         const tone = geo.attributes.tone; // how light or dark each corner is, for shapes that carry it
         for (let i = 0; i < n; i++) mix.set([...(typeof color === 'function' ? color(geo.attributes.position.getX(i), geo.attributes.position.getY(i), geo.attributes.position.getZ(i), geo.attributes.normal.getY(i)) : color), emit], (v + i) * 4);
         if (tone) for (let i = 0; i < n * 3; i++) mix[(v + Math.floor(i / 3)) * 4 + i % 3] *= tone.getX(Math.floor(i / 3));
         if (geo.index) for (let i = 0; i < geo.index.count; i++) idx[k++] = v + geo.index.getX(i); else for (let i = 0; i < n; i++) idx[k++] = v + i;
         v += n; geo.dispose();
       }
-      out[mat] = { pos, nor, uv, mix, idx };
+      out[mat] = { pos, nor, uv, mix, idx, wires }; // wires: which corners glow with a lamp you can press: its name, the first of them, and how many
     }
     return out;
   }
