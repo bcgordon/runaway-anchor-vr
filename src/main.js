@@ -255,10 +255,13 @@ function secretDoor(p) {
   const { way, wheel } = p.def.secret, s = p.secret = { open: 0, goal: 0, at: 0, moving: false, left: 0 }, box = (geo, x, y, z, ry, size) => { const m = new THREE.Mesh(geo, solid()); m.position.set(x, y, z); m.rotation.y = ry; m.userData = { kind: 'secret', size }; p.group.add(m); return m; }, { flap, wheel: ring } = p.pieces;
   s.way = box(new THREE.BoxGeometry(...way.size), ...way.p, way.ry, new THREE.Vector3(...way.size)); s.knob = wheel ? box(new THREE.CylinderGeometry(wheel.r, wheel.r, .1, 24).rotateX(Math.PI / 2), ...p.def.parts.wheel.p, 0) : box(new THREE.BoxGeometry(...way.size), ...way.p, way.ry); p.hits.push(s.knob);
   if (p.def.secret.seal) { const { p: at, size } = p.def.secret.seal; s.seal = new THREE.Mesh(new THREE.BoxGeometry(...size), new THREE.MeshBasicMaterial({ color: 0x140a06 })); s.seal.position.set(...at); p.group.add(s.seal); } // so that no daylight shows round a door that is shut
-  if (p.def.secret.flap.hinge) { const { open, hinge: [x, z], leaf: [w, h] } = p.def.secret.flap, size = new THREE.Vector3(w, h, .16); s.knob.userData.size = s.way.userData.size; s.leaf = box(new THREE.BoxGeometry(...size), x - Math.cos(open) * w / 2, h / 2, z + Math.sin(open) * w / 2, open, size); s.leaf.userData.leaf = true; } // the open door itself: press it and it shuts
+  if (p.def.secret.flap.leaf) { // the open door itself: press it and it shuts. In the bar it hangs from its left edge, in the Book Well from its right
+    const { open, hinge, leaf: [w, h] } = p.def.secret.flap, [x, z] = hinge || [p.def.parts.flap.p[0], p.def.parts.flap.p[2]], to = hinge ? -w / 2 : w / 2, size = new THREE.Vector3(w, h, .16); if (hinge) s.knob.userData.size = s.way.userData.size;
+    s.leaf = box(new THREE.BoxGeometry(...size), x + Math.cos(open) * to, h / 2, z - Math.sin(open) * to, open, size); s.leaf.userData.leaf = true;
+  }
   if (ring) { p.group.updateMatrixWorld(true); flap.attach(ring); flap.attach(p.group.getObjectByName('port')); }
 }
-// The Book Well's door is one you leave as you like (`ajar` on both sides of it): once open it stays open, wherever you go, until you press it from inside the Book Well. The others close behind you.
+// The Book Well's door is one you leave as you like (`ajar` on both sides of it): once open it stays open, wherever you go, until you press the open door, from either side. The others close behind you.
 let ajar = false; // how that one was left
 function hang(p, k) { const { flap: { open, hinge } } = p.def.secret; if (!hinge) { p.pieces.flap.rotation.y = open * k; return; } const [x, z] = hinge, a = open * k, g = p.pieces.shut; g.rotation.y = a; g.position.set(x - x * Math.cos(a) - z * Math.sin(a), 0, z + x * Math.sin(a) - z * Math.cos(a)); }
 function setSecret(p, k) { // k: how far open
