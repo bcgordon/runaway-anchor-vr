@@ -18,6 +18,6 @@ export function cdPlayer(place, music) {
   show('--', '-:--');
   return { glass, get spin() { return spin; }, get says() { return said; }, tick(dt) {
     const here = music.home === 'den' && music.song, on = here && music.playing; spin += ((on ? 1 : 0) - spin) * Math.min(1, dt * 1.6); disc.rotation.y -= spin * 9 * dt; // a real one is a blur. This is slow enough to see
-    show(here ? String(music.queue.indexOf(music.song) + 1).padStart(2, '0') : '--', here ? clock(music.el.currentTime) : '-:--');
+    show(here ? String(music.number).padStart(2, '0') : '--', here ? clock(music.time) : '-:--');
   } };
 }

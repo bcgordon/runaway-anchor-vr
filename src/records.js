@@ -3,7 +3,7 @@ import { armAt, swing, REST } from './players.js';
 import { canvas, texture } from './paint.js';
 import { heap } from './cheer.js';
 import { panel, picture, square } from './panel.js';
-import { plex, onPlex, get, page, art } from './plex.js';
+import { plex, onPlex, get, page, art, hasArt } from './plex.js';
 import { TUNES } from './house.js';
 
 // The records in the listening room: take a sleeve off the wall or out of a crate, and it goes on the turntable and plays.
@@ -26,7 +26,7 @@ export function records(place, { music, say, calm }) {
     const [cv, g] = canvas(512, 512); c = texture(cv); covers.set(k, c); if (covers.size > 40) { const [old, t] = covers.entries().next().value; covers.delete(old); t.dispose(); }
     if (!it.album) { g.drawImage(made.image, it.n % 8 * 256, Math.floor(it.n / 8) % 8 * 256, 256, 256, 0, 0, 512, 512); return c; }
     g.fillStyle = '#1f4550'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#f2ebd9'; g.font = '900 48px Lato'; const [a, b] = words(it); fit(g, a, 40, 230, 430); g.font = '400 38px Lato'; fit(g, b, 40, 290, 430);
-    const paint = () => { const i = url && picture(url, paint); if (i) { square(g, i, 0, 0, 512); c.needsUpdate = true; } }, thumb = it.album.thumb || it.album.parentThumb, url = thumb && plex.server ? art(thumb, 512, 512) : null; paint(); return c;
+    const paint = () => { const i = url && picture(url, paint); if (i) { square(g, i, 0, 0, 512); c.needsUpdate = true; } }, thumb = it.album.thumb || it.album.parentThumb, url = hasArt(thumb) ? art(thumb, 512, 512) : null; paint(); return c;
   }
   const card = new THREE.BoxGeometry(S, S, .006), face = new THREE.PlaneGeometry(S, S);
   function sleeve(it) { const g = new THREE.Group(), edge = put(card, { color: 0xd8ccb4 }, null, g), front = put(face, { map: cover(it) }, [0, 0, .0035], g), back = put(face, { map: cover(it) }, [0, 0, -.0035], g); back.rotation.y = Math.PI; g.userData = { front, back }; for (const m of [front, back]) { m.lamplit = true; place.tint(m); } edge.material.color.copy(front.material.color).multiply(new THREE.Color(0xd8ccb4)); group.add(g); return g; }
@@ -128,7 +128,7 @@ export function records(place, { music, say, calm }) {
   function tick(t, dt, head) {
     for (const j of [...jobs]) { j.t = Math.min(1, j.t + dt * 1000 / j.ms); j.f(j.t); if (j.t === 1) { jobs.delete(j); j.done?.(); } }
     const from = music.from, ours = music.home === 'house'; if (!busy && ours && music.song && from !== current?.item && !carrying) { // something picked on a screen instead: stand its own cover up
-      settle(); const s = music.song, item = from?.album || from?.n !== undefined ? from : s.house ? { n: TUNES.indexOf(s) + 3 } : { album: { ...s, ratingKey: s.parentRatingKey || s.ratingKey, title: s.parentTitle || s.title, parentTitle: s.originalTitle || s.grandparentTitle, thumb: s.parentThumb || s.thumb || s.grandparentThumb } }; music.from = item; const g = sleeve(item); g.position.copy(stand.p); current = { item, spot: null, sleeve: g }; wear(item); }
+      settle(); const s = music.song, item = from?.album || from?.n !== undefined ? from : s.house ? { n: TUNES.indexOf(s) + 3 } : { album: { ...s, ratingKey: s.parentRatingKey || s.ratingKey, title: s.parentTitle || s.title, parentTitle: s.originalTitle || s.grandparentTitle, thumb: s.parentThumb || s.thumb || s.grandparentThumb } }; music.from = item; if (music.guest) covers.delete(id(item)); /* its picture may have come since */ const g = sleeve(item); g.position.copy(stand.p); current = { item, spot: null, sleeve: g }; wear(item); }
     const on = music.playing && ours && !busy, soft = (v, to, k) => v + (to - v) * Math.min(1, dt * k); spin = soft(spin, on ? 1 : 0, 1.6); angle -= spin * 3.49 * dt; disc.rotation.y = angle; // 33 and a third
     swing(arm, def.parts.arm, on ? armAt(music.progress) : REST, dt); reelA.rotation.z -= spin * 1.7 * dt; reelB.rotation.z -= spin * 2.2 * dt;
     needles.forEach((m, i) => { const beat = Math.abs(Math.sin(t / 1000 * (4.1 + i * .7))) * .5 + Math.abs(Math.sin(t / 1000 * 1.9 + i)) * .5; m.rotation.z = soft(m.rotation.z, on ? .75 - beat * 1.15 : .9, 9); });
