@@ -117,15 +117,25 @@ const FACES = [2.4, -1.7]; // the spot in front of each set of shelves that the 
 const FRONT = [-152, -112, -88, -66, -45, -30, 0, 22, 45, 66, 88, 112, 152, 208].map((a) => a * RAD); // where the points go round a bottle: close together at the front, and few at the back, which nobody sees
 const around = (q) => { if (!q.sides) return FRONT; const w = 360 / q.sides, out = []; for (let c = -180 + w / 2; c < 180; c += w) out.push(c, c); return [...out.slice(1), 180 + w / 2].map((a) => a * RAD); }; // each corner twice, so that the sides stay flat
 
-// Stands every bottle on its shelf. b: the bar's Baker.
-export function stock(b) {
-  const pane = new THREE.Color(b.hue ? b.hue[1] : 0xffc27c), M = new THREE.Matrix4(), { y: ys, z, size } = SHELF; let id = 0;
+// Where each of them stands: { q, id, p, ry }
+export function stands() {
+  const out = [], { y: ys, z, size } = SHELF; let id = 0;
   SHELVES.forEach((side, s) => side.forEach((row, r) => {
     const wide = row.map((q) => Math.max(...lines(q).map(([w]) => w)) / 500 * size), gap = (SHELF.out - SHELF.in - wide.reduce((a, w) => a + w)) / row.length; let x = (s ? SHELF.in : -SHELF.out) + gap / 2;
-    row.forEach((q, i) => { const X = x + wide[i] / 2; M.makeRotationY(Math.atan2((s ? 1 : -1) * FACES[0] - X, FACES[1] - z) + (((id * 5) % 7) - 3) * .015).scale(new THREE.Vector3(size, size, size)).setPosition(X, ys[r], z + ((id * 3) % 5 - 2) * .003); one(b, q, id++, M.clone(), pane); x += wide[i] + gap; });
-  }));
+    row.forEach((q, i) => { const X = x + wide[i] / 2; out.push({ q, id, ry: Math.atan2((s ? 1 : -1) * FACES[0] - X, FACES[1] - z) + (((id * 5) % 7) - 3) * .015, p: [X, ys[r], z + ((id * 3) % 5 - 2) * .003] }); id++; x += wide[i] + gap; });
+  })); return out;
 }
-function one(b, q, id, at, pane) {
+// Stands every bottle on its shelf. b: the bar's Baker. It gets a list, b.stood, of which corners of the room each one is made of, so that one can be taken away again (src/bottles.js): { surface: [the first, how many] }
+export function stock(b) {
+  const pane = new THREE.Color(b.hue ? b.hue[1] : 0xffc27c), { size } = SHELF, many = (list) => list.reduce((n, { geo }) => n + geo.attributes.position.count, 0), bins = b.bins || {}; b.stood = [];
+  for (const { q, id, p, ry } of stands()) {
+    const before = Object.fromEntries(Object.entries(bins).map(([k, list]) => [k, list.length])); one(b, q, id, new THREE.Matrix4().makeRotationY(ry).scale(new THREE.Vector3(size, size, size)).setPosition(...p), pane);
+    b.stood[id] = Object.fromEntries(Object.entries(bins).filter(([k, list]) => list.length > (before[k] || 0)).map(([k, list]) => [k, [many(list.slice(0, before[k] || 0)), many(list.slice(before[k] || 0))]]));
+  }
+}
+export const reach = (q) => { const p = lines(q), [, , h, kind] = q.cap; return { r: Math.max(...p.map(([w]) => w)) / 1000 * SHELF.size, lip: p.at(-1)[1] / 1000 * SHELF.size, tall: (p.at(-1)[1] + h + (kind === 'walnut' ? 34 : 0)) / 1000 * SHELF.size }; }; // in metres: half its width, how high its lip is, and how high it is with its stopper in
+// held: made to be carried about. Then you can see through the glass above the drink, which gets a surface called `clear`
+export function one(b, q, id, at, pane, held = false) {
   const p = lines(q), of = section(q, p), top = p.at(-1)[1], round = around(q), n = round.length - 1, back = new THREE.Matrix4().copy(at).invert(), v = new THREE.Vector3(), full = q.coat ? 0 : q.full;
   // the glass. You can't really see through it: what you'd see is painted on, the lit wall behind the empty part and the drink in the rest, darker towards the edges where there is more to look through
   const rings = p.map(([r, y]) => [r, y]); if (full) for (const y of [full - 7, full - 1.2, full + 1.2]) rings.push([width(p, y), y]); rings.sort((a, c) => a[1] - c[1]);
@@ -137,7 +147,9 @@ function one(b, q, id, at, pane) {
     else { c.copy(pane).multiplyScalar(.78 - .5 * edge ** 2); if (glass) c.copy(glass).multiplyScalar(1.5 - .8 * edge ** 2); }
     return c.lerp(pale, shine).toArray();
   };
-  b.add(skin(n, rings.length - 1, (i, j) => { const [r, y] = rings[j], [x, z] = of(round[i], r); return [x, y, z]; }), paint, { at, mat: q.matte ? 'plain' : 'flask', emit: coat ? .015 : .3, house: true });
+  const wall = (list) => skin(n, list.length - 1, (i, j) => { const [r, y] = list[j], [x, z] = of(round[i], r); return [x, y, z]; });
+  if (held && full) { b.add(wall([[0, 0], ...rings.filter(([, y]) => y <= full), [0, full - 1.2]]), paint, { at, mat: 'flask' }); b.add(wall(rings.filter(([, y]) => y >= full - 1.5)), q.glass || 0xe6f1f4, { at, mat: 'clear' }); }
+  else b.add(wall(held ? [[0, 0], ...rings] : rings), paint, { at, mat: q.matte ? 'plain' : 'flask', emit: coat ? .015 : .3, house: true });
   // sleeve and stopper
   const turned = (list, color, o = {}, seg = 12) => b.add(new THREE.LatheGeometry(list.map(([r, y]) => V(r / 1000, y / 1000)), seg), color, { at, ...o });
   if (q.band) { const [color, y0, y1] = q.band; turned([[width(p, y0) + .7, y0], [width(p, y1) + .7, y1]], color, { mat: 'enamel' }); }

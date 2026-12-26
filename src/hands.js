@@ -6,7 +6,7 @@ const V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0);
 const CURL = V(0, .012, .058); // the middle of the closed fingers, in the hand's own shape. HOLD in scripts/crew/people.js curls round it, 42 mm out, along x
 const LAX = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), .44); // an empty hand on a controller, bent back a little at the wrist, so the sleeve comes from your side and not from above
 const EASY = Math.PI / 4; // a controller points forward with your fist leaning this far ahead. Leaning ahead, a glass stays upright that far. Leaning back, as when you drink, it goes with you
-// How a thing sits in each hand, right then left: it stands up along the thumb. A cup's handle is out past the fingertips; an otter looks at you.
+// How a thing sits in each hand, right then left: it stands up along the thumb. A cup's handle is out past the fingertips; an otter looks at you, and so does the label of a bottle, held by its neck.
 const basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, V().crossVectors(x, y)));
 const CUP = [1, -1].map((s) => basis(V(0, -.31, .951), V(s, 0, 0))), OTTER = [1, -1].map((s) => basis(V(0, 0, -s), V(s, 0, 0)));
 
@@ -27,7 +27,7 @@ export function myHands() {
     palm(c, v) { const w = wristOf(c); if (!w) return false; w.seat.updateWorldMatrix(true, false); w.seat.localToWorld(v.copy(CURL)); return true; },
     take(c, t) {
       const w = wristOf(c); if (!w) return false; const i = wrists.indexOf(w), cup = t.kind === 'drink'; w.turn.quaternion.copy(upright(w)); w.seat.add(t.g);
-      t.g.quaternion.copy((cup ? CUP : OTTER)[i]); t.g.position.copy(CURL).addScaledVector(a.set(i ? -1 : 1, 0, 0), -(t.g.userData.hold ?? t.tall * .3)); if (!cup) t.g.position.z += Math.max(0, t.r - .045); return true;
+      t.g.quaternion.copy((cup ? CUP : OTTER)[i]); t.g.position.copy(CURL).addScaledVector(a.set(i ? -1 : 1, 0, 0), -(t.g.userData.hold ?? t.tall * .3)); if (t.kind === 'keepsake') t.g.position.z += Math.max(0, t.r - .045); return true;
     },
   };
 }

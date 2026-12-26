@@ -18,8 +18,8 @@ export function rearrange(place, { say, over, calm, things, held, meanwhile, rea
   const inside = (p) => place.solids.some(([a, b, c, d]) => p.x > a && p.x < c && p.z > b && p.z < d);
   function settle(plan) { // whatever stood on something that has gone moves to the nearest free spot on the new table
     for (const t of things.things) {
-      if (t.place !== place || t.g.parent !== place.group || held(t)) continue; const p = t.g.position, y = t.to ?? p.y, s = things.surface(place, p, t.r); if (s && Math.abs(s.y - y) < .03 && (y > .1 || !inside(p))) continue;
-      const free = RESTS[plan].map((q) => new THREE.Vector3(...q)).filter((q) => !things.things.some((o) => o !== t && o.place === place && o.g.position.distanceTo(q) < o.r + t.r + .02)).sort((a, b) => a.distanceTo(p) - b.distanceTo(p))[0]; if (free) things.move(t, free); else things.remove(t);
+      if (t.place !== place || !t.out || t.homing || t.g.parent !== place.group || held(t)) continue; const p = t.g.position, y = t.to ?? p.y, s = things.surface(place, p, t.r); if (s && Math.abs(s.y - y) < .03 && (y > .1 || !inside(p))) continue;
+      const free = RESTS[plan].map((q) => new THREE.Vector3(...q)).filter((q) => !things.things.some((o) => o !== t && o.place === place && o.g.position.distanceTo(q) < o.r + t.r + .02)).sort((a, b) => a.distanceTo(p) - b.distanceTo(p))[0]; if (free) things.move(t, free); else if (t.shelf) things.goHome(t); else things.remove(t);
     }
   }
   let wasDown = false; // whether the wall was down over the screen before the couches came out
