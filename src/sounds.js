@@ -53,6 +53,15 @@ export function wind(k) {
   if (k) blow.at = now; else if (now - blow.at > 1.5) { blow.s.stop(); blow.g.disconnect(); blow = null; return; }
   if (Math.abs(k - blow.k) > .02 || (!k && blow.k)) { blow.k = k; blow.g.gain.setTargetAtTime(.2 * k, now, .12); blow.f.frequency.setTargetAtTime(200 + 620 * k, now, .16); }
 }
+// Under water (places/dive.js): a low hush all round, a little more of it as you swim, and now and then a few bubbles going up. k: how fast you swim, 0 to 1, or null once you are out of it.
+let under = null;
+export function dip(k) {
+  if (k === null && !under) return; const c = ctx; if (c?.state !== 'running') return; const now = c.currentTime;
+  if (k === null) { const { s, g } = under; under = null; g.gain.setTargetAtTime(0, now, .12); s.stop(now + .8); return; }
+  if (!under) { if (!hiss.has(c)) { const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; hiss.set(c, b); } const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = hiss.get(c); s.loop = true; f.type = 'lowpass'; f.Q.value = .4; f.frequency.value = 170; g.gain.value = 0; s.connect(f).connect(g).connect(c.destination); s.start(); under = { s, f, g, k: -1, next: now + 3 }; }
+  if (Math.abs(k - under.k) > .03) { under.k = k; under.g.gain.setTargetAtTime(.05 + .11 * k, now, .3); under.f.frequency.setTargetAtTime(170 + 210 * k, now, .3); }
+  if (now > under.next) { under.next = now + 7 + Math.random() * 9; let t = now + .05; for (let i = 0, n = 3 + Math.floor(Math.random() * 5); i < n; i++) { const o = c.createOscillator(), g = c.createGain(), f = 260 + Math.random() * 330, l = .05 + Math.random() * .06; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(f * 1.7, t + l); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.022 + Math.random() * .02, t + l * .25); g.gain.exponentialRampToValueAtTime(.0004, t + l); o.connect(g).connect(c.destination); o.start(t); o.stop(t + l + .02); t += .05 + Math.random() * .16; } }
+}
 // The island, all the time you are on it: the sea on the sand, and the waterfall and the fire as you come near them. near: how loud each is, 0 to 1, or null once you have left.
 let isle = null;
 export function shore(near) {

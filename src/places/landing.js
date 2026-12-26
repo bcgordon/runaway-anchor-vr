@@ -8,7 +8,7 @@ import { BOW, deck, glassBow } from '../bow.js';
 
 // Where the elevator lands: a long submarine lounge whose whole front is glass (bow.js), with the reef close by,
 // a door to the bar on the left and a door to the listening room on the right.
-const R = 2.45, CY = 1.15, Z0 = -4.4, Z1 = 3.9, LIFT = 2.95, DOOR = .35, SUN = V(.16, .75, -.9).normalize().toArray(); // DOOR: how far along the two doors are
+const R = 2.45, CY = 1.15, Z0 = -4.4, Z1 = 3.9, LIFT = 2.95, DOOR = .35, HATCH = .55, SUN = V(.16, .75, -.9).normalize().toArray(); // DOOR: how far along the two doors are. HATCH: and the one in the ceiling, under the one in src/complex.js
 // How strong each kind of light is. Each mood has its own file in src/light, so after a change here run `npm run bake -- landing <mood>`.
 export const MOODS = moods({
   whiskey: { lamps: .2, pool: .5, sea: .45, rays: .4 },
@@ -18,7 +18,7 @@ export const MOODS = moods({
   blue: { lamps: .26, pool: .36, sea: .6, rays: 0, fill: [.02, .031, .068], above: 3 }, // above: how much blue light falls in through the glass
 });
 export function landing(mood = 'whiskey') {
-  const t = tools(), { b, kit, soft, RB } = t, seats = [], power = MOODS[mood], sunny = !!power.sun, water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1)), tint = (h) => new THREE.Color(h).multiply(new THREE.Color(...(power.water || [1, 1, 1])));
+  const t = tools(), { b, kit, soft, RB, L } = t, seats = [], power = MOODS[mood], sunny = !!power.sun, water = (c) => c.map((v, i) => v * power.sea * (power.water?.[i] || 1)), tint = (h) => new THREE.Color(h).multiply(new THREE.Color(...(power.water || [1, 1, 1])));
   b.hue = power.hue; { const lamp = b.lamp, add = b.add; b.lamp = (x, y, z, c, p, o) => lamp.call(b, x, y, z, o?.sea ? tint(c) : c, p * (o?.sea ? power.sea : o?.pool && power.pool || power.lamps), o); b.add = (g, c, o = {}) => add.call(b, g, c, o.emit && !o.sea ? { ...o, emit: o.emit * (.35 + .65 * power.lamps) } : o); }
   { const z = 1.4; b.lamp(0, 3.3, z, 0xffcf98, 2.0, { spread: .15 }); b.lathe([[0, .0], [.07, .01], [.1, .05], [.1, .07]], 20, 0xffe6bc, { emit: 1.6, at: [0, 3.44, z] }); b.add(new THREE.TorusGeometry(.105, .014, 8, 26).rotateX(Math.PI / 2), K.brass, { ...BR, at: [0, 3.49, z] }); }
   // the hull: steel all round as far as the glass, and under the floor from there on
@@ -45,6 +45,11 @@ export function landing(mood = 'whiskey') {
   t.rug(0, -2.35, 2.1, 2.7); old.lowTable(kit(0, 0, -2.35, 0)); b.block(-.36, 0, -2.71, .36, .4, -1.99);
   const helmet = divingHelmet(t, 0, .38, -2.35, !!power.pool);
 
+  // the hatch in the ceiling, on the way out to the open sea (places/dive.js), with a ladder let down from it as far as you can walk under
+  { const z = HATCH, Y = CY + R - .05, p = kit(0, 0, z, 0), rail = (pts, r) => b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((q) => V(...q))), 14, r, 8), K.brass, { ...BR, at: [0, 0, z] }), low = 2.16; p(L([[.45, .06], [.45, -.03], [.47, -.07], [.56, -.06], [.6, -.02], [.6, .03]], 44), [0, Y, 0], K.brass, BR); p(new THREE.CircleGeometry(.46, 40).rotateX(Math.PI / 2), [0, Y + .005, 0], 0x1e3f5c); p(new THREE.CircleGeometry(.2, 32).rotateX(Math.PI / 2), [0, Y - .012, 0], water([.42, .86, .86]).map((c) => c * .9), { emit: .55 * power.sea, sea: true }); p(new THREE.TorusGeometry(.215, .024, 9, 36).rotateX(Math.PI / 2), [0, Y - .014, 0], K.brass, BR); for (let i = 0; i < 12; i++) { const a = (i + .5) / 12 * Math.PI * 2; p(new THREE.SphereGeometry(.014, 7, 5), [Math.sin(a) * .52, Y - .066, Math.cos(a) * .52], 0xf0c46a, BR); }
+    for (const s of [-1, 1]) { rail([[s * .33, Y - .04, 0], [s * .3, Y - .3, 0], [s * .24, Y - .6, 0], [s * .24, low, 0]], .014); p(new THREE.SphereGeometry(.024, 10, 8), [s * .24, low - .01, 0], K.brass, BR); } for (const y of [low + .05, low + .36, low + .67, low + .98]) p(new THREE.CylinderGeometry(.014, .014, y > low + .9 ? .54 : .48, 10).rotateZ(Math.PI / 2), [0, y, 0], y > low + .1 ? K.light : K.brass, y > low + .1 ? G : BR);
+    for (const s of [-1, 1]) { p(RB(.36, .15, .012, .005), [0, low + .2, s * .014], K.brass, BR); t.pics.push({ kind: 'toSea', w: .33, h: .125, p: [0, low + .2, z + s * .0215], r: [0, s > 0 ? 0 : Math.PI, 0] }); } b.lamp(0, low + .75, z + .34, 0xffc98a, .35, { spread: .06, pool: true }); }
+
   // the elevator, set in the end wall
   b.add(new THREE.CircleGeometry(R, 56).rotateY(Math.PI), 0x2d5560, { at: [0, CY, Z1 - .02] }); t.cage(0, .01, LIFT, Math.PI, { h: 2.5 }); const lift = t.liftPanel(0, .01, LIFT, Math.PI); b.add(new THREE.CylinderGeometry(.84, .84, .14, 44), K.brass, { ...BR, at: [0, 2.6, LIFT] }); b.lathe([[.8, 2.66], [.7, 2.82], [.36, 3.0], [.07, 3.06], [.07, 3.6]], 40, 0x1e3f5c, { at: [0, 0, LIFT] });
   for (const s of [-1, 1]) b.lamp(s * 1.35, 2.3, LIFT + .1, 0xffc98a, 1.1, { spread: .15, pool: true });
@@ -60,8 +65,8 @@ export function landing(mood = 'whiskey') {
   return { ...t, seats, ground, helmet, book, lift: { ...lift, up: { to: 'island', at: 'lift' } }, size: 6, moods: MOODS, dial, deep: power.deep, fill: power.fill || [.03, .042, .048].map((f, i) => f * (power.water ? power.water[i] * .6 : 1)),
     ...(sunny && { sun: { dir: SUN, color: [6.4, 6.8, 5.2], soft: .04 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) } }), shafts: { dir: SUN, at: [[-.5, -2.75, .55], [.42, -2.35, .75], [.05, -4.2, .7], [.8, -3.2, .5], [-1.0, -4.6, .6], [-.9, -1.6, .5], [.7, -5.2, .6], [.95, -1.4, .45]] }, // sun coming in through the glass
     shine: { min: [-2.2, 0, Z0 - 2], max: [2.2, 3.5, Z1], eye: [0, 1.6, -.4] }, bow: true, aquarium: { p: [0, 1.0, -2.6], clear: [0, .85], r: 9, span: 2, top: true, dir: SUN, shafts: [] },
-    doors: [{ to: 'bar', at: 'start', name: 'The Runaway Anchor', box: [-2.2, 0, DOOR - .72, -2.0, 2.26, DOOR + .72] }, { to: 'pit', at: 'start', name: 'Own Your Media Club', box: [2.0, 0, DOOR - .72, 2.2, 2.26, DOOR + .72] }],
-    spots: { start: [0, 1.6, 0], lift: [0, LIFT - .1, 0], bar: [-1.3, DOOR, -Math.PI / 2], club: [1.3, DOOR, Math.PI / 2] } };
+    doors: [{ to: 'bar', at: 'start', name: 'The Runaway Anchor', box: [-2.2, 0, DOOR - .72, -2.0, 2.26, DOOR + .72] }, { to: 'pit', at: 'start', name: 'Own Your Media Club', box: [2.0, 0, DOOR - .72, 2.2, 2.26, DOOR + .72] }, { to: 'dive', at: 'start', name: 'The open sea', box: [-.45, 2.1, HATCH - .3, .45, 3.6, HATCH + .3] }],
+    spots: { start: [0, 1.6, 0], lift: [0, LIFT - .1, 0], bar: [-1.3, DOOR, -Math.PI / 2], club: [1.3, DOOR, Math.PI / 2], hatch: [0, HATCH + .35, 0] } };
 }
 
 // An old brass diving helmet with a small reef living in it. You can look in from the front and both sides. Its fish are added in place.js.

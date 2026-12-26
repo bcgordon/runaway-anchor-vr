@@ -24,11 +24,14 @@ export class Shape {
   done() { const keys = ['position', 'normal', 'uv', 'flap', 'color'], out = new THREE.BufferGeometry(); let n = 0; const all = this.parts, idx = []; for (const g of all) { const I = g.index ? g.index.array : null, c = g.attributes.position.count; if (I) for (const i of I) idx.push(i + n); else for (let i = 0; i < c; i++) idx.push(i + n); n += c; } for (const k of keys) { const s = all[0].attributes[k].itemSize, a = new Float32Array(n * s); let at = 0; for (const g of all) { a.set(g.attributes[k].array, at); at += g.attributes[k].array.length; } out.setAttribute(k, new THREE.BufferAttribute(a, s)); } out.setIndex(idx); out.computeBoundingSphere(); return out; }
 }
 
+// Out in the open water (src/sea/open.js) you see a long way, and which colour it fades to depends on where you look: light above, dark below. The same sum for everything there, so nothing has an edge.
+export const OPEN = `vec3 openSea(vec3 d) { return mix(mix(vec3(.004, .085, .125), vec3(.014, .235, .30), smoothstep(-.75, .02, d.y)), vec3(.11, .56, .56), smoothstep(-.02, .85, d.y)); }
+float haze(float d) { float k = max(0., d - 2.) * .021; return 1. - exp(-k - k * k * .62); }`;
 // ---- the paint and the light under water
 const blank = (() => { const t = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; })();
-export function wet({ map = null, sun = [.4, 1, -.5], swim = 0, heave = 0, flap = 0, gloss = 0, sheen = 0, fog = .045, water = 0x1f8c9c, inst = true, key = 1.25, lace = .55, thin = 0 } = {}) {
+export function wet({ map = null, sun = [.4, 1, -.5], swim = 0, heave = 0, flap = 0, gloss = 0, sheen = 0, fog = .045, water = 0x1f8c9c, inst = true, key = 1.25, lace = .55, thin = 0, open = false } = {}) { // open: out in the open water
   const u = { map: { value: map || blank }, t: { value: 0 }, tone: { value: new THREE.Color(1, 1, 1) }, sun: { value: V(...sun).normalize() }, water: { value: new THREE.Color(water) }, swim: { value: swim }, heave: { value: heave }, flapK: { value: flap }, gloss: { value: gloss }, sheen: { value: sheen }, fog: { value: fog }, key: { value: key }, lace: { value: lace }, thin: { value: thin } };
-  const m = new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, defines: inst ? { INST: 1 } : {}, vertexShader: `
+  const m = new THREE.ShaderMaterial({ uniforms: u, side: THREE.DoubleSide, defines: { ...(inst && { INST: 1 }), ...(open && { OPEN: 1 }) }, vertexShader: `
 attribute vec3 flap; attribute vec3 color;
 #ifdef INST
 attribute vec4 ride; // phase, how fast it beats, shade, how hard it is turning
@@ -52,6 +55,7 @@ void main() { // the hair added to a normal keeps one of no length from spoiling
   q = modelMatrix * q; vP = q.xyz; vN = normalize(mat3(modelMatrix) * n); gl_Position = projectionMatrix * viewMatrix * q;
 }`, fragmentShader: `
 uniform sampler2D map; uniform vec3 tone, sun, water; uniform float t, gloss, sheen, fog, key, lace, thin; varying vec2 vUv; varying vec3 vN, vP, vC;
+${OPEN}
 void main() {
   vec3 base = texture2D(map, vUv).rgb * vC, N = normalize(vN + vec3(0., 1e-5, 0.)); if (!gl_FrontFacing) N = -N; vec3 E = cameraPosition - vP; float d = length(E); E /= d;
   float up = N.y * .5 + .5, l = dot(N, sun), lit = max(0., l * .75 + .25), film = thin * step(vUv.y, .5) * step(vUv.x, .93); lit = mix(lit, .35 + .65 * abs(l), film); up = mix(up, .62, film);
@@ -59,7 +63,12 @@ void main() {
   vec3 L = mix(vec3(.28, .45, .50), vec3(.78, .94, .90), up * (.45 + .55 * up)) + key * vec3(1., .97, .82) * lit * (1. - lace * .45 + lace * c * smoothstep(.0, .6, l + .1));
   float rim = pow(1. - clamp(dot(N, E), 0., 1.), 3.); vec3 col = base * L + vec3(.25, .62, .62) * rim * (.12 + .3 * up);
   vec3 H = normalize(sun + E); col += vec3(1., .98, .9) * gloss * pow(max(0., dot(N, H)), 28.); float s = dot(N, E); col += sheen * (.5 + .5 * cos(6.28 * (s * 1.1 + vec3(.0, .28, .55)))) * vec3(.4, .5, .55) * rim * 1.4;
-  float far = max(0., d - 1.) * fog; col = mix(col, water, 1. - exp(-far - lace * 4. * far * far)); // the sea bed goes sooner, so that you never see it end
+#ifdef OPEN
+  col = mix(col, openSea(-E), haze(d));
+#else
+  float far = max(0., d - 1.) * fog; col = mix(col, water, 1. - exp(-far - lace * 4. * far * far));
+#endif
+  // the sea bed goes sooner, so that you never see it end
   gl_FragColor = vec4(col * tone, 1.);
   #include <colorspace_fragment>
 }` }); m.color = u.tone.value; return m; // .color, so that the room's lighting dims it like everything else out there
@@ -68,4 +77,12 @@ void main() {
 export function crowd(geo, mat, n, seed = 3) {
   const rnd = rng(seed * 7919), g = new THREE.BufferGeometry(), m = new THREE.InstancedMesh(g, mat, n), ride = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); g.setIndex(geo.index); g.setAttribute('ride', ride); m.frustumCulled = false; for (let i = 0; i < n; i++) ride.setXYZW(i, rnd() * 6.28, 5 + rnd() * 2, .92 + rnd() * .16, 0);
   const X = V(), Y = V(), Z = V(), W = V(), M = new THREE.Matrix4(); m.set = (i, p, dir, size, turn = 0, bank = 0) => { X.copy(dir).normalize(); Z.crossVectors(X, Y.set(0, 1, 0)).normalize(); Y.crossVectors(Z, X); if (bank) { const c = Math.cos(bank), s = Math.sin(bank), a = W.copy(Y); Y.multiplyScalar(c).addScaledVector(Z, s); Z.multiplyScalar(c).addScaledVector(a, -s); } X.multiplyScalar(size); Y.multiplyScalar(size); Z.multiplyScalar(size); M.makeBasis(X, Y, Z).setPosition(p); m.setMatrixAt(i, M); m.instanceMatrix.needsUpdate = true; ride.setW(i, turn); ride.needsUpdate = true; }; m.beat = (i, b) => ride.setY(i, b); return m;
+}
+// The same, for the open water, where there are many and most are far off or behind you. eye: { on, p, look }, where you are and which way you look. Close by a fish has all its corners, further off it has `far` instead, and behind you it isn't drawn at all.
+export function flock(geo, far, mat, n, seed, eye, near = 9) {
+  const all = crowd(geo, mat, n, seed), less = crowd(far, mat, n, seed), own = all.geometry.attributes.ride.array.slice(), M = new THREE.Matrix4(), d = V(); let a = 0, b = 0;
+  const put = (m, k, i) => { m.setMatrixAt(k, M); m.geometry.attributes.ride.setXYZW(k, own[i * 4], own[i * 4 + 1], own[i * 4 + 2], own[i * 4 + 3]); };
+  return { all, less, beat(i, v) { own[i * 4 + 1] = v; }, begin() { a = b = 0; }, seen(p, size) { if (!eye.on) return true; d.subVectors(p, eye.p); const l = d.length(); return l < 3 + size || d.dot(eye.look) > l * .2; },
+    set(i, p, dir, size, turn, bank) { const close = !eye.on || p.distanceTo(eye.p) < near + size * 2, m = close ? all : less, k = close ? a++ : b++; m.set(k, p, dir, size, turn, bank); m.getMatrixAt(k, M); own[i * 4 + 3] = turn; put(m, k, i); },
+    end() { all.count = a; less.count = b; } };
 }
