@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { height } from './worlds/mountains.js'; import { height as valley, LAKE } from './worlds/castle.js';
-import { TOWER } from './places/tower.js'; import { TEA, soil } from './places/garden.js';
+import { TOWER } from './places/tower.js'; import { TEA, soil } from './places/garden.js'; import { within } from './bow.js';
 // Flying. A hand above your head and any button on it takes you off, and the same again lands you (main.js listens for that). In the air you
 // steer with your head: either thumbstick at 12 o'clock goes where you look, up and down too, and it stops when you let go. The left one to the
 // side turns you, and the right one to the side slides you. Only where you are changes, never which way you face or which way is up, which is what keeps it easy on the stomach.
@@ -13,7 +13,7 @@ const hyp = Math.hypot;
 // What stands about in it is felt for (below), so a new lamp or table needs nothing here. The wide views have their own list of what is solid (worlds/solid.js).
 const indoors = { pace: () => 2.4, cell: .1, low: .9, floor: (x, z, p) => p.ground(x, z) ?? 0 }, out = { cell: .2, low: .9 };
 const AIR = {
-  landing: { ...indoors, inside: (x, y, z, p) => p.ground(x, z) !== null && y < 1.15 + Math.sqrt(Math.max(0, 2.15 ** 2 - x * x)) },
+  landing: { ...indoors, inside: (x, y, z, p) => p.ground(x, z) !== null && within(x, y, z) }, // up under the glass, all the way into the nose
   bar: { ...indoors, inside: (x, y, z, p) => p.ground(x, z) !== null && y < 3.1 },
   pit: { ...indoors, floor: (x, z, p) => p.ground(x, z) ?? -.5, inside: (x, y, z) => { const r = hyp(x, z); return r < 3.75 && y < 3.75 - .06 * r * r; } },
   office: { ...indoors, inside(x, y, z, p) { const mid = p.def.dome, r = hyp(x, z - mid); return (p.ground(x, z) !== null && r > 2.9 && y < 1.15 + Math.sqrt(Math.max(0, 2.35 ** 2 - x * x))) || (Math.abs(x) < .6 && y < 1.98 && z < 0 && z > mid && r > 2.3) || (r < 2.8 && y < .82 + 2.75 * Math.sqrt(Math.max(0, 1 - (r / 2.95) ** 2))); } },

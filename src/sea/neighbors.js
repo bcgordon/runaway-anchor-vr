@@ -1,13 +1,15 @@
 import * as THREE from 'three';
-import { V, Shape, wet, rng } from './kit.js'; import { SUB } from '../outside.js';
-// What the lobby's portholes look out on: the bar on the left and the listening room on the right, each at the end of its walkway, and the foot of the island.
+import { V, Shape, wet, rng } from './kit.js'; import { SUB } from '../outside.js'; import { BOW } from '../bow.js';
+// What you see out of the lobby's glass front and its two portholes: the bar on the left and the listening room on the right, each at the end of its walkway, and the foot of the island.
 // The same buildings as in src/complex.js, which is what you see of them from the slide and the elevator, but lighter, since the lobby is drawn as well.
 // The bar is laid out to match outside.js, which shows the same stretch of water from the bar's side: something x along the bar's front wall is at z = .35 - x here.
-const clampTo = (v) => THREE.MathUtils.clamp(v, 0, 1), PI = Math.PI, HULL = 0x1f5a66, WOOD = 0x9c5c30, POST = 0x6e3d20, ROOF = 0x4f8f80, STONE = 0x8a8b7a, BRASS = 0xe0aa48, DOOR = SUB.x(0);
+const clampTo = (v) => THREE.MathUtils.clamp(v, 0, 1), PI = Math.PI, HULL = 0x1f5a66, WOOD = 0x9c5c30, POST = 0x6e3d20, ROOF = 0x4f8f80, STONE = 0x8a8b7a, BRASS = 0xe0aa48; export const DOOR = SUB.x(0);
 export function neighbors({ put, parent, clocks, sun }) {
   const f = new Shape(), glow = new Shape(), at = (g, x, y, z, color, to = f, o = {}) => to.geo(g, { M: new THREE.Matrix4().makeTranslation(x, y, z), color, ...o }), side = (g) => g.rotateY(PI / 2), rnd = rng(3);
   const lit = (x, y, z, r, face) => { at(new THREE.TorusGeometry(r * 1.16, r * .2, 8, 28).rotateY(face), x, y, z, BRASS); at(new THREE.CircleGeometry(r, 24).rotateY(face), x + Math.sin(face) * .02, y, z + Math.cos(face) * .02, 0xffc476, glow); }, lamp = (x, y, z, r = .075) => { at(new THREE.SphereGeometry(r, 10, 7), x, y, z, 0xffdca4, glow); at(new THREE.CylinderGeometry(r * .7, r * .9, r * .8, 10), x, y + r * 1.1, z, BRASS); };
-  const walkway = (x0, x1) => { const L = Math.abs(x1 - x0), m = (x0 + x1) / 2, s = Math.sign(x1), y = 1.18; at(new THREE.CylinderGeometry(1.42, 1.42, L, 36, 6, true).rotateZ(PI / 2), m, y, DOOR, HULL); for (let x = x0 + s * .5; Math.abs(x) < Math.abs(x1); x += s * 1.35) at(side(new THREE.TorusGeometry(1.44, .06, 8, 40)), x, y, DOOR, BRASS); for (let x = x0 + s * 1.2; Math.abs(x) < Math.abs(x1) - .4; x += s * 1.35) for (const q of [-1, 1]) lit(x, y + .35, DOOR + q * 1.39, .2, q > 0 ? 0 : PI); };
+  const walkway = (x0, x1) => { const L = Math.abs(x1 - x0), m = (x0 + x1) / 2, s = Math.sign(x1), y = 1.18, hug = (yy) => Math.sqrt(BOW.r ** 2 - (yy + y - BOW.y) ** 2) + .04, tube = new THREE.CylinderGeometry(1.42, 1.42, L, 36, 6, true).rotateZ(PI / 2), P = tube.attributes.position; for (let i = 0; i < P.count; i++) if (Math.abs(P.getX(i) + m - x0) < .01) P.setX(i, s * hug(P.getY(i)) - m); at(tube, m, y, DOOR, HULL); // its near end follows the curve of the lobby's hull, with a brass collar where you see it from the glass
+    { const c = Array.from({ length: 21 }, (_, i) => { const a = PI + .1 + i / 20 * (PI - .1), yy = Math.cos(a) * 1.45; return V(s * (hug(yy) + .08), y + yy, DOOR + Math.sin(a) * 1.45); }); f.limb(c, c.map(() => .07), c.map(() => .07), 6, { up: V(1, 0, 0), color: BRASS }); }
+    for (let x = x0 + s * .5; Math.abs(x) < Math.abs(x1); x += s * 1.35) at(side(new THREE.TorusGeometry(1.44, .06, 8, 40)), x, y, DOOR, BRASS); for (let x = x0 + s * 1.2; Math.abs(x) < Math.abs(x1) - .4; x += s * 1.35) for (const q of [-1, 1]) lit(x, y + .35, DOOR + q * 1.39, .2, q > 0 ? 0 : PI); };
 
   // ---- the bar: lapped timber on a stone foot, with the same six portholes you see from inside it, and a ship's hull turned over for a roof
   const X = 5.3 - SUB.z, z0 = DOOR - 5.3, z1 = DOOR + 5.3, deep = 9.6, EAVE = 3.85, tone = (c, k) => new THREE.Color(c).multiplyScalar(k); walkway(-2.5, X);
