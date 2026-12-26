@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { K, V, W, G, BR, C, mix } from './kit.js';
+import { K, V, W, BR, C, mix } from './kit.js';
 import { nookTools } from './nookkit.js';
 import { SHEETS, COUNT } from '../shelving.js';
 import { captainsChair } from '../oldworld.js';
-import { harbour } from './ride.js';
+import { harbour } from './ride.js'; import { coralAt } from '../seabed.js';
 import { within } from '../complex.js';
 import { shore, HATCH } from './island.js';
 
@@ -36,6 +36,41 @@ function swept(t0, t1, nt, a0, a1, na, r, lift = 0) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 
+const faceted = (g) => { const f = g.toNonIndexed(); f.computeVertexNormals(); return f; };
+
+// What you see of all this from the open sea: the island down to its foot, the slide's glass tube with its hoops, and where it comes in. dive.js has it too, for when you are out there.
+// open: for the diver, who can come right up to it and look at it from below. Under water it then has no beach hanging over the way out, which from the slide you never see.
+export const DOCK = [END.x, 0, END.z - 2.05], SEABED = BED, tubeOut = () => swept(OUT + .02, LONG, 40, 0, Math.PI * 2, 40, () => TUNNEL); // DOCK: where the lobby's elevator is from here
+const { old, beach, bump } = (() => {
+  // The mountain under the island. At the waterline it is as wide as the island on top, seen from the hatch. That is behind you, and to the sides. Ahead it draws in quickly under the beach, so that the way out is clear. The slide sets off towards the landing beach, so straight ahead here (-z) is +z on the island
+  const na = 150, PI = Math.PI, ridge = (a, m, w) => Math.exp(-(((a - m) / w) ** 2));
+  const wide = Array.from({ length: na + 1 }, (_, j) => { const a = (j / na * 2 - 1) * PI; let r = 6; while (r < 40 && Math.hypot(HATCH[0] - Math.sin(a) * r, HATCH[1] + Math.cos(a) * r) < shore(Math.atan2(HATCH[0] - Math.sin(a) * r, HATCH[1] + Math.cos(a) * r))) r += .1; return r; });
+  return { bump: (a, u) => 1 + .05 * Math.sin(a * 7 + u * 9) + .035 * Math.sin(a * 13 - u * 17) + .02 * Math.sin(a * 23 + u * 31),
+    beach: (a) => { const f = (a / PI + 1) / 2 * na, i = Math.max(0, Math.min(na - 1, Math.floor(f))); return lerp(wide[i], wide[i + 1], f - i); },
+    old: (a, u) => 8.9 + 1.2 * u + 7 * u ** 2.2 * (1 - ridge(a, 0, .62)) + 13 * ridge(a, .98, .34) * u ** .85 + 9.5 * ridge(a, -1.12, .36) * u ** 1.1 };
+})();
+export const reach = (a, u, open) => { const r = old(a, u), s = sstep(Math.abs(a), .8, 1.55); return (r + Math.max(0, beach(a) * (1 + .1 * u) - r) * lerp(open ? 0 : 1 - sstep(u, .04, .48), 1, s)) * bump(a, u); }; // how far the island goes out at a (0 is the way the slide goes), u of the way down from the waterline
+export const LAND = { top: -.2, foot: BED - 2.2 };
+export function outside(t, S, { open = false } = {}) {
+  const { b, rnd, pick, lump } = t, PI = Math.PI;
+  const hoop = (tt, r, w) => { const f = frame(tt); b.add(new THREE.TorusGeometry(r, w, 7, 40), K.brass, { ...S, at: new THREE.Matrix4().makeBasis(f.R, f.U, f.T.clone().negate()).setPosition(f.p) }); };
+  for (let i = 0; i < 9; i++) hoop(lerp(OUT + .1, LONG - .02, (i / 8) ** .93), TUNNEL + .02, .045); for (const a of [.62, -.62, 1.62, -1.62]) { const pts = []; for (let i = 0; i <= 24; i++) { const f = frame(lerp(OUT, LONG, i / 24)); pts.push(f.p.addScaledVector(f.U, Math.cos(a) * TUNNEL).addScaledVector(f.R, Math.sin(a) * TUNNEL)); } b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .018, 5), K.brass, S); }
+  // the island, from the waterline to the sea bed: a mountain. Two ridges run out from it, one down each side of the slide, so that you see it without looking back
+  { const na = 150, nd = 60, pos = [], idx = [], cut = new Set(), kept = new Set(), { top: TOP, foot: FOOT } = LAND, mouth = frame(OUT).p, q = V();
+    for (let i = 0; i <= nd; i++) for (let j = 0; j <= na; j++) { const u = i / nd, a = (j / na * 2 - 1) * PI, r = reach(a, u, open); pos.push(Math.sin(a) * r, lerp(TOP, FOOT, u) + .25 * Math.sin(a * 11 + u * 14), -Math.cos(a) * r); }
+    for (let i = 0; i < nd; i++) for (let j = 0; j < na; j++) { const A = i * (na + 1) + j, B = A + na + 1; for (const tri of [[A, A + 1, B], [B, A + 1, B + 1]]) { q.set(0, 0, 0); for (const k of tri) q.add(V(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2])); q.divideScalar(3); let near = 99; for (let s = -.5; s <= .9; s += .1) near = Math.min(near, q.distanceTo(frame(OUT + s).p)); for (const k of tri) (near > TUNNEL + .28 ? kept : cut).add(k); if (near > TUNNEL + .28) idx.push(...tri); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const pale = C(0xcdb98a), rock = C(0x6f8482), moss = C(0x5f9a6c), deepRock = C(0x4a6870); const craggy = (x, y, z, k) => Math.sin(x * k + 1.3 + Math.sin(z * k * .7)) * Math.sin(y * k * 1.2 + .4 + Math.sin(x * k * .6)) * Math.sin(z * k * .9 + 2.1);
+    if (open) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const [x, y, z] = [P.getX(i), P.getY(i), P.getZ(i)], r = Math.hypot(x, z) || 1, far = sstep(Math.hypot(x - mouth.x, y - mouth.y, z - mouth.z), 2.2, 4.5), n = far * (.75 * craggy(x, y, z, .8) + .5 * Math.abs(craggy(x, y, z, 1.7)) + .3 * craggy(x, y, z, 3.1)); P.setXYZ(i, x + x / r * n, y + far * .22 * craggy(z, x, y, 2.3), z + z / r * n); } g.computeVertexNormals(); } // up close it is rounded rock, with hollows and ledges
+    b.add(open ? g : faceted(g), (x, y, z, ny) => { const k = (y - FOOT) / (TOP - FOOT); return mix(mix(mix(deepRock, rock, k * 1.6), moss, (ny - .25) * 1.5 + (open ? .35 * craggy(x, y, z, 1.3) : 0)), pale, Math.max((k - .86) * 7, (.2 - k) * 5 * Math.max(0, ny))); }, S);
+    for (let i = 0; i < 22; i++) { const a = i / 22 * PI * 2, f = frame(OUT + .06), r = TUNNEL + .22 + rnd() * .22, c = f.p.addScaledVector(f.U, Math.cos(a) * r).addScaledVector(f.R, Math.sin(a) * r); lump(c.x, c.y, c.z, .34 + rnd() * .2, .32 + rnd() * .2, .3 + rnd() * .2, pick([0x6f8482, 0x5f7678, 0x7f8f86]), { ...S, rough: .25 }); } // the edge of the way out
+    for (const k of cut) if (kept.has(k)) { const c = V(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); let to = null, near = 99; for (let s = -.6; s <= 1.2; s += .05) { const f = frame(OUT + s), d = c.distanceTo(f.p); if (d < near) { near = d; to = f.p; } } c.sub(to).setLength(Math.max(near, TUNNEL + .7)).add(to); lump(c.x, c.y, c.z, .62, .58, .6, pick([0x6f8482, 0x5f7678]), { ...S, rough: .22 }); } // and rocks all along where the mountain is cut open for it, so that no water shows in between
+    for (let i = 0; i < (open ? 26 : 15); i++) { // coral on its two ridges
+      const a = (i % 3 ? .98 : -1.12) + (rnd() - .5) * 1.1, u = .42 + rnd() * .44, r = reach(a, u, open), at = [Math.sin(a) * r, lerp(TOP, FOOT, u), -Math.cos(a) * r]; if (V(...at).distanceTo(mouth) < 3.4) continue; const w = .8 + rnd() * .5; coralAt(t, S, at, { h: w * 1.1, w, kinds: ['bsd', 'tbd', 'dbs'][i % 3], a: i * 1.7, more: open ? 3 : 0, side: open ? 2 : 1 });
+    }
+  }
+  { const f = frame(LONG); b.add(new THREE.TorusGeometry(TUNNEL + .12, .17, 9, 40), K.brass, { ...S, at: [f.p.x, f.p.y, END.z - .12] }); b.add(new THREE.CircleGeometry(TUNNEL, 34), 0xffcf90, { ...S, emit: 1.1, at: [f.p.x, f.p.y, END.z - 9] }); landing(b, f.p.x, f.p.y, END.z - .12); } // the way in, with the lobby's light in it
+}
+
 export function burrow() {
   const t = nookTools({ lamps: 1, sea: 1 }), { b, rnd, pick, lump, limb, on, mat, row, RB, L } = t, PI = Math.PI;
   const soil = C(0x7a5236), dark = C(0x54361f), clay = C(0xa9683c), sandy = C(0xcaa06a), stone = C(0x77797a), blue = C(0x4f6870);
@@ -43,7 +78,6 @@ export function burrow() {
 
   // ---- the walls, in one piece from the roots of the tree to the open sea
   const rough = (tt, a) => 1 + .045 * Math.sin(a * 5 + tt * 4) + .035 * Math.sin(a * 9 - tt * 7) + .02 * Math.sin(a * 14 + tt * 11), size = (tt) => lerp(HOLE, TUNNEL, sstep(tt, 2.4, 3.8));
-  const faceted = (g) => { const f = g.toNonIndexed(); f.computeVertexNormals(); return f; };
   b.add(faceted(swept(.05, OUT + .2, 76, 0, PI * 2, 36, (tt, a) => size(tt) * rough(tt, a))), earth);
   { const g = new THREE.CylinderGeometry(HOLE, HOLE, 2.2, 36, 6, true).translate(0, way(.05).y + MID + 1.1, 0), P = g.attributes.position; for (let i = 0; i < P.count; i++) { const a = Math.atan2(P.getX(i), -P.getZ(i)), y = P.getY(i) - way(.05).y - MID, k = rough(.05 - y * .4 * (y > .01 ? 1 : 0), a) * (1 - .55 * sstep(y, 1.1, 2.2)); P.setX(i, P.getX(i) * k); P.setZ(i, P.getZ(i) * k); } g.index.array.reverse(); b.add(faceted(g), earth); b.add(new THREE.CircleGeometry(HOLE, 24).rotateX(PI / 2), dark, { at: [0, way(.05).y + MID + 2.12, 0] }); }
   for (let i = 0; i < 14; i++) { const a = i * 2.4 + rnd() * .3, y = 3 - rnd() * 1.1, q = V(Math.sin(a), 0, Math.cos(a)), s = V(q.z, 0, -q.x), len = .8 + rnd() * 1.5; limb([q.clone().multiplyScalar(.7 + rnd() * .5).setY(y + .3), q.clone().multiplyScalar(1.5).setY(y - .25), q.clone().multiplyScalar(1.66).addScaledVector(s, .2).setY(y - len * .6), q.clone().multiplyScalar(1.68).addScaledVector(s, -.1).setY(y - len)], .085, .018, pick([0x8a6242, 0x7a5236]), { mat: 'bark' }, 12, 6, .05); }
@@ -87,34 +121,20 @@ export function burrow() {
   b.set = 'chair'; { const p = on(mat(0, 0, 0, 0, PI, 0)); captainsChair(p); for (const s of [-1, 1]) { p(new THREE.TorusGeometry(.5, .02, 8, 30, 2.1).rotateZ(-PI / 2 - 1.05).rotateY(PI / 2), [s * .24, .485, 0], K.brass, BR); for (const z of [-.2, .2]) p(new THREE.CylinderGeometry(.014, .014, .1, 8), [s * .24, .045, z], K.brass, BR); } } b.set = '';
 
   // ---- outside. All of it is `deep:`, which fades into the water the further off it is, and isn't drawn until you are nearly there
-  b.set = 'deep'; const S = {}, hoop = (tt, r, w) => { const f = frame(tt); b.add(new THREE.TorusGeometry(r, w, 7, 40), K.brass, { ...S, at: new THREE.Matrix4().makeBasis(f.R, f.U, f.T.clone().negate()).setPosition(f.p) }); };
-  for (let i = 0; i < 9; i++) hoop(lerp(OUT + .1, LONG - .02, (i / 8) ** .93), TUNNEL + .02, .045); for (const a of [.62, -.62, 1.62, -1.62]) { const pts = []; for (let i = 0; i <= 24; i++) { const f = frame(lerp(OUT, LONG, i / 24)); pts.push(f.p.addScaledVector(f.U, Math.cos(a) * TUNNEL).addScaledVector(f.R, Math.sin(a) * TUNNEL)); } b.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, .018, 5), K.brass, S); }
-  // the island, from the waterline to the sea bed: a mountain. Two ridges run out from it, one down each side of the slide, so that you see it without looking back
-  { const na = 150, nd = 60, pos = [], idx = [], cut = new Set(), kept = new Set(), TOP = -.2, FOOT = BED - 2.2, bump = (a, u) => 1 + .05 * Math.sin(a * 7 + u * 9) + .035 * Math.sin(a * 13 - u * 17) + .02 * Math.sin(a * 23 + u * 31), ridge = (a, m, w) => Math.exp(-(((a - m) / w) ** 2));
-    // At the waterline it is as wide as the island on top, seen from the hatch. That is behind you, and to the sides. Ahead it draws in quickly under the beach, so that the way out is clear. The slide sets off towards the landing beach, so straight ahead here (-z) is +z on the island
-    const wide = Array.from({ length: na + 1 }, (_, j) => { const a = (j / na * 2 - 1) * PI; let r = 6; while (r < 40 && Math.hypot(HATCH[0] - Math.sin(a) * r, HATCH[1] + Math.cos(a) * r) < shore(Math.atan2(HATCH[0] - Math.sin(a) * r, HATCH[1] + Math.cos(a) * r))) r += .1; return r; }), beach = (a) => { const f = (a / PI + 1) / 2 * na, i = Math.max(0, Math.min(na - 1, Math.floor(f))); return lerp(wide[i], wide[i + 1], f - i); };
-    const old = (a, u) => 8.9 + 1.2 * u + 7 * u ** 2.2 * (1 - ridge(a, 0, .62)) + 13 * ridge(a, .98, .34) * u ** .85 + 9.5 * ridge(a, -1.12, .36) * u ** 1.1, reach = (a, u) => { const r = old(a, u); return (r + Math.max(0, beach(a) * (1 + .1 * u) - r) * lerp(1 - sstep(u, .04, .48), 1, sstep(Math.abs(a), .8, 1.55))) * bump(a, u); }, mouth = frame(OUT).p, q = V();
-    for (let i = 0; i <= nd; i++) for (let j = 0; j <= na; j++) { const u = i / nd, a = (j / na * 2 - 1) * PI, r = reach(a, u); pos.push(Math.sin(a) * r, lerp(TOP, FOOT, u) + .25 * Math.sin(a * 11 + u * 14), -Math.cos(a) * r); }
-    for (let i = 0; i < nd; i++) for (let j = 0; j < na; j++) { const A = i * (na + 1) + j, B = A + na + 1; for (const tri of [[A, A + 1, B], [B, A + 1, B + 1]]) { q.set(0, 0, 0); for (const k of tri) q.add(V(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2])); q.divideScalar(3); let near = 99; for (let s = -.5; s <= .9; s += .1) near = Math.min(near, q.distanceTo(frame(OUT + s).p)); for (const k of tri) (near > TUNNEL + .28 ? kept : cut).add(k); if (near > TUNNEL + .28) idx.push(...tri); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); const pale = C(0xcdb98a), rock = C(0x6f8482), moss = C(0x5f9a6c), deepRock = C(0x4a6870); b.add(faceted(g), (x, y, z, ny) => { const k = (y - FOOT) / (TOP - FOOT); return mix(mix(mix(deepRock, rock, k * 1.6), moss, (ny - .25) * 1.5), pale, Math.max((k - .86) * 7, (.2 - k) * 5 * Math.max(0, ny))); }, S);
-    for (let i = 0; i < 22; i++) { const a = i / 22 * PI * 2, f = frame(OUT + .06), r = TUNNEL + .22 + rnd() * .22, c = f.p.addScaledVector(f.U, Math.cos(a) * r).addScaledVector(f.R, Math.sin(a) * r); lump(c.x, c.y, c.z, .34 + rnd() * .2, .32 + rnd() * .2, .3 + rnd() * .2, pick([0x6f8482, 0x5f7678, 0x7f8f86]), { ...S, rough: .25 }); } // the edge of the way out
-    for (const k of cut) if (kept.has(k)) { const c = V(pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]); let to = null, near = 99; for (let s = -.6; s <= 1.2; s += .05) { const f = frame(OUT + s), d = c.distanceTo(f.p); if (d < near) { near = d; to = f.p; } } c.sub(to).setLength(Math.max(near, TUNNEL + .7)).add(to); lump(c.x, c.y, c.z, .62, .58, .6, pick([0x6f8482, 0x5f7678]), { ...S, rough: .22 }); } // and rocks all along where the mountain is cut open for it, so that no water shows in between
-    const coral = [0xe0705a, 0xf0a95c, 0xd98aa8, 0xc8442b, 0x8fd0b8, 0xf2d08a]; for (let i = 0; i < 120; i++) { const m = i % 3 ? .98 : -1.12, a = m + (rnd() - .5) * 1.0, u = .28 + rnd() * .62, r = reach(a, u), at = V(Math.sin(a) * r, lerp(TOP, FOOT, u), -Math.cos(a) * r); if (at.distanceTo(mouth) < 2.6) continue; const s = .35 + rnd() * .7; if (i % 2) lump(at.x, at.y + s * .2, at.z, s, s * .7, s, pick(coral), { ...S, rough: .25 }); else for (let k = 0; k < 3; k++) limb([at.clone(), at.clone().add(V((rnd() - .5) * s, s * .8, (rnd() - .5) * s)), at.clone().add(V((rnd() - .5) * s * 2, s * (1.4 + rnd()), (rnd() - .5) * s * 2))], .1 * s + .03, .025, pick(coral), S, 5, 5); }
-  }
+  b.set = 'deep'; const S = {}; outside(t, S);
   // what waits at its foot: the lobby, the bar and the listening room, the same as from the elevator
-  const DOCK = [END.x, 0, END.z - 2.05]; moved(t, DOCK, () => harbour(t, S, BED, { clear: (x, z) => z > 1 && Math.abs(x) < 3.2 }));
-  { const f = frame(LONG); b.add(new THREE.TorusGeometry(TUNNEL + .12, .17, 9, 40), K.brass, { ...S, at: [f.p.x, f.p.y, END.z - .12] }); b.add(new THREE.CircleGeometry(TUNNEL, 34), 0xffcf90, { ...S, emit: 1.1, at: [f.p.x, f.p.y, END.z - 9] }); landing(b, f.p.x, f.p.y, END.z - .12); } // the way in, with the lobby's light in it
+  moved(t, DOCK, () => harbour(t, S, BED, { clear: (x, z) => z > 1 && Math.abs(x) < 3.2 }));
   b.set = '';
 
   const seat = { x: 0, z: 0, y: .475, face: 0, look: -.06 };
-  return { ...t, seats: [], seat, ground: (x, z) => (Math.hypot(x, z) < .5 ? 0 : null), size: 1, kind: 'burrow', doors: [], spots: { start: [0, 0, 0] }, way, long: LONG, out: OUT, bed: BED, end: END.toArray(), tube: swept(OUT + .02, LONG, 40, 0, PI * 2, 40, () => TUNNEL),
+  return { ...t, seats: [], seat, ground: (x, z) => (Math.hypot(x, z) < .5 ? 0 : null), size: 1, kind: 'burrow', doors: [], spots: { start: [0, 0, 0] }, way, long: LONG, out: OUT, bed: BED, end: END.toArray(), tube: tubeOut(),
     parts: { chair: { p: [0, 0, 0], shine: .6 }, deep: { p: [0, 0, 0] }, teapot: { p: [.78, .15, -.98] }, novel: { p: [-.72, -.75, -1.0] }, watch: { p: [.62, -2.15, -1.1] } }, floats: ['teapot', 'novel', 'watch'],
     drinks: [[PI + .73, .05 + 3 * SHELF + .02, 1.47], [PI + .03, -1.25 + 3 * SHELF + .02, 1.47]].map(([a, y, r]) => [Math.sin(a) * r, y, Math.cos(a) * r]),
     sun: { dir: V(.25, 1, -.35).normalize().toArray(), color: [.62, 1.0, .95], soft: .25 }, sky: { low: [.24, .48, .5], high: [.30, .62, .62], sea: [.05, .13, .17] }, exposure: 1.35, fill: [.02, .024, .026], shine: { eye: [0, 1.2, 0], amount: .6 } };
 }
 
 // Builds something round its own middle and then sets it down somewhere else.
-function moved(t, [dx, dy, dz], build) {
+export function moved(t, [dx, dy, dz], build) {
   const { b } = t, had = Object.fromEntries(Object.entries(b.bins).map(([k, v]) => [k, v.length])), lamps = b.lamps.length, shown = t.pics.length; build(); for (const q of t.pics.slice(shown)) { q.p[0] += dx; q.p[1] += dy; q.p[2] += dz; }
   for (const [k, list] of Object.entries(b.bins)) for (const it of list.slice(had[k] || 0)) { it.geo.translate(dx, dy, dz); if (typeof it.color === 'function') { const c = it.color; it.color = (x, y, z, ny) => c(x - dx, y - dy, z - dz, ny); } }
   for (const l of b.lamps.slice(lamps)) { l.p[0] += dx; l.p[1] += dy; l.p[2] += dz; }

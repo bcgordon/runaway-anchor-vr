@@ -8,13 +8,13 @@ import { PLACES } from './places/index.js';
 import { hangPictures } from './room.js';
 import { playerTop } from './playertops.js';
 import { openWater } from './outside.js';
-import { allRound, pastPortholes, behindAnchor, ridePast, slidePast, inHelmet, overhead } from './sea/life.js';
+import { allRound, pastPortholes, behindAnchor, ridePast, slidePast, inHelmet, overhead, campus } from './sea/life.js';
 import { MENU } from './menu.js'; import { makeDrink } from './drink.js';
 import { honeyed } from './sea/honey.js'; import { panes } from './bow.js';
 import * as slabs from './worlds/surfaces.js'; import * as rec from './recpics.js'; import { compactDisc } from './cd.js'; import { liquorLabels } from './liquorpics.js';
 import { lookout } from './sea/lookout.js';
 import { lightAt } from './lightat.js'; import { withLamps, LOW } from './lamps.js'; import * as tiffany from './tiffany.js';
-import { thinned } from './thin.js';
+import { thinned, tiled } from './thin.js'; import { openWater as openSea, tidal, CUTS } from './sea/open.js'; import { heights } from './sea/over.js'; import { windows } from './sea/windows.js';
 import { sundown } from './sundown.js'; import { FIRST } from './moods.js'; import { settle } from './lean.js'; import { plate } from './framed.js';
 
 // Puts a place on screen: shapes from places/, light from light/, pictures from paint.js and pictures.js.
@@ -23,10 +23,10 @@ const FILES = import.meta.glob('./light/*.bin', { query: '?url', import: 'defaul
 const fetchLight = (k) => (lights[k] ? Promise.resolve() : (coming[k] ||= (async () => { const whole = k.replace('-near', ''), other = whole !== k && fetchLight(whole), r = await fetch(FILES[k], { cache: 'force-cache' }); if (!r.ok) throw new Error(`${k}: ${r.status}`); const v = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); if (other) { await other; const a = lights[whole]; if (!a) throw new Error(`${k}: ${whole} has gone`); for (let i = 0; i < v.length; i++) v[i] += a[i]; } lights[k] = v; })().finally(() => { delete coming[k]; }))); // the names change with what is in them, so one the browser already has is still good. `-near`: only what differs from the first way the place is set out
 const fetchAll = (names) => Promise.all(names.map((n) => fetchLight(`./light/${n}.bin`)));
 const lampFile = (room, lamp, mood) => { const f = `./light/${room}~${lamp}`; return FILES[`${f}@${mood}.bin`] ? `${f}@${mood}.bin` : `${f}.bin`; }, wiresOf = (room) => [...new Set(Object.keys(FILES).filter((f) => f.startsWith(`./light/${room}~`)).map((f) => f.slice(9 + room.length, -4).split('@')[0]))], lampsOf = (room, mood) => wiresOf(room).map((k) => lampFile(room, k, mood).slice(8, -4)); // the lamps you can press, whose light is apart from the room's: lamps.js
-// What every room looks like when you first come in. openLights: all there has to be before the island is put together. fetchLights: the hidden rooms', after the rest so that nobody is kept waiting.
+// What every room looks like when you first come in. openLights: all there has to be before the island is put together. fetchLights: the hidden rooms' and the open sea's, after the rest so that nobody is kept waiting.
 export const openLights = async () => { await fetchAll(['island@sunset', 'island-near@sunset', 'burrow', 'ride', ...lampsOf('office', FIRST), ...['landing', 'bar', 'pit', 'office', 'berth', 'well'].map((n) => `${n}@${FIRST}`)]); };
 export const unpacked = () => Object.keys(lights).map((k) => k.slice(8, -4)); // which light is being kept, for the checks
-export const fetchLights = () => fetchAll([...['shell', 'patio', 'lodge', 'garden', 'tower', 'rec'].map((n) => `${n}@${FIRST}`), ...lampsOf('rec', FIRST)]);
+export const fetchLights = () => fetchAll([...['shell', 'patio', 'lodge', 'garden', 'tower', 'rec'].map((n) => `${n}@${FIRST}`), ...lampsOf('rec', FIRST), 'dive']);
 const once = (f, still = true) => { let v; return () => (v ??= still ? settle(f()) : f()); }; // still: nothing paints on it again, so its canvas can go
 const TEX = {
   tiffany: once(tiffany.glass), labels: once(rec.labels), panel: once(rec.panel), arcade: once(rec.arcade), spirits: once(liquorLabels), paver: once(slabs.paver), brick: once(slabs.brick), plaid: once(slabs.plaid), tatami: once(slabs.tatami), heaven: once(slabs.heaven), damask: once(slabs.damask), lozenge: once(slabs.lozenge),
@@ -38,7 +38,8 @@ const TEX = {
 };
 const SURFACES = { // map: texture. shine: how much of the room it reflects. blur: how soft that reflection is
   wood: { map: 'wood' }, floor: { map: 'floor' }, gloss: { map: 'wood', shine: .16, blur: 2.5 }, velvet: { map: 'velvet' }, leather: { shine: .07 }, hide: { shine: .1, blur: 3 }, plain: {}, glass: { shine: .22 }, brass: { shine: .42 }, metal: { shine: .35 }, anchor: { shine: .1 },
-  vinyl: { shine: .16 }, rug: { map: 'rug' }, carpet: { map: 'carpet' }, sleeves: { map: 'sleeves' }, spines: { map: 'spines' }, sand: { map: 'sand' }, bark: { map: 'bark' }, leaf: { both: true }, books: { map: 'books' }, cases: { map: 'cases', shine: .03, blur: 4 }, quilt: { map: 'quilt' }, print: { map: 'print' }, drape: { map: 'velvet', both: true },
+  vinyl: { shine: .16 }, rug: { map: 'rug' }, carpet: { map: 'carpet' }, sleeves: { map: 'sleeves' }, spines: { map: 'spines' }, sand: { map: 'sand' }, bark: { map: 'bark' }, leaf: { both: true }, coral: { both: true }, ...Object.fromEntries(['landing', 'bar', 'office', 'dome', 'pit'].map((k) => [`pane_${k}`, {}])), // the windows, seen from the sea: src/sea/windows.js
+  books: { map: 'books' }, cases: { map: 'cases', shine: .03, blur: 4 }, quilt: { map: 'quilt' }, print: { map: 'print' }, drape: { map: 'velvet', both: true },
   pearl: { shine: .025, blur: 5 }, pale: { shine: .16, blur: 3 }, inlay: { shine: .3, blur: 3 }, paver: { map: 'paver' }, brick: { map: 'brick' }, plaid: { map: 'plaid', both: true }, tatami: { map: 'tatami' }, heaven: { map: 'heaven' }, damask: { map: 'damask' }, lozenge: { map: 'lozenge', both: true }, // the hidden room and its spaces
   flask: { shine: .12 }, spirits: { map: 'spirits' }, // BC's own bottles in the bar, and their labels: liquor.js
   tiffany: { map: 'tiffany', shine: .05, blur: 2 }, // stained glass
@@ -83,6 +84,7 @@ const PICTURES = {
   boat: () => pic.lettering([['Take It Slow', 1]], 1200, 240, '#1f4550'), bow: () => pic.lettering([['Take It Slow', 1.1]], 1000, 187, '#1f4550'), limes: () => pic.lettering([['SEND', 1.25], ['LIMES', 1.25]], 900, 900, '#9c3a2a', true),
   plank: () => paint.sign('', { lines: ['No bar here'], w: 1000, h: 300, size: 150, bg: '#b88450', fg: '#3a2212', border: false, font: 'Lato', weight: 900 }),
   toBar: () => paint.sign('The Runaway Anchor', { w: 1290, h: 260, size: 100, under: 'Est. 2023' }),
+  toSea: () => plate(['Dive'], .38),
   cabinet: () => plate(['Great-Grandma’s', 'Liquor Cabinet'], .286),
   pane: () => { const [c, g] = paint.canvas(256, 256), q = g.createLinearGradient(0, 40, 256, 216); for (const [t, a] of [[0, .03], [.2, .05], [.26, .2], [.36, .15], [.4, .04], [.62, .05], [.68, .16], [.72, .05], [1, .03]]) q.addColorStop(t, `rgba(255,244,226,${a})`); g.fillStyle = q; g.fillRect(0, 0, 256, 256); return paint.texture(c); }, // glass in a cabinet's doors
   ...Object.fromEntries(Object.entries(PHOTOS).map(([k, url]) => [k, () => { const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }])), display: rec.display, player: pic.player, meters: pic.meters, flip: pic.flip, harp: pic.harp, longcase: pic.longcase, monitor: ({ seal }) => pic.monitor(seal), clock: pic.clock, ...Object.fromEntries(['sunburst', 'blue', 'mahogany', 'cedar', 'cherry'].map((k) => [k, pic.front(k)])), keysDark: () => pic.keys('#1f1d1b'), keysLight: () => pic.keys('#f3ead8'), mat: pic.deskMat, envelope: ({ seal }) => pic.envelope(seal), sheet: pic.sheetMusic, letters: posters.letters, enough: posters.findEnough, dumb: posters.goDumb, meet: posters.meetYourself, print1: () => pic.print(1), keys: pic.typeKeys,
@@ -111,7 +113,7 @@ export function buildPlace(name, images) {
   const flat = (geo, map, o = {}) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, ...o })), add = (m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); group.add(m); return m; };
   let screen = null; for (const q of def.pics || []) {
     if (q.kind === 'port' && q.view) { const tube = add(new THREE.Mesh(new THREE.CylinderGeometry(q.w / 2, q.w / 2, .13, 40, 1, true).rotateX(Math.PI / 2).translate(0, 0, -.06), new THREE.MeshBasicMaterial({ side: THREE.BackSide, map: pic.tunnel() })), ...q.p); tube.name = 'porthole'; hung.push(tube); tube.rotation.set(...q.r, 'YXZ'); continue; } // the wall is open here: see pierce
-    const m = add(flat(new THREE.PlaneGeometry(q.w, q.h), drawn[q.kind] ||= LIVE.includes(q.kind) ? PICTURES[q.kind](images) : settle(PICTURES[q.kind](images)), { transparent: true, color: q.kind === 'seal' ? 0xe8dcc8 : 0xffffff }), ...q.p); if (q.kind === 'monitor') screen = m; if (q.kind === 'display') m.name = 'display'; if (!['monitor', 'clock', 'toLobby', 'display'].includes(q.kind)) hung.push(m); if (q.kind.startsWith('photo')) m.gain = 1.6; if (q.kind === 'cabinet') m.gain = 1.5; m.lamplit = name === 'landing' || (name === 'island' && q.kind === 'seal') || ['letters', 'enough', 'dumb', 'meet', 'sunburst', 'blue', 'mahogany', 'cedar', 'cherry', 'keys', 'envelope', 'meters', 'flip', 'oym', 'longcase', 'cabinet'].includes(q.kind) || q.kind.startsWith('photo'); if (q.set) { m.name = `${q.set}:picture`; const set = q.set.split(':')[0]; (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } if (q.piece) pieces[q.piece].add(m), m.position.sub(pieces[q.piece].position); // a picture on something that swings goes with it
+    const m = add(flat(new THREE.PlaneGeometry(q.w, q.h), drawn[q.kind] ||= LIVE.includes(q.kind) ? PICTURES[q.kind](images) : settle(PICTURES[q.kind](images)), { transparent: true, color: q.kind === 'seal' ? 0xe8dcc8 : 0xffffff }), ...q.p); if (q.kind === 'monitor') screen = m; if (q.kind === 'display') m.name = 'display'; if (!['monitor', 'clock', 'toLobby', 'display'].includes(q.kind)) hung.push(m); if (q.kind.startsWith('photo')) m.gain = 1.6; if (q.kind === 'cabinet') m.gain = 1.5; m.lamplit = name === 'landing' || (name === 'island' && q.kind === 'seal') || ['letters', 'enough', 'dumb', 'meet', 'sunburst', 'blue', 'mahogany', 'cedar', 'cherry', 'keys', 'envelope', 'meters', 'flip', 'oym', 'longcase', 'cabinet', 'toSea'].includes(q.kind) || q.kind.startsWith('photo'); if (q.set) { m.name = `${q.set}:picture`; const set = q.set.split(':')[0]; (sets[set] ||= []).push(m); m.visible = set === def.plans[0]; } if (q.piece) pieces[q.piece].add(m), m.position.sub(pieces[q.piece].position); // a picture on something that swings goes with it
     if (q.kind === 'harp') m.spot = new THREE.Vector3(q.p[0], q.p[1] + .04, q.p[2]); // the strings lie inside the piano, so they are as dark as it is
     m.rotation.set(...q.r, 'YXZ');
   }
@@ -143,7 +145,7 @@ export function buildPlace(name, images) {
   let evening = null; if (def.kind === 'sunset') { evening = sundown(def); group.add(evening.group); tick.push(evening.tick); }
   if (def.kind === 'ride') {
     const water = add(flat(new THREE.CylinderGeometry(33, 33, 60, 40, 1, true), (() => { const [c, g] = paint.canvas(16, 1024), q = g.createLinearGradient(0, 0, 0, 1024); [[0, '#c8fff0'], [.34, '#7fe0d8'], [.6, '#2f9fae'], [.85, '#17586c'], [1, '#124a5e']].forEach(([t, k]) => q.addColorStop(t, k)); g.fillStyle = q; g.fillRect(0, 0, 16, 1024); return paint.texture(c); })(), { side: THREE.BackSide }), 0, 2, 0); pieces.sea.attach(water);
-    ridePast({ parent: pieces.sea, tick });
+    ridePast({ parent: pieces.sea, tick }, def.bed);
   }
   if (def.kind === 'burrow') { // the rabbit hole and the slide. All that is outside goes in pieces.deep, which main.js only shows when you are nearly out
     const { deep: out, chair } = pieces, put = (m, x = 0, y = 0, z = 0) => { m.position.set(x, y, z); out.add(m); return m; }, [ex, , ez] = def.end, top = -.45, low = def.bed - 3; for (const m of out.children) misty(m.material, .034);
@@ -154,6 +156,13 @@ export function buildPlace(name, images) {
     slidePast({ parent: out, tick }, def);
     def.floats.forEach((k, i) => { const p = pieces[k], y = p.position.y; tick.push((t) => { p.position.y = y + .035 * Math.sin(t * .9 + i * 2); p.rotation.set(.1 * Math.sin(t * .7 + i), .22 * Math.sin(t * .5 + i * 1.7), .08 * Math.cos(t * .6 + i)); }); });
     const all = MENU.sections.flatMap((s) => s.drinks); ['coupe', 'rocks'].forEach((g, i) => { const d = makeDrink(all.find((q) => q.glass === g) || all[i], null); d.position.set(...def.drinks[i]); group.add(d); }); out.traverse((o) => { o.frustumCulled = false; }); out.visible = false; chair.name = 'chair';
+  }
+  if (def.kind === 'dive') { // out in the open sea. Nothing about this one is a room: src/sea/open.js has the water, and src/sea/life.js what swims in it
+    const { deep: out } = pieces, solid = out.children.filter((m) => m.geometry.attributes.color), signs = out.children.filter((m) => !solid.includes(m)), glazed = windows(), put = (m) => { group.add(m); return m; }, clock = openSea({ put, tick, sun: def.sun.dir, floor: def.sand });
+    for (const m of signs) tidal(m.material, clock, def.sun.dir);
+    for (const m of solid) { const [, pane] = m.name.split('pane_'); if (pane) { m.material = glazed.glaze(pane); continue; } tidal(m.material, clock, def.sun.dir); m.removeFromParent(); out.add(tiled(m, { ...CUTS, lit: m.name.endsWith('coral') ? 0 : 6, steps: m.name.endsWith('coral') ? [[8, .12], [17, .3]] : m.name.endsWith('wood') ? [] : [[11, .055], [21, .1]] })); } // finer for the buildings, whose plates lie close together, and the planks stay as they are
+    { const m = new THREE.MeshBasicMaterial({ color: 0xbdf3ee, transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide }), glass = put(new THREE.Mesh(def.tube, m)); tidal(m, clock, def.sun.dir); glass.name = 'glass'; glass.renderOrder = 4; solid.push(glass); } // the slide
+    def.roof = heights(solid, def.sand, (x, y, z) => Math.hypot(x, z) < 1.6 && y > 5.2); campus({ parent: group, tick }, { roof: def.roof, sun: def.sun.dir }); def.solid = solid; def.look = glazed.look;
   }
   const place = { name, def, group, sea, turning, monitor: screen, hung, sleeves: group.getObjectByName('sleeves'), pieces, tick, stools: def.seats, solids: def.b.solids, blocks: def.b.blocks, doors: def.doors, spots: def.spots, ground: def.ground, env: null, tone: () => new THREE.Color(0xffffff) }; // tone(p): the light on anything carried to that spot
   if (def.cd) group.add(place.disc = compactDisc(def.cd));
