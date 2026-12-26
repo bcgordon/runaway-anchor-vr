@@ -9,7 +9,7 @@ import { onRib } from './places/musicroom.js';
 // p: the middle of the face. ry: which way it looks. r: how wide the face is, from the middle. off: how far the face stands from the wall.
 const NOOK = -Math.PI / 6; // the shelf on the other side of the Book Well's door from its lighting dial
 const HANG = {
-  landing: { kind: 'ship', p: [0, 3.25, -4.315], ry: 0, r: .165, off: .065 }, // over the big window
+  landing: { kind: 'ship', p: [1.5, 1.75, 3.86], ry: Math.PI, r: .165, off: .065 }, // beside the elevator, across from the plaque
   bar: { kind: 'pub', p: [4.2, 2.52, -3.935], ry: 0, r: .15, off: .065 }, // over the office door, under its lamp
   pit: { kind: 'sunburst', p: [Math.sin(.262) * 3.995, 2.08, -Math.cos(.262) * 3.995], ry: -.262, r: .15, off: .04 }, // beside the club's sign
   office: { kind: 'ship', ...onRib(-1, 1.42), r: .15, off: .065, bare: true }, // in the Music Room, across from its lighting dial. The office itself has the grandfather clock

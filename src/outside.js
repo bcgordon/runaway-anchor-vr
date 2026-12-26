@@ -1,8 +1,9 @@
 import * as THREE from 'three';
+import { BOW, bowShell } from './bow.js';
 
 // What is really out there past the bar's front wall, laid out to match the lobby (places/landing.js).
 // The submarine lies side on, seven metres off, so the lobby's door to the bar faces the bar's own door, with a walkway between them.
-// Going from the lobby to the bar means turning left, so the lobby's window end is to the right of the bar door as you look out, and its elevator to the left.
+// Going from the lobby to the bar means turning left, so the lobby's glass front is to the right of the bar door as you look out, and its elevator to the left.
 export const SUB = { z: 14.65, y: 1.15, r: 2.5, x: (z) => .35 - z }; // x: where something that far along the lobby is, out here
 const BED = -2.6, WATER = [.014, .17, .225], C = (h) => new THREE.Color(h).toArray();
 
@@ -12,11 +13,12 @@ export function outside(b, sea) {
   const cyl = (r, l, seg = 40, long = 10, open = true) => new THREE.CylinderGeometry(r, r, l, seg, long, open), lie = (g) => g.rotateZ(Math.PI / 2), { z: Z, y: Y, r: R, x: X } = SUB;
 
   // ---- the submarine
-  const x0 = X(3.9), x1 = X(-4.4), hull = 0x1d5866, brass = 0xe0aa48, red = C(0xa8402a), teal = C(hull), side = (x, y) => (y < Y - .6 ? red : teal); // red below the waterline, as in complex.js
+  const x0 = X(3.9), x1 = X(BOW.from), hull = 0x1d5866, brass = 0xe0aa48, red = C(0xa8402a), teal = C(hull), side = (x, y) => (y < Y - .6 ? red : teal); // red below the waterline, as in complex.js
   far(lie(cyl(R, x1 - x0, 48, 14)), side, { at: [(x0 + x1) / 2, Y, Z] });
-  far(new THREE.SphereGeometry(R, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .62, 1).rotateZ(Math.PI / 2), side, { at: [x0, Y, Z] }); far(new THREE.CylinderGeometry(1.7, R, .7, 48, 3, true).rotateZ(-Math.PI / 2), side, { at: [x1 + .35, Y, Z] }); far(new THREE.TorusGeometry(1.62, .16, 10, 48).rotateY(Math.PI / 2), brass, { at: [x1 + .72, Y, Z] }); far(new THREE.CircleGeometry(1.55, 40).rotateY(Math.PI / 2), 0xffc98a, { at: [x1 + .7, Y, Z] }, .5);
-  for (const z of [-4.25, -3, -1.75, -.55, 1.25, 2.1, 3.7]) far(new THREE.TorusGeometry(R + .02, .07, 8, 52).rotateY(Math.PI / 2), brass, { at: [X(z), Y, Z] });
-  for (const z of [-3.62, -2.37, -1.15, 1.68]) { const a = .36, r = z > 0 ? .24 : .34, at = [X(z), Y + Math.sin(a) * (R + .02), Z - Math.cos(a) * (R + .02), a, Math.PI, 0]; far(new THREE.TorusGeometry(r, .07, 8, 32), brass, { at }); far(new THREE.CircleGeometry(r, 28), 0xffbe72, { at: [at[0], at[1], at[2] - .02, a, Math.PI, 0] }, .85); }
+  far(new THREE.SphereGeometry(R, 40, 16, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, .62, 1).rotateZ(Math.PI / 2), side, { at: [x0, Y, Z] });
+  { const amber = C(0xffbe72), teal = C(0x3f8f8c); bowShell((g, what) => far(g.applyMatrix4(new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(X(0), 0, Z)), what === 'glass' ? (x, y) => { const k = THREE.MathUtils.smoothstep(y, .9, 3.4); return amber.map((c, i) => c * (1 - k) + teal[i] * k); } : what === 'brass' ? brass : red, {}, what === 'glass' ? .6 : 0)); } // its glass front, with the lamps on inside
+  for (const z of [1.25, 2.1, 3.7]) far(new THREE.TorusGeometry(R + .02, .07, 8, 52).rotateY(Math.PI / 2), brass, { at: [X(z), Y, Z] });
+  { const z = 1.68, a = .36, r = .24, at = [X(z), Y + Math.sin(a) * (R + .02), Z - Math.cos(a) * (R + .02), a, Math.PI, 0]; far(new THREE.TorusGeometry(r, .07, 8, 32), brass, { at }); far(new THREE.CircleGeometry(r, 28), 0xffbe72, { at: [at[0], at[1], at[2] - .02, a, Math.PI, 0] }, .85); }
   { const x = x0 - 1.75; far(new THREE.SphereGeometry(.22, 14, 10).scale(1.6, 1, 1), brass, { at: [x, Y, Z] }); for (let i = 0; i < 4; i++) far(new THREE.SphereGeometry(.5, 12, 8).scale(.09, 1, .42).translate(0, .6, 0).rotateY(.5).rotateX(i * Math.PI / 2 + .4), brass, { at: [x, Y, Z] }); for (const s of [-1, 1]) far(new THREE.BoxGeometry(1, 1.1, .08, 3, 3, 1), 0xc8553a, { at: [x0 - .75, Y + s * 2.1, Z] }); }
   // its elevator, going all the way up to the island
   { const x = X(2.95), top = 15; far(cyl(1.0, .5, 32, 1), brass, { at: [x, Y + R + .1, Z] }); for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2; far(cyl(.045, top, 6, 14), brass, { at: [x + Math.cos(a) * .85, Y + R + top / 2, Z + Math.sin(a) * .85] }); } for (let y = Y + R + 1; y < top + 3; y += 1.3) far(new THREE.TorusGeometry(.85, .055, 6, 32).rotateX(Math.PI / 2), brass, { at: [x, y, Z] }); }

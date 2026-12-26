@@ -8,9 +8,9 @@ import { PLACES } from './places/index.js';
 import { hangPictures } from './room.js';
 import { playerTop } from './playertops.js';
 import { openWater } from './outside.js';
-import { allRound, throughWindow, pastPortholes, behindAnchor, ridePast, slidePast, inHelmet, overhead } from './sea/life.js';
+import { allRound, pastPortholes, behindAnchor, ridePast, slidePast, inHelmet, overhead } from './sea/life.js';
 import { MENU } from './menu.js'; import { makeDrink } from './drink.js';
-import { honeyed } from './sea/honey.js';
+import { honeyed } from './sea/honey.js'; import { panes } from './bow.js';
 import * as slabs from './worlds/surfaces.js'; import * as rec from './recpics.js'; import { compactDisc } from './cd.js'; import { liquorLabels } from './liquorpics.js';
 import { lookout } from './sea/lookout.js';
 import { lightAt } from './lightat.js'; import { withLamps, LOW } from './lamps.js'; import * as tiffany from './tiffany.js';
@@ -117,7 +117,7 @@ export function buildPlace(name, images) {
   }
   const rays = [], sea = new THREE.Group(), ctx = { parent: group, hung, tick }, honey = { value: 0 }, outside = (from) => hung.slice(from).forEach((m) => { m.wet = true; }), dry = hung.length; group.add(sea); // rays: sun rays that come and go with the lighting. sea: what is outside, which is left out when a hidden nook is seen from the room next to it
   if (def.aquarium) { // the sea all round, sun rays drifting through it, everything that lives in it, and a few rays reaching into the room
-    const { p, r, dir } = def.aquarium, afloat = (m, ...at) => { sea.add(add(m, ...at)); return m; }, SPAN = (def.aquarium.span || 1.78) * Math.PI, dome = (r, n, m) => { const pos = [], uv = [], idx = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const a = (i / n - .5) * SPAN, e = -.5 + 2.0 * j / m; pos.push(Math.sin(a) * Math.cos(e) * r, Math.sin(e) * r, -Math.cos(a) * Math.cos(e) * r); uv.push(i / n, Math.min(1, (e + .5) / 1.6)); if (i && j) { const q = i * (m + 1) + j, w = q - m - 1; idx.push(q, w, q - 1, w, w - 1, q - 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g; }, glow = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide };
+    const { p, r, dir } = def.aquarium, afloat = (m, ...at) => { sea.add(add(m, ...at)); return m; }, SPAN = (def.aquarium.span || 1.78) * Math.PI, dome = (r, n, m) => { const pos = [], uv = [], idx = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const a = (i / n - .5) * SPAN, e = -.5 + (def.aquarium.top ? 2.071 : 2) * j / m; pos.push(Math.sin(a) * Math.cos(e) * r, Math.sin(e) * r, -Math.cos(a) * Math.cos(e) * r); uv.push(i / n, Math.min(1, (e + .5) / 1.6)); if (i && j) { const q = i * (m + 1) + j, w = q - m - 1; idx.push(q, w, q - 1, w, w - 1, q - 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g; }, glow = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide };
     hung.push(afloat(flat(dome(r * 3.4, 64, 20), TEX.wide(), { side: THREE.DoubleSide }), ...p));
     const beams = TEX.beams(), far = afloat(flat(dome(r * .96, 48, 12), beams, glow), ...p); far.renderOrder = 1; rays.push([far, .34]); tick.push((t) => { beams.offset.x = Math.sin(t * .06) * .03; });
     allRound(name, { ...ctx, parent: sea }, def.aquarium);
@@ -128,11 +128,7 @@ export function buildPlace(name, images) {
       m.onBeforeRender = (_, __, camera) => { look.setFromMatrixPosition(camera.matrixWorld).sub(mid.copy(m.position).addScaledVector(axis, 1.6)); wide.crossVectors(axis, look).normalize(); look.crossVectors(wide, axis); m.matrixWorld.makeBasis(wide, axis, look).setPosition(m.position); }; });
   }
   if (def.openWater) openWater({ flat, add, tick, hung, rays, sea: TEX.wide(), beams: TEX.beams() }), pastPortholes(ctx, [.5, 1, .2]);
-  if (def.window) { // the big round window
-    const { p, r } = def.window; // its water goes all the way round, for the portholes in the sides
-    for (const back of [0, 1]) { const g = new THREE.CylinderGeometry(r * 5, r * 5, r * 10, 48, 1, true, Math.PI / 2 + back * Math.PI, Math.PI), u = g.attributes.uv; if (back) for (let i = 0; i < u.count; i++) u.setX(i, 1 - u.getX(i)); const m = add(flat(g, TEX.open(), { side: THREE.BackSide }), p[0], p[1] + 2, p[2] + 1.1); hung.push(m); }
-    throughWindow(ctx, def.window, def.shafts?.dir);
-  }
+  if (def.bow) panes({ parent: group, hung }); // the glass over the lobby
   if (def.helmet) { // glass over the diving helmet's windows, and three small fish that live in it
     const { p, r, wins } = def.helmet, [c, g] = paint.canvas(128, 128), q = g.createLinearGradient(0, 0, 128, 110); for (const [t, a] of [[0, .04], [.28, .06], [.34, .34], [.44, .26], [.48, .05], [.6, .14], [.66, .04], [1, .04]]) q.addColorStop(t, `rgba(240,255,252,${a})`); g.fillStyle = q; g.fillRect(0, 0, 128, 128); const pane = paint.texture(c);
     for (const [a, w] of wins) { const d = Math.sqrt(r * r - w * w) + .026, m = add(flat(new THREE.CircleGeometry(w, 36), pane, { transparent: true, depthWrite: false }), p[0] + Math.sin(a) * d, p[1], p[2] + Math.cos(a) * d); m.rotation.y = a; m.renderOrder = 3; }
