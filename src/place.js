@@ -26,10 +26,10 @@ const lampFile = (room, lamp, mood) => { const f = `./light/${room}~${lamp}`; re
 // What every room looks like when you first come in. openLights: all there has to be before the island is put together. fetchLights: the hidden rooms', after the rest so that nobody is kept waiting.
 export const openLights = async () => { await fetchAll(['island@sunset', 'island-near@sunset', 'burrow', 'ride', ...lampsOf('office', FIRST), ...['landing', 'bar', 'pit', 'office', 'berth', 'well'].map((n) => `${n}@${FIRST}`)]); };
 export const unpacked = () => Object.keys(lights).map((k) => k.slice(8, -4)); // which light is being kept, for the checks
-export const fetchLights = () => fetchAll([...['shell', 'patio', 'lodge', 'course', 'rec'].map((n) => `${n}@${FIRST}`), ...lampsOf('rec', FIRST)]);
+export const fetchLights = () => fetchAll([...['shell', 'patio', 'lodge', 'garden', 'tower', 'rec'].map((n) => `${n}@${FIRST}`), ...lampsOf('rec', FIRST)]);
 const once = (f, still = true) => { let v; return () => (v ??= still ? settle(f()) : f()); }; // still: nothing paints on it again, so its canvas can go
 const TEX = {
-  tiffany: once(tiffany.glass), labels: once(rec.labels), panel: once(rec.panel), arcade: once(rec.arcade), spirits: once(liquorLabels), paver: once(slabs.paver), brick: once(slabs.brick), plaid: once(slabs.plaid),
+  tiffany: once(tiffany.glass), labels: once(rec.labels), panel: once(rec.panel), arcade: once(rec.arcade), spirits: once(liquorLabels), paver: once(slabs.paver), brick: once(slabs.brick), plaid: once(slabs.plaid), tatami: once(slabs.tatami), heaven: once(slabs.heaven), damask: once(slabs.damask), lozenge: once(slabs.lozenge),
   top_oym: once(() => playerTop('oym'), false), top_type: once(() => playerTop('type'), false),
   books: once(() => sheet('books'), false), cases: once(() => sheet('cases'), false), spines: once(() => sheet('spines'), false), quilt: once(nk.quilt), print: once(nk.print),
   wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), rug: once(paint.rug), clubRug: once(pic.clubRug), persian: once(pic.persian), carpet: once(pic.carpet), sleeves: once(pic.sleeves, false),
@@ -39,7 +39,7 @@ const TEX = {
 const SURFACES = { // map: texture. shine: how much of the room it reflects. blur: how soft that reflection is
   wood: { map: 'wood' }, floor: { map: 'floor' }, gloss: { map: 'wood', shine: .16, blur: 2.5 }, velvet: { map: 'velvet' }, leather: { shine: .07 }, hide: { shine: .1, blur: 3 }, plain: {}, glass: { shine: .22 }, brass: { shine: .42 }, metal: { shine: .35 }, anchor: { shine: .1 },
   vinyl: { shine: .16 }, rug: { map: 'rug' }, carpet: { map: 'carpet' }, sleeves: { map: 'sleeves' }, spines: { map: 'spines' }, sand: { map: 'sand' }, bark: { map: 'bark' }, leaf: { both: true }, books: { map: 'books' }, cases: { map: 'cases', shine: .03, blur: 4 }, quilt: { map: 'quilt' }, print: { map: 'print' }, drape: { map: 'velvet', both: true },
-  pearl: { shine: .025, blur: 5 }, pale: { shine: .16, blur: 3 }, inlay: { shine: .3, blur: 3 }, paver: { map: 'paver' }, brick: { map: 'brick' }, plaid: { map: 'plaid', both: true }, // the hidden room and its spaces
+  pearl: { shine: .025, blur: 5 }, pale: { shine: .16, blur: 3 }, inlay: { shine: .3, blur: 3 }, paver: { map: 'paver' }, brick: { map: 'brick' }, plaid: { map: 'plaid', both: true }, tatami: { map: 'tatami' }, heaven: { map: 'heaven' }, damask: { map: 'damask' }, lozenge: { map: 'lozenge', both: true }, // the hidden room and its spaces
   flask: { shine: .12 }, spirits: { map: 'spirits' }, // BC's own bottles in the bar, and their labels: liquor.js
   tiffany: { map: 'tiffany', shine: .05, blur: 2 }, // stained glass
   ebony: { shine: .07, blur: 3 }, // the piano. Black shows every reflection, so it has less than half of what waxed wood has
@@ -77,6 +77,7 @@ const vec3 = (a) => `vec3(${a.map((v) => v.toFixed(4)).join(', ')})`;
 
 const PHOTOS = Object.fromEntries(Object.entries(import.meta.glob('./photos/*.webp', { eager: true, query: '?url', import: 'default' })).map(([f, url]) => [`photo${f.match(/(\d+)\.webp$/)[1]}`, url])); // the photo wall in the den: scripts/photos.mjs
 const PICTURES = {
+  inkhills: slabs.inkhills,
   seal: ({ seal }) => { const [c, g] = paint.canvas(600, 600); g.fillStyle = '#f3ead8'; g.beginPath(); g.arc(300, 300, 298, 0, 7); g.fill(); g.drawImage(seal, 4, 4, 592, 592); return paint.texture(c); },
   oym: ({ oym }) => { const [c, g] = paint.canvas(960, 960); g.drawImage(oym, 0, 0, 960, 960); return paint.texture(c); },
   boat: () => pic.lettering([['Take It Slow', 1]], 1200, 240, '#1f4550'), bow: () => pic.lettering([['Take It Slow', 1.1]], 1000, 187, '#1f4550'), limes: () => pic.lettering([['SEND', 1.25], ['LIMES', 1.25]], 900, 900, '#9c3a2a', true),
