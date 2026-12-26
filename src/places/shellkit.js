@@ -5,7 +5,7 @@ import { goose } from '../fixtures.js';
 // What stays put while the hidden room turns into somewhere else: the door you came in by, the lighting dial,
 // and the stand with the bottles. Every space has them in the same spot, so you can always change your mind or leave.
 export const R = 3, FACE = 2.8; // the room's radius, and the flat stretch of wall the door is in
-export const STAND = { p: [2.12, 0, -.9], ry: Math.atan2(-2.12, 1.5), top: .92, stage: [.4, .045, .02], rest: [[-.47, .012, -.02], [-.2, .012, -.02], [.07, .012, -.02]] };
+export const STAND = { p: [2.12, 0, -.9], ry: Math.atan2(-2.12, 1.5), top: .92, stage: [.4, .045, .02], rest: [[-.52, .012, -.02], [-.315, .012, -.02], [-.11, .012, -.02], [.095, .012, -.02]] };
 export const onStand = (at) => { const [x, y, z] = at, s = Math.sin(STAND.ry), c = Math.cos(STAND.ry); return [STAND.p[0] + x * c + z * s, STAND.top + y, STAND.p[2] - x * s + z * c]; };
 
 // leaf: a prefix for the door itself, for the room you can also see into from the office.
@@ -25,7 +25,7 @@ export function threshold(t, lamp, wall, o, glow, head = 2.6, leaf = '') {
   return t.dialWall(.735, 1.42, z - .062, Math.PI);
 }
 
-export function stand(t, lamp, glow) { // a slim walnut and brass console. Three bottles wait on the left; the one on the brass stage is where you are
+export function stand(t, lamp, glow) { // a slim walnut and brass console. The bottles wait on the left; the one on the brass stage is where you are
   const { b, kit, RB, L } = t, [x, , z] = STAND.p, p = kit(x, 0, z, STAND.ry), top = STAND.top, w = 1.24, d = .36;
   p(new THREE.BoxGeometry(w, .036, d, 26, 1, 9), [0, top - .018, 0], K.walnut, G); p(RB(w + .012, .012, d + .012, .005, 1), [0, top - .038, 0], K.brass, BR); p(RB(w - .1, .024, d - .06, .008, 1), [0, .26, 0], K.walnut, G);
   for (const i of [-1, 1]) for (const j of [-1, 1]) { p(new THREE.CylinderGeometry(.013, .013, top - .04, 12), [i * (w / 2 - .04), (top - .04) / 2, j * (d / 2 - .04)], K.brass, BR); p(new THREE.SphereGeometry(.02, 12, 9), [i * (w / 2 - .04), .02, j * (d / 2 - .04)], K.brass, BR); }

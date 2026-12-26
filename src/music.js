@@ -6,7 +6,7 @@ import { has, put, albumOn, onBook, HOLDS } from './songbook.js';
 
 // The music player behind the bar, for whoever is tending it, by the turntable in the listening room, by the one in the office, by the CD stereo in the den, and on the piano in the Music Room while you choose its songs. Plays the house tunes, or the visitor's own Plex music.
 // How much gets through the walls, by where it was started. The bar and the listening room share one sound system; the office, the piano and the den each have their own.
-const HEARD = { house: { bar: 1, pit: 1, office: .22, landing: .16, berth: .3, well: .2, rec: .1, shell: .1, patio: .06, lodge: .06, course: .06 }, office: { office: 1, bar: .22, landing: .06, pit: .06, berth: .04, well: .12, rec: .2, shell: .3, patio: .16, lodge: .16, course: .16 }, den: { rec: 1, office: .2, bar: .05 } };
+const HEARD = { house: { bar: 1, pit: 1, office: .22, landing: .16, berth: .3, well: .2, rec: .1, shell: .1, patio: .06, lodge: .06, garden: .06, tower: .06 }, office: { office: 1, bar: .22, landing: .06, pit: .06, berth: .04, well: .12, rec: .2, shell: .3, patio: .16, lodge: .16, garden: .16, tower: .16 }, den: { rec: 1, office: .2, bar: .05 } };
 HEARD.piano = HEARD.office; const HOME = { office: 'office', rec: 'den' };
 export function music(screen, { say, hushVideo, ask }) { // ask: for when the music is a friend's
   const ui = panel(1500, 1020), el = new Audio(), out = outlet(el); el.preload = 'auto'; screen.material.map = ui.map; Object.assign(screen.userData, { kind: 'panel', rows: ui.rows });

@@ -10,7 +10,7 @@ const door = [[-1.12, 2.44, 'cask']]; // the hidden room and what it turns into 
 const STAND = {
   island: [[-3.9, 11.9, 'cask']], landing: [[-1.92, -.72, 'stave']], bar: [[-1.04, 4.7, 'stave'], [4.72, -2.1, 'stave']], pit: [[-.8, 3.72, 'stave']],
   office: [[1.12, 2.13, 'leather'], [1.42, MIDDLE + 2.48, 'leather']], // the office, and the Music Room
-  berth: [[-.76, 1.44, 'stave']], well: [[-.72, 1.1, 'stave']], rec: [[-2.2, -.55, 'stave']], shell: [[-1.12, 2.3, 'stave']], patio: door, lodge: door, course: door,
+  berth: [[-.76, 1.44, 'stave']], well: [[-.72, 1.1, 'stave']], rec: [[-2.2, -.55, 'stave']], shell: [[-1.12, 2.3, 'stave']], patio: door, lodge: door, garden: door, tower: door,
 };
 const TALL = .36, TOP = .145, FOOT = .115, BRASS = 0xc99a45, TAU = Math.PI * 2, LOOK = { stave: [0x6b4128, 0x7d4f2e, BRASS], leather: [0x57301d, 0x633620, BRASS], cask: [0x8a6a48, 0x9a7a55, 0x4a4038] };
 let soft = null; const under = () => (soft ||= (() => { const [c, g] = canvas(64, 64), q = g.createRadialGradient(32, 32, 10, 32, 32, 32); q.addColorStop(0, 'rgba(12,6,3,.7)'); q.addColorStop(.5, 'rgba(12,6,3,.4)'); q.addColorStop(1, 'rgba(12,6,3,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return texture(c); })());

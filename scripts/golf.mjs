@@ -1,9 +1,0 @@
-// Plays every hole with thousands of different putts, to see that each one can be won and how hard it is. npm run golf, or npm run golf -- 6 for one hole. It takes about a minute.
-import { HOLES, place, hit, roll, FAST } from '../src/places/ball.js';
-let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, only = +process.argv[2] || 0, away = (h, s) => Math.hypot(h.cup[0] - s.u, h.cup[1] - s.v);
-const putt = (h, from, a, p, t) => { const s = { ...from, lost: false }; hit(s, a, p); let time = 0; while (!s.still && time < 40) { roll(h, s, t + time, .25); time += .25; } s.time = time; s.stuck = !s.still; s.ok = Number.isFinite(s.u + s.v + s.y); return s; };
-for (const h of HOLES) { if (only && h.n !== only) continue; const N = 700, res = []; let ones = 0, lost = 0, stuck = 0, bad = 0, best = null, longest = 0;
-  for (let i = 0; i < N; i++) { const s = putt(h, place(h), (rnd() - .5) * 1.5, .6 + rnd() * (FAST - .6), rnd() * 20); longest = Math.max(longest, s.time); if (!s.ok) bad++; else if (s.in) ones++; else if (s.lost) lost++; else if (s.stuck) stuck++; else res.push(s); }
-  // then a careful player: from wherever the ball is, tries 60 putts and takes the best
-  const cards = []; for (let g = 0; g < 8; g++) { let s = place(h), n = 0; while (!s.in && n < 9) { n++; let pick = null, score = 1e9; for (let i = 0; i < 60; i++) { const aim = Math.atan2(h.cup[0] - s.u, h.cup[1] - s.v), q = putt(h, s, i < 25 ? aim + (rnd() - .5) * .3 : rnd() * 6.283, .5 + rnd() * (i < 25 && away(h, s) < 2.5 ? 2 : FAST - .5), rnd() * 20); if (q.lost || q.stuck || !q.ok) continue; const k = q.in ? -1 : away(h, q); if (k < score) { score = k; pick = q; } } if (!pick) break; s = pick; } cards.push(s.in ? n : 'x'); }
-  console.log(`${h.n} ${h.name.padEnd(20)} par ${h.par}  in one: ${(ones / N * 100).toFixed(1)}%  off the course: ${lost}  never stops: ${stuck}  broken: ${bad}  longest ${longest}s  careful player: ${cards.join(' ')}`); }
