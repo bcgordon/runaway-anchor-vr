@@ -25,7 +25,7 @@ import { person } from './friend.js'; import { CREW } from './looks.js'; import 
 import { voice } from './voice.js';
 import { myHands } from './hands.js';
 import { cheer, remember } from './cheer.js';
-import { bins } from './bins.js'; import { framed } from './framed.js'; import { hatch } from './hatch.js';
+import { bins } from './bins.js'; import { bottles } from './bottles.js'; import { framed } from './framed.js'; import { hatch } from './hatch.js';
 import { clocks } from './clocks.js';
 import { thanks } from './thanks.js';
 import { ways } from './ways.js';
@@ -127,6 +127,7 @@ function show(list) { // highlight whatever is being pointed at
     if (f?.kind === 'door' || f?.kind === 'cover' || f?.kind === 'lever' || f?.kind === 'bin' || f?.kind === 'lamp' || f?.kind === 'post' || f?.kind === 'anchor' || f?.kind === 'ladder' || f?.kind === 'trap' || f?.kind === 'tv' || f?.kind === 'roll' || (f?.kind === 'secret' && f.u.size)) { frameLines.visible = true; frameLines.position.copy(f.h.object.position); frameLines.quaternion.copy(f.h.object.quaternion); frameLines.scale.copy(f.u.size); }
     if (f?.kind === 'lie') { const { mid: [x, z], len, feet } = f.u.end; frameLines.visible = true; frameLines.position.set(x, f.u.lie.y + .06, z); frameLines.rotation.set(0, feet, 0); frameLines.scale.set(.5, .03, len); } // the length of you
     if (f?.kind === 'gate' || f?.kind === 'piano' || f?.kind === 'fridge') { frameLines.visible = true; f.h.object.matrixWorld.decompose(frameLines.position, frameLines.quaternion, frameLines.scale); frameLines.scale.copy(f.u.size); }
+    if (f?.kind === 'take' && f.u.size) { frameLines.visible = true; frameLines.quaternion.identity(); frameLines.scale.copy(f.u.size); f.h.object.getWorldPosition(frameLines.position).y += f.u.size.y / 2; } // one bottle among many
     if (f?.kind === 'card') { const [w, h] = f.u.size; f.h.object.add(glowRow); glowRow.visible = true; glowRow.material.depthTest = true; glowRow.scale.set(w, h, 1); glowRow.position.set(0, 0, .002); }
     if (f?.kind === 'lift') f.u.button.glow = 1;
     if (f?.kind === 'bottle') hidden.point(f.h.object);
@@ -169,7 +170,7 @@ export function act(f, hand) {
   if (f.kind === 'secret') { if (f.u.leaf) shutSecret(room); else useSecret(room); }
   if (f.kind === 'gate') useGate(room);
   if (f.kind === 'bottle') pour(f.u.space);
-  if (f.kind === 'take') { const t = f.u.thing; if (hand) things.take(t, hand); else if (t.kind === 'drink') lookAt(t.g.position, .1); else { close = t; things.take(t, camera); const d = .5; t.g.position.set(0, -t.tall / 2 + .02, -d); say('One of the otters. Click anywhere to put it back.'); } }
+  if (f.kind === 'take') { const t = f.u.thing; if (hand) things.take(t, hand); else if (t.kind === 'drink') lookAt(t.g.position, .1); else { close = t; things.take(t, camera); const d = .5; t.g.position.set(0, -t.tall / 2 + .02, -d); say(`${t.shelf ? t.g.name : 'One of the otters'}. Click anywhere to put it back.`); } }
 }
 function putAway() { const t = close; close = null; things.drop(camera, true); return t; }
 // A little menu: in a headset it stays in your hand while you hold the trigger. On a screen it comes up close until you click away.
@@ -185,6 +186,7 @@ const mine = myHands(), things = carry({ here: () => room, inHand: mine.take, pa
 // Pressing a trash can clears away the cups you have left about in this room. What you are holding stays in your hand.
 function clearAway() {
   const left = things.things.filter((t) => t.kind === 'drink' && (t.ordered || t.moved) && !t.bin && t.place === room && ![...hands.map((h) => h.c), camera].some((c) => things.of(c) === t)); for (const t of left) { if (t === served) putCard(false); things.remove(t); }
+  const out = things.things.filter((t) => t.shelf && t.out && !t.homing && t.place === room && !hands.some((h) => things.of(h.c) === t)); out.forEach(things.goHome); if (out.length && !left.length) { clink(); say(out.length === 1 ? 'The bottle is back on its shelf.' : 'The bottles are back on their shelves.'); return; }
   if (left.length) clink(); else press(); say(left.length ? `Cleared away ${left.length === 1 ? 'your cup' : `${left.length} cups`}.` : 'The trash can. Hold a cup over it and let go, or press it to clear away what you have left about.');
 }
 const KEEP = 6; // drinks you have carried off and left about. Past this, the oldest is cleared away
@@ -606,6 +608,7 @@ function makePlace(name) {
     music = makeMusic(p.player, { say, hushVideo: () => wall?.hush(), ask: (what) => duet.ask(what) }); duet = makeDuet({ friends, music, say }); wall = makeWall(p, { say, quietMusic: () => music.quiet(), ask: (what) => matinee.ask(what), along: () => matinee?.along() }); matinee = makeMatinee({ friends, wall, near: () => !!withMe() && (room === bar || !!room.roll?.down), say }); p.hits.push(p.strip, p.player); p.cover = makeCover(p, images.poster, { say, over, calm, hide: () => wall.away(), done: freshen });
     function freshen() { if (room !== p) return; mine.hide(); mark.visible = frameLines.visible = glowRow.visible = false; p.look?.(); } // what is polished reflects the change
     p.setting = rearrange(p, { say, over, calm, things, held: (t) => hands.some((h) => things.of(h.c) === t), done: freshen, meanwhile: aroundYou, async ready(plan) { await Promise.race([p.fetchLight(p.mood, plan), wait(4000)]); return p.hasLight(p.mood, plan); } });
+    bottles(p, things, { say });
     { const [x, y, z] = PLAYER.p, size = new THREE.Vector3(PLAYER.w + .16, PLAYER.h + .16, .08), post = put(new THREE.BoxGeometry(...size), 'post', { size }); post.position.set(x, y, z + .04); post.rotation.x = -PLAYER.tip; } // the back of the music screen: press it, from a seat or wherever you are, and you stand behind the bar in front of it
     const c = makeCard(); card = { ...c, mesh: new THREE.Mesh(new THREE.PlaneGeometry(.64, .48), new THREE.MeshBasicMaterial({ map: c.map })) }; card.mesh.position.set(.56, 1.36, -2.3); card.mesh.visible = false; card.mesh.userData = { kind: 'card', size: [.64, .48] }; p.group.add(card.mesh);
   }
