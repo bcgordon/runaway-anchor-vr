@@ -7,7 +7,7 @@ import { drawLooks } from './picker.js'; import { where, moving } from './togeth
 // The two places you can have a friend over from: the small screen on the brass stand in the lobby, and a card on the page. Both show the same thing.
 const W = 1120, H = 840, site = () => `${location.host}${location.pathname.replace(/[^/]*$/, '')}`.replace(/^www\./, '').replace(/\/$/, '');
 const who = (p) => p?.name || 'Your friend';
-const apart = (M, near) => (M.last && !near() ? `They are ${where(M.last.p)}.` : ''), TOGETHER = 'You see and hear each other whenever you are in the same place.'; // near: whether they are where you are
+const apart = (M, near) => (M.last && !near() ? `They are ${where(M.last.p)}.` : ''), TOGETHER = 'You see and hear each other whenever you are in the same place. Music and films that one of you puts on are for both.'; // near: whether they are where you are
 
 export function stand(place, M, L, { near, joinThem }) {
   const { p, ry, tip, w, h } = place.def.book, ui = panel(W, H), mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: ui.map })); mesh.position.set(...p); mesh.rotation.set(tip, ry, 0, 'YXZ'); mesh.userData = { kind: 'panel', rows: ui.rows, size: [w, h] }; place.group.add(mesh); place.hits.push(mesh);
