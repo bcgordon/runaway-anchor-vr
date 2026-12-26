@@ -1,6 +1,6 @@
 // Small sounds made on the spot, so there is nothing to download: the hidden doors, a button going in, and the bell at the door.
 let ctx = null; const on = () => { try { ctx ||= new AudioContext(); if (ctx.state === 'suspended') ctx.resume().catch(() => {}); } catch { /* no sound here */ } return ctx; };
-export const wakeSound = () => { on(); }, sound = on; // sound: for whatever makes a sound of its own, like the television in the den
+export const wakeSound = () => { on(); }, sound = on, awake = () => (ctx?.state === 'running' ? ctx : null); // sound: for whatever makes a sound of its own, like the television in the den. awake: the same, but never the first to ask, because a browser won't have any sound before you have touched something
 // A little music box, for anything playful. Not for doors, or the wall over the bar's screen: those sound like doors, below. Always in the same key (G, with only the notes that go well together).
 // Each piece is a list of notes: [when, in seconds; which note, counted in half steps from the G below middle C; how loud; `true` for a soft low note underneath].
 const PIECES = {

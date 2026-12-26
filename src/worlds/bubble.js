@@ -6,7 +6,7 @@ import { city } from './city.js';
 import { mountains } from './mountains.js';
 import { TEA } from '../places/garden.js';
 import { rain } from './rain.js';
-import { castle } from './castle.js';
+import { castle } from './castle.js'; import { heard } from './heard.js';
 import { setTime, blendTime } from './sky.js';
 import { bottle, tags, BOTTLES } from './bottles.js';
 import { tune } from '../sounds.js'; import { FIRST } from '../moods.js';
@@ -113,6 +113,7 @@ export function hiddenRoom({ scene, renderer, camera, places, images, over, calm
     },
     point(m) { if (m) m.parent.near = 1; }, // a bottle being pointed at grows a little
     tick(dt, secs) {
+      heard(bub.r.value > 3 ? now : null, KEYS[mood], bub.t.value, calm.matches);
       if (!hold.visible) return; if (!calm.matches) stirred = secs; bub.t.value = calm.matches && !moving ? stirred : secs; for (const k of kinds) { const m = bottles[k]; m.near = Math.max(0, m.near - dt * 5); m.scale.setScalar(1 + .07 * ease(Math.min(1, m.near))); }
       const w = here && bub.r.value > .01 && world(now); if (!w) return; for (const f of w.far.tick) f(bub.t.value); if (moving && !calm.matches) for (const f of places[now].tick) f(secs);
     },

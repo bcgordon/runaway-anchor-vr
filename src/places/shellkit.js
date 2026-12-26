@@ -25,7 +25,7 @@ export function threshold(t, lamp, wall, o, glow, head = 2.6, leaf = '') {
   return t.dialWall(.735, 1.42, z - .062, Math.PI);
 }
 
-export function stand(t, lamp, glow) { // a slim walnut and brass console. Three bottles wait on the left; the one on the brass stage is where you are
+export function stand(t, lamp, glow) { // a slim walnut and brass console. The bottles wait on the left; the one on the brass stage is where you are
   const { b, kit, RB, L } = t, [x, , z] = STAND.p, p = kit(x, 0, z, STAND.ry), top = STAND.top, w = 1.24, d = .36;
   p(new THREE.BoxGeometry(w, .036, d, 26, 1, 9), [0, top - .018, 0], K.walnut, G); p(RB(w + .012, .012, d + .012, .005, 1), [0, top - .038, 0], K.brass, BR); p(RB(w - .1, .024, d - .06, .008, 1), [0, .26, 0], K.walnut, G);
   for (const i of [-1, 1]) for (const j of [-1, 1]) { p(new THREE.CylinderGeometry(.013, .013, top - .04, 12), [i * (w / 2 - .04), (top - .04) / 2, j * (d / 2 - .04)], K.brass, BR); p(new THREE.SphereGeometry(.02, 12, 9), [i * (w / 2 - .04), .02, j * (d / 2 - .04)], K.brass, BR); }
