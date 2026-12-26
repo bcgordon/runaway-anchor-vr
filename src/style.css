@@ -4,6 +4,7 @@ body { margin: 0; overflow: hidden; background: #1c110b; color: #fbf6ec; font: 1
 #view canvas { position: fixed; inset: 0; display: block; touch-action: none; cursor: grab; outline: none; }
 #loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 20px; background: #1e3f5c; font-size: 22px; }
 #loading img { width: 180px; background: #fbf6ec; border-radius: 50%; }
+#loading small { max-width: 34em; padding: 0 20px; text-align: center; font-size: 14px; opacity: .75; }
 .ready #loading, .vr #bar, .vr #meet { display: none; }
 #bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding: 12px 20px; background: #1e3f5c; border-top: 4px solid #f0d396; }
 #bar p { margin: 0; flex: 1 1 280px; }
