@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { height } from './worlds/mountains.js';
+import { height } from './worlds/mountains.js'; import { height as valley, LAKE } from './worlds/castle.js';
+import { TOWER } from './places/tower.js'; import { TEA, soil } from './places/garden.js';
 // Flying. A hand above your head and any button on it takes you off, and the same again lands you (main.js listens for that). In the air you
 // steer with your head: either thumbstick at 12 o'clock goes where you look, up and down too, and it stops when you let go. The left one to the
 // side turns you, and the right one to the side slides you. Only where you are changes, never which way you face or which way is up, which is what keeps it easy on the stomach.
@@ -21,7 +22,8 @@ const AIR = {
   rec: { ...indoors, inside: (x, y, z, p) => p.ground(x, z) !== null && y < 2.05 },
   shell: { ...indoors, inside: (x, y, z) => hyp(x, z) < 2.55 && y < 3.3 },
   island: { ...out, reach: 29, top: 20, pace: (x, y, z) => Math.min(14, 4.5 + .16 * hyp(x, y, z)), floor: (x, z, p, y) => Math.max(0, p.def.under(x, z, y)), inside: (x, y, z) => hyp(x, z) < 75 && y < 34 }, // floor's y: how high your feet are, because here one floor can be over another
-  course: { ...out, low: -.6, pace: (x, y, z) => Math.min(14, 4.5 + .16 * hyp(x, y, z)), floor: (x, z, p) => p.ground(x, z) ?? p.world.far.floor(x, z), inside: (x, y, z) => hyp(x, z + 12) < 75 && y < 32 && !(Math.abs(x) < 3.8 && z > 2.65 && z < 11.1 && y < 5.1) }, // the clubhouse is an empty shell
+  garden: { ...out, low: -.9, pace: (x, y, z) => Math.min(6, 3 + .2 * hyp(x, y, z)), floor: (x, z, p) => p.ground(x, z) ?? Math.max(soil(x, z), TEA.water) + .05, inside: (x, y, z) => Math.abs(x) < 11 && z > -16.5 && z < 6.5 && y < 7 && !(Math.abs(x) < 4.4 && z > 2.65 && z < 5.2 && y < 4) }, // as far as it rains
+  tower: { ...out, low: -.5, wide: true, pace: (x, y, z) => Math.min(75, 5 + .2 * hyp(x, y, z)), floor: (x, z, p) => p.ground(x, z) ?? Math.max(LAKE, valley(x, z)) + (.2 + 4 * THREE.MathUtils.smoothstep(hyp(x, z), 10, 60)), inside: (x, y, z) => hyp(x, z) < 1600 && y < 600 && !(hyp(x, z - TOWER.z) < 3.7 && y < 0) && !(Math.abs(x) < 4.1 && z > TOWER.z && z < 9.3 && y < 12.4 - 1.2 * Math.max(0, Math.abs(x) - .5) && (y < 0 || y > TOWER.hall || z > 2.65)) }, // not under the balcony, nor up inside the tower
   patio: { ...out, low: -.5, wide: true, pace: (x, y, z) => Math.min(45, 5 + .2 * hyp(x, y, z)), floor: (x, z, p) => p.ground(x, z) ?? -92, inside: (x, y, z) => Math.abs(x) < 800 && z > -1500 && z < 120 && y < 420 && !(Math.abs(x) < 4.5 && z > 2.65 && z < 5 && y > -.7 && y < 3.75) },
   lodge: { ...out, low: -.5, wide: true, pace: (x, y, z) => Math.min(75, 5 + .2 * hyp(x, y, z)), floor: (x, z, p) => p.ground(x, z) ?? Math.max(-234, height(x, z)) + (.2 + 2.8 * THREE.MathUtils.smoothstep(hyp(x, z), 10, 40)), inside: (x, y, z) => hyp(x, z) < 2400 && y < 900 && !(Math.abs(x) < 4.6 && z > -3.6 && z < 9.95 && (y < 0 || (z > 2.65 && y < 6.7 - .4 * Math.max(0, z - 6.4)))) }, // not under the deck, nor through the lodge
 };
