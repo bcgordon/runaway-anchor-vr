@@ -15,7 +15,7 @@ const chunks = [], head = {}; let at = 0; const add = (a) => { const b = Buffer.
 const pack = (m) => Object.fromEntries(Object.entries(m).map(([k, g]) => [k, { pos: add(Int16Array.from(g.pos, (v) => Math.round(v * 200))), col: add(Uint8Array.from(g.col, (v) => Math.round(255 * clamp(v, 0, 1) ** (1 / 2.2)))), ...(k === 'head plain' && { move: add(Uint8Array.from(g.move, (v) => Math.round(clamp(v, 0, 2.5) * 100))) }) }]));
 for (const [name, make] of Object.entries(PEOPLE)) {
   const p = make(), o = head[name] = { ...pack(p.F.bake(0, nudge(p.F.face))), window: p.helmet && { r: p.helmet.win, z: p.helmet.zW + .5 } }; let n = p.F.t.length;
-  for (const [side, s] of [['right', 1], ['left', -1]]) for (const hold of [false, true]) { const F = new Figure(); F.part = `${side} ${hold ? 'hold' : 'open'}`; hand(F, { side: s, hold, ...p.hands }); Object.assign(o, pack(F.bake())); if (!hold) n += F.t.length; }
+  for (const [side, s] of [['right', 1], ['left', -1]]) for (const how of ['open', 'hold', 'pad']) { const F = new Figure(); F.part = `${side} ${how}`; hand(F, { side: s, [how]: true, ...p.hands }); Object.assign(o, pack(F.bake())); if (how === 'open') n += F.t.length; }
   console.log(`${name}: ${n} triangles`);
 }
 // The parts of a look of your own. Their colors come later (src/friend.js), so what is kept is the light that falls on each, and which color goes there.
@@ -31,5 +31,5 @@ for (const g of ['f', 'm']) {
   for (const [k, make] of Object.entries(EARS)) own.ears[g][k] = only(figure(g, ['hair', HAIR.bald], ['ears', make]), 'ears');
   for (const [k, make] of Object.entries(TOP)) own.top[g][k] = only(figure(g, ['hair', HAIR.short], ['top', (F) => { F.part = 'chest'; make(F, ...BUILD[g]); }]), 'top');
 }
-for (const [side, s] of [['right', 1], ['left', -1]]) for (const hold of [false, true]) { const F = new Figure(), k = `${side} ${hold ? 'hold' : 'open'}`; F.part = k; hand(F, { side: s, hold, skin: later('skin'), cuff: later('cuff'), trim: later('trim'), stripe: later('stripe') }); own.hands[`${k} plain`] = part(F.bake()[`${k} plain`]); }
+for (const [side, s] of [['right', 1], ['left', -1]]) for (const how of ['open', 'hold', 'pad']) { const F = new Figure(), k = `${side} ${how}`; F.part = k; hand(F, { side: s, [how]: true, skin: later('skin'), cuff: later('cuff'), trim: later('trim'), stripe: later('stripe') }); own.hands[`${k} plain`] = part(F.bake()[`${k} plain`]); }
 const H = Buffer.from(JSON.stringify(head)), len = Buffer.alloc(4); len.writeUInt32LE(H.length); const file = gzipSync(Buffer.concat([len, H, Buffer.alloc((4 - H.length % 4) % 4), ...chunks]), { level: 9 }); writeFileSync(new URL('../src/crew.bin', import.meta.url), file); console.log(`${(file.length / 1024).toFixed(0)} KB`);

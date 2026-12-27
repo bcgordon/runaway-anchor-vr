@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pair, GRIP } from './friend.js';
+import { gamepad } from './gamepad.js';
 
 // Your own two hands, in a headset: the same ones a friend sees on you. They sit where the controllers are, or your bare hands, and close around what you pick up.
 const V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0);
@@ -10,12 +11,27 @@ const EASY = Math.PI / 4; // a controller points forward with your fist leaning 
 const basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, V().crossVectors(x, y)));
 const CUP = [1, -1].map((s) => basis(V(0, -.31, .951), V(s, 0, 0))), OTTER = [1, -1].map((s) => basis(V(0, 0, -s), V(s, 0, 0)));
 
+// The game controller both hands hold while a game is on in the den. Nothing on it follows the real one. It is only there to be seen, and sits in your lap, or between your hands when the headset can see that both are up.
+const LAP = { down: .34, out: .37 }, APART = .5, TILT = .62; // LAP: from your eyes, high enough to be seen while you look at the TV. APART: hands further from each other than this are not on one controller. TILT: how much its face turns up to your eyes
+const flat = (v) => { v.y = 0; return v.normalize(); };
+
 export function myHands() {
   const wrists = [0, 1].map((i) => { const turn = new THREE.Group(), seat = new THREE.Group(); GRIP[i].decompose(seat.position, seat.quaternion, seat.scale); turn.add(seat); return { turn, seat, of: null }; }); // turn: keeps what you carry upright. seat: the hand itself
   let look = '', kit = null; const a = V(), b = V(), q = new THREE.Quaternion(), p = new THREE.Quaternion(), none = new THREE.Quaternion(), color = new THREE.Color(1, 1, 1), wristOf = (c) => wrists.find((w) => w.of?.c === c && w.of.fist.visible);
   // The turn that stands a leaning hand up straight, or as far as EASY goes. b: where the fingers point; above level, you are tipping it back.
   const upright = (w) => { w.of.fist.getWorldQuaternion(q); a.set(0, 0, -1).applyQuaternion(q); const lean = a.angleTo(UP), ease = EASY * (1 - THREE.MathUtils.smoothstep(b.set(0, -1, 0).applyQuaternion(q).y, 0, .3)); if (lean < 1e-3) return p.identity(); p.setFromUnitVectors(a, UP); if (lean > ease) p.slerp(none, 1 - ease / lean); return p.premultiply(q.clone().invert()).multiply(q); };
+  const held = new THREE.Group(), shell = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true })), to = V(), x = V(), y = V(), z = V(), way = V(), mid = V(), m = new THREE.Matrix4(); let pace = 0, body = null; held.name = 'game controller'; held.visible = false; shell.frustumCulled = false; held.add(shell);
+  function playing(on, { rig, camera, high, tone, seen }, dt) { // every frame. high: your eyes above the floor. seen: the hands the headset can see. All of it in rig's own measures, so nothing shakes when you move about
+    if (!on || !kit) { held.visible = false; return false; } if (held.parent !== rig) { shell.geometry = gamepad(); rig.add(held); } for (const p of kit.pads) if (p.parent !== held) { p.frustumCulled = false; held.add(p); }
+    const fresh = !held.visible, eyes = camera.position; way.set(0, 0, -1).applyQuaternion(camera.quaternion); if (Math.hypot(way.x, way.z) < .3) way.set(0, way.y > 0 ? -1 : 1, 0).applyQuaternion(camera.quaternion); flat(way); // looking straight up or down, the top of your head says which way you face
+    if (fresh || !body) body = way.clone(); else { const off = body.angleTo(way); if (off > .5) flat(body.lerp(way, Math.min(1, dt * 2.5 * (off - .5)))); } // your lap turns only when you look well to the side
+    const [r, l] = wrists.map((w) => (w.of && seen(w.of) ? w.of.fist.position : null)), both = r && l && r.distanceTo(l) < APART && mid.copy(r).add(l).multiplyScalar(.5).distanceTo(eyes) < .85 && mid.y < eyes.y - .08 && a.copy(mid).sub(eyes).dot(way) > .05;
+    x.crossVectors(body, UP); if (both) { to.copy(mid); if (a.copy(r).sub(l).normalize().dot(x) > .4) x.copy(a).setY(a.y * .6).normalize(); to.addScaledVector(body, .025).setY(Math.max(to.y, eyes.y - .42)); } else to.copy(eyes).addScaledVector(body, LAP.out).setY(eyes.y - Math.min(LAP.down, Math.max(.16, high - .5)));
+    y.copy(eyes).sub(to).normalize().multiplyScalar(TILT).addScaledVector(UP, 1 - TILT); y.addScaledVector(x, -y.dot(x)).normalize(); z.crossVectors(x, y); q.setFromRotationMatrix(m.makeBasis(x, y, z));
+    pace += ((both ? 14 : 5) - pace) * Math.min(1, dt * 3); const k = fresh ? 1 : 1 - Math.exp(-dt * pace); held.position.lerp(to, k); held.quaternion.slerp(q, k); color.lerp(tone, fresh ? 1 : Math.min(1, dt * 3)); kit.mat.color.copy(color); shell.material.color.copy(color); held.visible = true; return true;
+  }
   return {
+    held, playing,
     wrists, get look() { return look; },
     async wear(who) { if (who === look) return; look = who; const next = await pair(who); if (look !== who) { next.dispose(); return; } kit?.dispose(); kit = next; kit.mat.color.copy(color); kit.hands.forEach((h, i) => { for (const m of h.children) m.visible = false; wrists[i].seat.add(h); }); },
     join(h) { const w = wrists[h.src.handedness === 'left' ? 1 : 0]; for (const o of wrists) if (o.of === h && o !== w) o.of = null; w.of = h; h.fist.add(w.turn); }, // which of the headset's two is the left one can change
@@ -23,7 +39,7 @@ export function myHands() {
       const w = wrists.find((o) => o.of === h); if (!w) return; if (h.fist.visible) w.turn.quaternion.slerp(full ? upright(w) : h.src?.hand ? none : LAX, 1 - Math.exp(-dt * 16));
       if (!kit) return; color.lerp(tone, Math.min(1, dt * 3)); kit.mat.color.copy(color); for (const m of kit.hands[wrists.indexOf(w)].children) m.visible = shown && m.name === (shut ? 'hold' : 'open');
     },
-    hide() { for (const h of kit?.hands || []) for (const m of h.children) m.visible = false; }, // for a moment, while the room's reflections are taken
+    hide() { held.visible = false; for (const h of kit?.hands || []) for (const m of h.children) m.visible = false; }, // for a moment, while the room's reflections are taken
     palm(c, v) { const w = wristOf(c); if (!w) return false; w.seat.updateWorldMatrix(true, false); w.seat.localToWorld(v.copy(CURL)); return true; },
     take(c, t) {
       const w = wristOf(c); if (!w) return false; const i = wrists.indexOf(w), cup = t.kind === 'drink'; w.turn.quaternion.copy(upright(w)); w.seat.add(t.g);

@@ -459,8 +459,12 @@ const LOW = .38; // bare hands this far under your eyes, sitting with the Mac on
 function typing(h) { h.c.getWorldPosition(head); if (realDesk.over(head)) return true; const y = head.y; return working() && !!seat && !seat.end && camera.getWorldPosition(head).y - y > LOW; }
 const lights = { mine: {}, theirs: {} }; // the light on somebody, looked up ten times a second and when the room or its lighting changes
 function lightOn(who, p, dt) { const l = lights[who]; if (!((l.left -= dt) > 0) || l.room !== room || l.mood !== room.mood) Object.assign(l, { left: .1, room, mood: room.mood, color: room.tone(p) }); return l.color; }
+let gaming = false; // both hands are on the game controller
+function play(dt) { // every frame. A headset controller that has been put down, and one that lies beside you while you play on a Bluetooth one, are not in your hands
+  gaming = mine.playing(!!tele?.playing && room === places.rec && hands.every((h) => held !== h.c && !things.of(h.c)), { rig, camera, high: rig.position.y + camera.position.y - room.group.position.y, tone: lightOn('mine', camera.getWorldPosition(head).setY(head.y - .35), dt), seen: (h) => !!h.src && h.fist.visible && (!!h.src.hand || (!asleep(h) && tele.handsFree)) }, dt);
+}
 function dress(h, dt) { // the hand you see. It makes way for your real ones in the window in the desk, and for the Mac when its controller has been put down
-  const full = held === h.c || !!things.of(h.c), away = !full && (h.doze || (asleep(h) && working()) || (realDesk.open && (h.typing || realDesk.over(h.fist.getWorldPosition(head))))); mine.pose(h, { shut: shut(h), shown: !away, full: !!things.of(h.c), tone: lightOn('mine', camera.getWorldPosition(head).setY(head.y - .35), dt) }, dt);
+  const full = held === h.c || !!things.of(h.c), away = !full && (gaming || h.doze || (asleep(h) && working()) || (realDesk.open && (h.typing || realDesk.over(h.fist.getWorldPosition(head))))); mine.pose(h, { shut: shut(h), shown: !away, full: !!things.of(h.c), tone: lightOn('mine', camera.getWorldPosition(head).setY(head.y - .35), dt) }, dt);
 }
 const aimAt = (h) => { h.c.updateWorldMatrix(true, false); ray.setFromXRController(h.c); return find(ray)?.kind; };
 function aim(h) {
@@ -513,7 +517,7 @@ export function frame(t) {
   const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t; if (!room) return;
   for (const j of jobs) { j.t = riding?.skip && j.ride ? 1 : Math.min(1, j.t + dt * 1000 / j.ms); j.f(j.t); if (j.t === 1) { jobs.delete(j); j.ok(); } }
   if (renderer.xr.isPresenting) {
-    if (fresh && camera.position.y > .3) { fresh = false; if (fly.swims) { const y = rig.position.y + EYE; lift(y); } else if (seat?.end) lie(seat.lie, seat.end); else if (seat) sit(seat); if (realDesk.on) realDesk.settled(); } realDesk.tick(); sticks(dt); stay(dt); settle(); for (const h of hands) { lull(h, dt); drowse(h); aim(h); dress(h, dt); } show(hands.map((h) => h.found)); const to = hands.find((h) => h.arc)?.arc.to; if (to) { mark.visible = true; mark.position.set(to.x, to.y, to.z); }
+    if (fresh && camera.position.y > .3) { fresh = false; if (fly.swims) { const y = rig.position.y + EYE; lift(y); } else if (seat?.end) lie(seat.lie, seat.end); else if (seat) sit(seat); if (realDesk.on) realDesk.settled(); } realDesk.tick(); sticks(dt); stay(dt); settle(); play(dt); for (const h of hands) { lull(h, dt); drowse(h); aim(h); dress(h, dt); } show(hands.map((h) => h.found)); const to = hands.find((h) => h.arc)?.arc.to; if (to) { mark.visible = true; mark.position.set(to.x, to.y, to.z); }
   }
   else {
     const k = (a) => (keys.has(a) ? 1 : 0); yaw += (k('tl') - k('tr')) * 1.6 * dt; if (sheet && !held && keys.size) putBack(); if (close && keys.size) putAway(); if (fly.on) fly.tick(dt, { ahead: k('f') - k('b'), side: k('r') - k('l') }); else if (!busy) glide(k('r') - k('l'), k('f') - k('b'), (room.name === 'island' ? 2.6 : 2) * dt);
@@ -547,7 +551,7 @@ function draw() {
 
 // An error in the middle of a picture would stop all the ones after it, and in a headset that is a view that hangs still for good. So it is written down, the room is drawn anyway, and the next picture gets its turn.
 let porch = null; // where you wait if this was opened from its icon on the headset
-const speed = speedometer({ renderer, camera, where: () => room?.name, session: () => renderer.xr.getSession() }); renderer.xr.addEventListener('sessionstart', speed.pause); renderer.xr.addEventListener('sessionend', speed.pause);
+const speed = speedometer({ renderer, camera, where: () => room?.name, session: () => renderer.xr.getSession() }); renderer.xr.addEventListener('sessionstart', speed.pause); renderer.xr.addEventListener('sessionend', speed.pause); renderer.xr.addEventListener('sessionend', mine.hide);
 function every(t) { if (porch?.waiting) { porch.draw(); return; } const from = performance.now(); try { frame(t); } catch (e) { speed.trouble(e); try { renderer.render(scene, camera); } catch { /* the next one, then */ } } speed.tick(performance.now() - from); }
 renderer.domElement.addEventListener('webglcontextlost', () => { speed.trouble('the graphics chip gave up'); say('The headset ran out of room for the pictures. Refresh the page to go on.'); }); // their canvases are gone by then (src/lean.js), so they have to be painted again
 

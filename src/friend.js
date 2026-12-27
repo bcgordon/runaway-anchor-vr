@@ -29,15 +29,15 @@ const shape = (get, { pos, col, slot, light }, paints) => {
 
 // Only somebody's hands, right then left: your own, which you see whether or not anyone is with you (src/hands.js).
 export async function pair(look) {
-  const { kit, get, paints } = await open(look), mat = new THREE.MeshBasicMaterial({ vertexColors: true }), hands = ['right', 'left'].map((side) => { const g = new THREE.Group(); g.name = `${side} hand`; for (const how of ['open', 'hold']) { const m = new THREE.Mesh(shape(get, kit[`${side} ${how} plain`], paints), mat); m.name = how; g.add(m); } return g; });
-  return { hands, mat, dispose() { for (const g of hands) { g.removeFromParent(); for (const m of g.children) m.geometry.dispose(); } mat.dispose(); } };
+  const { kit, get, paints } = await open(look), mat = new THREE.MeshBasicMaterial({ vertexColors: true }), hands = ['right', 'left'].map((side) => { const g = new THREE.Group(); g.name = `${side} hand`; for (const how of ['open', 'hold']) { const m = new THREE.Mesh(shape(get, kit[`${side} ${how} plain`], paints), mat); m.name = how; g.add(m); } return g; }), pads = ['right', 'left'].map((side) => new THREE.Mesh(shape(get, kit[`${side} pad plain`], paints), mat)); // pads: closed round a game controller, in its own space (src/gamepad.js)
+  return { hands, pads, mat, dispose() { for (const m of pads) { m.removeFromParent(); m.geometry.dispose(); } for (const g of hands) { g.removeFromParent(); for (const m of g.children) m.geometry.dispose(); } mat.dispose(); } };
 }
 
 export async function person(look, env) {
   const { kit, get, paints } = await open(look);
   const group = new THREE.Group(), head = new THREE.Group(), chest = new THREE.Group(), hands = [new THREE.Group(), new THREE.Group()], move = { value: new THREE.Vector2() }, mats = [], own = []; group.name = `person ${look}`; group.add(head, chest, ...hands);
   const made = {}; for (const k of Object.keys(kit)) {
-    if (k === 'window') continue; const [part, a, b] = k.split(' '), brass = (b || a) === 'brass', side = { right: 0, left: 1 }[part], { move: shift } = kit[k], g = shape(get, kit[k], paints); own.push(g); if (brass) g.computeVertexNormals();
+    if (k === 'window' || k.includes(' pad ')) continue; const [part, a, b] = k.split(' '), brass = (b || a) === 'brass', side = { right: 0, left: 1 }[part], { move: shift } = kit[k], g = shape(get, kit[k], paints); own.push(g); if (brass) g.computeVertexNormals();
     const m = new THREE.MeshBasicMaterial({ vertexColors: true, ...(brass && env && { envMap: env, combine: THREE.MixOperation, reflectivity: .2 }) }); mats.push(m);
     if (shift) { g.setAttribute('shift', new THREE.BufferAttribute(Float32Array.from(get(Uint8Array, shift), (v) => v / 1e4), 2)); m.onBeforeCompile = (s) => { s.uniforms.uMove = move; s.vertexShader = s.vertexShader.replace('void main() {', 'attribute vec2 shift;\nuniform vec2 uMove;\nvoid main() {').replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed.y -= dot(shift, uMove);'); }; m.customProgramCacheKey = () => 'person'; } // the mouth and the eyelids
     const mesh = new THREE.Mesh(g, m); made[k] = mesh; (part === 'head' ? head : part === 'chest' ? chest : hands[side]).add(mesh);
