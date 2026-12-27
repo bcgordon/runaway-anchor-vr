@@ -1,4 +1,4 @@
-// How two computers find each other: the office computer and a Mac, or you and a friend in the lobby. Both know a short code; everything else comes from it.
+// How two computers find each other: the office computer and a Mac, the lantern in the den and a Mac, or you and a friend in the lobby. Both know a short code; everything else comes from it.
 // To start, the two swap one offer and one answer. A free public service, PeerJS, passes those along, in its own standard form:
 // its server hangs up on anything else. It can read them (how to reach each side, not the code), so once connected the two
 // prove to each other that they know the code, over their own encrypted connection. Nothing private is sent before that.
@@ -14,6 +14,7 @@ export const routes = (sdp) => [...new Set([...sdp.matchAll(/^a=candidate:.* typ
 // Slow on purpose, so nobody can work back from the names to the code.
 const hex = (bits) => [...new Uint8Array(bits)].map((n) => n.toString(16).padStart(2, '0')).join('');
 const OFFICE = { salt: 'the runaway anchor office', sides: ['office', 'mac'] }; // the two ends: the first answers, the second makes the offers
+export const TEXTS = { salt: 'the runaway anchor text lamp', sides: ['mac', 'den'] }; // the lantern in the den, and the helper on the Mac that it asks (textlamp/)
 async function derive(code, { salt, sides: [a, b] }) {
   const raw = await crypto.subtle.importKey('raw', utf(code), 'PBKDF2', false, ['deriveBits']), bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: utf(salt), iterations: 600000 }, raw, 768)), part = (from, to) => hex(bits.slice(from, to));
   return { key: await crypto.subtle.importKey('raw', bits.slice(0, 32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']), [a]: `ra${part(32, 48)}`, [b]: `ra${part(48, 64)}`, token: { [a]: part(64, 80), [b]: part(80, 96) } };
