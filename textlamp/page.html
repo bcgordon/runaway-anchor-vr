@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Text Lamp</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 28px 32px; background: #1e3f5c; color: #fbf6ec; font: 16px/1.5 -apple-system, 'Helvetica Neue', Arial, sans-serif; cursor: default; }
+h1 { font-size: 26px; line-height: 1.2; margin: 0 0 8px; }
+p { margin: 0 0 12px; }
+label { display: block; font-weight: 700; margin: 20px 0 6px; }
+input { width: 100%; font: 800 32px -apple-system, sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 8px 14px; border: 2px solid #f0d396; border-radius: 6px; background: #14293b; color: #f0d396; }
+button { font: 700 17px -apple-system, sans-serif; min-height: 44px; margin: 14px 8px 0 0; padding: 6px 20px; border: 0; border-radius: 6px; background: #f0d396; color: #1e3f5c; }
+button.plain { background: #2f5575; color: #fbf6ec; }
+button:disabled, input:disabled { opacity: .55; }
+input:focus-visible, button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.row { border-top: 2px solid #3d5f7d; padding-top: 14px; margin-top: 20px; }
+.row b::before { content: ''; display: inline-block; width: 11px; height: 11px; border-radius: 50%; background: #c8442b; margin-right: 9px; }
+.row.good b::before { background: #52ff86; }
+.small { font-size: 14px; color: #cfd9e1; }
+[hidden] { display: none; }
+</style>
+</head>
+<body>
+  <h1>Text Lamp</h1>
+  <p>Lights the green lantern in the den when a text message reaches this Mac.</p>
+  <form id="form">
+    <label for="code">Code</label>
+    <input id="code" autocomplete="off" spellcheck="false" maxlength="12" placeholder="XXXX-XXXX">
+    <button id="start">Start</button>
+    <button id="forget" type="button" class="plain" hidden>Use another code</button>
+  </form>
+  <div class="row" id="lamp"><b>The lantern</b><p id="lampsays" role="status">Press the green lantern on the rug in the den, and type the code you see there.</p><button id="try" type="button" class="plain" hidden>Light it now</button></div>
+  <div class="row" id="texts"><b>Your messages</b><p id="textsays">Checking…</p><button id="allow" type="button" hidden>Open Full Disk Access</button></div>
+  <p class="row small">It sends one word, “ring”, straight to the headset, encrypted. Who a message is from and what it says never leave this Mac, and are never looked at. You can close this window. Text Lamp keeps going until you quit it.</p>
+  <script type="module" src="./page.js"></script>
+</body>
+</html>

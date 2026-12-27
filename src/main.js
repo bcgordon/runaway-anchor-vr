@@ -6,7 +6,7 @@ import sealUrl from './seal.png?inline'; import oymUrl from './oym.png?inline'; 
 import { buildPlace, openLights, fetchLights, unpacked } from './place.js'; import { NEXT, SAID } from './lamps.js'; import { PLACES } from './places/index.js';
 import { SPOT } from './room.js';
 import { card as makeCard } from './paint.js';
-import { makeDrink } from './drink.js'; import { trapdoor, LIFT } from './trapdoor.js'; import { television } from './den.js'; import { cdPlayer } from './cd.js'; import { roll } from './roll.js'; import { fridge } from './fridge.js';
+import { makeDrink } from './drink.js'; import { trapdoor, LIFT } from './trapdoor.js'; import { television } from './den.js'; import { textLamp } from './textlamp.js'; import { cdPlayer } from './cd.js'; import { roll } from './roll.js'; import { fridge } from './fridge.js';
 import { wall as makeWall } from './wall.js';
 import { music as makeMusic } from './music.js';
 import { records as makeRecords } from './records.js';
@@ -48,7 +48,7 @@ const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, .05, 18
 const EYE = 1.62, SEATED = .77; // eye height standing, and from the top of a seat to the eyes of whoever is sitting on it
 let eye = EYE, seat = null, sunk = 0, fresh = false, yaw = 0, pitch = -.03;
 
-let images, room = null, bar, card, served = null, held = null, sheet = null, close = null, wall = null, music = null, records = null, deck = null, computer = null, hidden = null, tele = null, cds = null, piano = null, table = null; // table: the Mac at the captain's table in the bar. piano: the one that plays by itself, in the Music Room. tele, cds: the television and the CD stereo in the den. hidden: the room behind the office clock, and what it turns into. room: the place you are in. served: the drink last ordered. sheet: the little menu being read, if any. close: the otter being looked at, on a screen
+let images, room = null, bar, card, served = null, held = null, sheet = null, close = null, wall = null, music = null, records = null, deck = null, computer = null, hidden = null, tele = null, cds = null, piano = null, table = null, texts = null; // texts: the lantern in the den that lights up when a text comes. table: the Mac at the captain's table in the bar. piano: the one that plays by itself, in the Music Room. tele, cds: the television and the CD stereo in the den. hidden: the room behind the office clock, and what it turns into. room: the place you are in. served: the drink last ordered. sheet: the little menu being read, if any. close: the otter being looked at, on a screen
 const places = {}, ray = new THREE.Raycaster();
 const solid = () => new THREE.MeshBasicMaterial({ visible: false });
 
@@ -159,7 +159,7 @@ export function act(f, hand) {
   if (f.kind === 'lever' && ![...jobs].some((j) => j.dial)) room.setting.press();
   if (f.kind === 'cheer') holiday(!room.cheer.on);
   if (f.kind === 'bin') clearAway();
-  if (f.kind === 'lamp') { if (f.u.wire) pressLamp(room, f.u.wire); else reading(room); }
+  if (f.kind === 'lamp') { if (f.u.press) f.u.press(); else if (f.u.wire) pressLamp(room, f.u.wire); else reading(room); }
   if (f.kind === 'menu') { const at = f.u.drink, reading = f.h.object === sheet && !held; if (reading) putBack(); serve(f.row.drink, at ? new THREE.Vector3(...at) : SPOT, f.u.ry); if (reading) lookAtDrink(); }
   if (f.kind === 'floor') jump(f.h.point);
   if (f.kind === 'stool' && takeSeat(f.u.stool)) { if (seat.lie) say(seat.bed ? 'Press the pillows to lie down.' : 'Press a pillow or an arm of the couch to lie down.'); }
@@ -346,7 +346,7 @@ function afloat(side, them) { // just over the hatch, looking out over the glass
 function arrive(name, at, { side = 0, join = false } = {}) { // swap what is on show, while it is dark. side: which of two people who came together you are. join: go to where your friend is
   const from = room; if (room) room.group.visible = false; room = places[name] || makePlace(name); if (from?.secret) secretAt(from, 0); if (from?.trap) trapAt(from, 0); if (from === places.rec) tele?.pause(); if (room.pieces.shut || room.def.secret) stand(room, null); room.group.visible = true; scene.background.set({ ride: 0x124a5e, burrow: 0x140c07, dive: 0x1c8088 }[name] ?? 0x07161d); hidden?.enter(name); if (room.secret) secretAt(room, (room.def.secret.ajar ? ajar : at === room.def.secret.to) ? 1 : 0); if (room.trap) trapAt(room, at === room.def.trap.to ? 1 : 0); if (room.gate) { room.gate.at++; room.gate.moving = false; setGate(room, 0); } outdoors();
   let [x, z, face] = room.spots[at] || room.spots.start; const them = withMe(); eye = EYE; if (room.def.feet) room.def.feet.y = join && them ? them.f : room.def.under(x, z, 99); if (moving(name)) x += side * .27; else if (fly.swims) { /* see below */ } else if (join && them) { const [a, , b] = them.h, p = aside(a, b, a, b); if (p) { [x, z] = p; face = Math.atan2(x - a, z - b); } } else if (side > 0) [x, z] = aside(x, z, x, z) || [x, z]; else [x, z] = clear(x, z); things.moved(room); if (name !== 'bar') putCard(false); pitch = -.03; camera.position.y = renderer.xr.isPresenting ? camera.position.y : EYE; if (fly.swims) afloat(side, join && them); else goTo(x, z, face); mark.visible = frameLines.visible = glowRow.visible = false; mouse = null;
-  music?.move(name); computer?.moved(name); if (name !== 'bar') wall?.away(); if (name === 'bar' || name === 'rec') wall?.wear(room.roll?.screens);
+  music?.move(name); computer?.moved(name); texts?.moved(name); if (name !== 'bar') wall?.away(); if (name === 'bar' || name === 'rec') wall?.wear(room.roll?.screens);
   holidayOver(); $('tunes').hidden = name !== 'pit'; $('game').hidden = name !== 'rec'; $('lights').hidden = !room.setMood; if (room.setMood) $('lights').textContent = `Lights: ${room.moodNames[room.mood]}`;
   document.querySelectorAll('#places button').forEach((b) => b.toggleAttribute('aria-current', b.dataset.to === name));
 }
@@ -535,7 +535,7 @@ export function frame(t) {
   table?.tick(dt);
   if (room.secret?.open) { const q = places[room.def.secret.to], s = room.secret; if (!calm.matches) for (const f of q.tick) f(t / 1000); if (!s.moving && !busy && !room.def.secret.ajar) { camera.getWorldPosition(head); s.left = Math.hypot(head.x - s.way.position.x, head.z - s.way.position.z) > 2.6 ? s.left + dt : 0; if (s.left > 20) shutSecret(room); } } // left open and walked away from, it closes itself
   if (room.trap?.open) { const t = room.trap; if (!t.moving && !busy) { camera.getWorldPosition(head); t.left = Math.hypot(head.x - t.hole.x, head.z - t.hole.z) > 2.6 ? t.left + dt : 0; if (t.left > 20) shutTrap(room); } } room.trap?.tick(); room.fridge?.tick();
-  if (room === places.rec) { tele?.tick(); cds?.tick(dt); }
+  if (room === places.rec) { tele?.tick(); cds?.tick(dt); texts?.tick(t); }
   if (room === places.pit && records) { camera.getWorldPosition(head); records.tick(t, dt, head); }
   if (room === places.office) { deck?.tick(dt); piano?.tick(dt); } else piano?.away();
   wind(fly.on && !fly.swims ? Math.min(1, fly.speed / 14) : 0); dip(room.name === 'dive' && !busy ? Math.min(1, fly.speed / 5) : null); company(dt); draw();
@@ -615,6 +615,7 @@ function makePlace(name) {
   if (p.def.fridge) p.fridge = fridge(p, { say, over, calm, things, held: (t) => [...hands.map((h) => h.c), camera].some((c) => things.of(c) === t) });
   if (p.def.roll) p.roll = roll(p, { say, over, calm, tele: () => tele, away: () => wall?.away(), near: ([a, b, c, d]) => { if (room !== p) return false; const h = camera.getWorldPosition(head); return h.x > a - .2 && h.x < c + .2 && h.z > b - .2 && h.z < d + .35; }, shown: (down) => { if (down) wall?.begin(); tele?.glass.material.color.setScalar(down ? .06 : 1); } }); // the television goes dark behind it
   if (name === 'rec') tele = television(p, { say, camera, session: () => renderer.xr.getSession(), flat: () => !renderer.xr.isPresenting, quiet: () => { music?.quiet(); wall?.away(); }, choose: chooseGame, begun() { keys.clear(); for (const h of hands) h.arc = null; mark.visible = false; if (fly.on) fly.land(); } });
+  if (name === 'rec') texts = textLamp(p, { say, camera, still: () => calm.matches });
   if (p.def.hatch) fitHatch(p);
   for (const { p: at, size, ry, to } of p.def.ladders || []) { const m = put(new THREE.BoxGeometry(...size), 'ladder', { to, size: new THREE.Vector3(...size) }); m.position.set(...at); m.rotation.y = ry; }
   if (p.def.book) podium = makeStand(p, friends, yours, { near: () => !!withMe(), joinThem });
@@ -657,6 +658,6 @@ async function start() {
   const last = async () => { await openHidden(); for (const name of ['rec', 'dive']) if (!places[name]) { await wait(60); makePlace(name); } }; if (await Promise.race([far, wait(8000)])) await last(); if (late && places[asked] && room.name === first) travel(asked); await setupVR(); far.then((ok) => { if (ok && !renderer.xr.isPresenting) last(); }); // the room behind the clock comes last. On a slow line nobody is kept waiting for it
 }
 setInterval(() => { if (!busy) holidayOver(); }, 60000);
-export const app = { get porch() { return porch; }, pressLamp, fly, speed, every, get hidden() { return hidden; }, pour, yours, holiday, holidayOver, secretAt, useSecret, shutSecret, useGate, get ajar() { return ajar; }, set ajar(v) { ajar = v; }, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, lie, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get piano() { return piano; }, get tele() { return tele; }, get cds() { return cds; }, trapAt, useTrap, shutTrap, get computer() { return computer; }, get table() { return table; }, realDesk, friends, shares, get duet() { return duet; }, get matinee() { return matinee; }, joinThem, takeSeat, get podium() { return podium; }, get other() { return other; }, rest, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
+export const app = { get porch() { return porch; }, pressLamp, fly, speed, every, get hidden() { return hidden; }, pour, yours, holiday, holidayOver, secretAt, useSecret, shutSecret, useGate, get ajar() { return ajar; }, set ajar(v) { ajar = v; }, renderer, scene, camera, rig, hands, mine, serve, goTo, travel, show: (n) => arrive(n, 'start'), places, get hits() { return room.hits; }, get busy() { return busy; }, get riding() { return riding; }, look: (y, p, e) => { yaw = y; pitch = p; if (e) camera.position.y = eye = e; }, get room() { return room; }, things, sit, lie, get seat() { return seat; }, get served() { return served; }, get card() { return card; }, get deck() { return deck; }, get piano() { return piano; }, get tele() { return tele; }, get cds() { return cds; }, get texts() { return texts; }, trapAt, useTrap, shutTrap, get computer() { return computer; }, get table() { return table; }, realDesk, friends, shares, get duet() { return duet; }, get matinee() { return matinee; }, joinThem, takeSeat, get podium() { return podium; }, get other() { return other; }, rest, get held() { return held; }, get sheet() { return sheet; }, get wall() { return wall; }, get music() { return music; }, get records() { return records; } };
 if (import.meta.env.DEV) window.bar = { app, frame, canStand, unpacked, THREE };
 start().catch((e) => { console.error(e); const why = document.createElement('small'); why.textContent = String(e?.message || e).slice(0, 120); $('loading').replaceChildren('The island did not load. Refresh to try again.', why); }); // why: a headset has no console to look in, so the reason is on the page for whoever is asked to help
