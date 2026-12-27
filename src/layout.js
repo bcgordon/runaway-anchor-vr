@@ -47,6 +47,7 @@ export const MOODS = moods({
   late: { lamps: .12, sea: .95, rays: .4 },
   last: { lamps: .07, pool: .55, house: .02, sea: .03, print: .24 }, // print: how bright the signs and menus are
   blue: { lamps: .16, pool: .34, house: .8, sea: .2, rays: .3, print: .4, fill: [.014, .017, .034] },
+  movie: { lamps: .03, pool: .05, house: .06, sea: .03, print: .1, screen: .4 }, // screen: the big one, with its buttons, where it isn't as bright as the signs
 });
 export const LANTERNS = [[-2.45, 3.0, 2.95], [2.5, 3.0, 1.35]];
 
@@ -64,7 +65,7 @@ function pierced(w, h, hx, hy, r, rings = 7) {
 
 export function layout(mood = 'whiskey') {
   const b = new Baker(), power = MOODS[mood], lamp = b.lamp, house = power.house ?? 1; b.hue = power.hue; b.lamp = (x, y, z, c, p, o) => lamp.call(b, x, y, z, c, p * (o?.pool && power.pool || power.lamps) * (o?.house ? house : 1), o); // house: the big lights, which go off at last call. pool: the low lamps over the bar and tables, which stay on
-  { const add = b.add, tint = (c, o) => (power.water && o.mat === 'ghost' && !o.lit ? new THREE.Color(c).multiply(new THREE.Color(...power.water)) : c); b.add = (g, c, o = {}) => add.call(b, g, tint(c, o), o.emit && !o.sea ? { ...o, emit: o.emit * (o.mat === 'ghost' && !o.lit ? power.sea : (.35 + .65 * power.lamps) * (o.house ? house : 1)) } : o); } // sea: already set for the mood. lit: a stand-in for a lamp, not for the sea
+  { const add = b.add, tint = (c, o) => (power.water && o.mat === 'ghost' && !o.lit ? new THREE.Color(c).multiply(new THREE.Color(...power.water)) : c); b.add = (g, c, o = {}) => add.call(b, g, tint(c, o), o.emit && !o.sea ? { ...o, emit: o.emit * (o.mat === 'ghost' && !o.lit ? power.sea : (.35 + .65 * power.lamps) * (power.ember ?? 1) * (o.house ? house : 1)) } : o); } // sea: already set for the mood. lit: a stand-in for a lamp, not for the sea
   const seats = []; let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (a) => a[Math.floor(rnd() * a.length)];
   const W = { mat: 'wood' }, GW = { mat: 'gloss' }, BR = { mat: 'brass' };
   const soft = (x, y, z, w, h, d, r, c, o = {}) => b.add(new RoundedBoxGeometry(w, h, d, Math.min(w, h, d) < .06 ? 1 : 2, r), c, { ...o, at: [x, y, z, ...(o.rot || [])] });

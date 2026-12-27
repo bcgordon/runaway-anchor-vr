@@ -4,7 +4,7 @@
 export const OFF = 0, LOW = 1, FULL = 2, SAID = ['off', 'low', 'bright'], NEXT = [LOW, FULL, OFF]; // pressing goes from low to bright to off
 export const BRIGHT = 3, SHINE = 1.3; // how strong a lamp is at its brightest, where a room's `lamps` says how strong they are when low. SHINE: the same for its shade
 // How much of its brightest a low lamp is in one of the room's lightings: the light it throws, and the glow of its shade. bright: how strong it is at its brightest, if not the usual.
-export const soft = (bright = BRIGHT) => ({ lamps }) => [lamps / bright, (.2 + 1.1 * lamps) / (.2 + 1.1 * SHINE)];
+export const soft = (bright = BRIGHT) => ({ lamps, ember = 1 }) => [lamps / bright, (.2 + 1.1 * lamps) * ember / (.2 + 1.1 * SHINE)];
 
 // A file: how many corners it lights and how many are its own shade, what 255 stands for, then which corners (each as steps from the last), then three bytes for each.
 function open(file) {

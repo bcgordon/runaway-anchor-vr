@@ -98,7 +98,7 @@ export function cheer(place) {
     g.setAttribute('color', new THREE.BufferAttribute(out, 3)); spill.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, depthFunc: THREE.LessEqualDepth })));
   }
   const colours = BULBS.map((c, k) => { const lit = new THREE.Color(c).lerp(new THREE.Color(0xffffff), .03), core = new THREE.Mesh(mergeGeometries(bulbs[k]), new THREE.MeshBasicMaterial({ color: lit })), pool = new THREE.Mesh(mergeGeometries(halos[k]), new THREE.MeshBasicMaterial({ map: glowing(), color: c, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false })); pool.renderOrder = 2; root.add(core, pool); return { core, pool, lit }; });
-  place.tick.push((t) => { if (!me.on) return; colours.forEach(({ core, pool, lit }, k) => { const s = .86 + .14 * Math.sin(t * .9 + k * 2.1); core.material.color.copy(lit).multiplyScalar(s); pool.material.opacity = .5 * s; }); }); // a slow, small change, one colour after another
+  place.tick.push((t) => { board.material.color.setScalar(place.plate ?? 1); if (!me.on) return; colours.forEach(({ core, pool, lit }, k) => { const s = (.86 + .14 * Math.sin(t * .9 + k * 2.1)) * (place.plate ?? 1); core.material.color.copy(lit).multiplyScalar(s); pool.material.opacity = .5 * s; }); }); // a slow, small change, one colour after another
 
   // The switch, on the wall by the lighting dial. It works the lights and decorations in all three rooms.
   const plate = new THREE.Group(), W = .22, Hh = .11, [c, g] = canvas(660, 330), face = texture(c), board = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh), new THREE.MeshBasicMaterial({ map: face })); place.group.add(plate);
