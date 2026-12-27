@@ -8,11 +8,12 @@ const CAN = ['music', 'film'], SHARED = new Set(['room', 'ride', 'tune', 'turn',
 const stereo = ({ type, sdp }) => ({ type, sdp: sdp.replace(/(a=fmtp:\d+ .*useinbandfec=1)/g, `$1;stereo=1;sprop-stereo=1;maxaveragebitrate=${MUSIC}`) }); // a call is in mono unless you ask
 
 // status: idle, open (an invitation is out), knocking (as a guest), joining, here, lost (it keeps trying)
-// changed: something to show. arrived, left: the friend, and their voice. pose: called for where you are.
-export function meet({ told, changed, ring, arrived, line: heardLine, left, pose, look, own, dressed, inHeadset }) {
+// changed: something to show. arrived, left: the friend, and their voice. met: the two of you have just met, which coming back after losing touch, or after a refresh, is not. pose: called for where you are.
+export function meet({ told, changed, ring, arrived, met, line: heardLine, left, pose, look, own, dressed, inHeadset }) {
   const me = (() => { const make = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, '0')).join(''); try { const k = 'runaway-anchor-guest', s = sessionStorage.getItem(k) || make(); sessionStorage.setItem(k, s); return s; } catch { return make(); } })(); // the same after a refresh, so you are still you
   // conn: the friend's connection, or as a guest your own. callers: as a host, everyone who has reached you, let in or not. since: when this status began
-  let role = '', status = 'idle', code = '', line = null, conn = null, talk = 0, tries = 0, friend = null, knock = null, note = '', muted = false, mic = null, micNote = '', since = 0, last = null, clock = 0, music = null; const no = new Set(), callers = new Map();
+  // news: they have only now been let in. before: who was let in last on this invitation
+  let role = '', status = 'idle', code = '', line = null, conn = null, talk = 0, tries = 0, friend = null, knock = null, note = '', muted = false, mic = null, micNote = '', since = 0, last = null, clock = 0, music = null, news = false, before = ''; const no = new Set(), callers = new Map();
   const M = {
     get role() { return role; }, get look() { return own() || (role === 'guest' ? look('guest', me) : look('host')); }, get status() { return status; }, get code() { return code; }, get friend() { return friend; }, get knock() { return knock; }, get note() { return note; }, get micNote() { return micNote; }, get muted() { return muted; }, get mic() { return !!mic; }, get last() { return last; }, get name() { return myName.get(); }, get quietFor() { return last ? performance.now() - last.at : 1e9; },
     relook() { if (status === 'here') say(conn, { type: 'look', look: M.look }); }, // you chose another look while they are with you
@@ -21,7 +22,7 @@ export function meet({ told, changed, ring, arrived, line: heardLine, left, pose
     rename(s) { myName.set(clean(s)); },
     async invite() { if (role) return; begin('host'); code = newCode(LONG); note = ''; set('open'); listen(); talk = setInterval(beat, 3000); await M.askAgain(); },
     async join(c) { c = tidy(c, LONG); if (role || !whole(c, LONG)) return false; begin('guest'); code = c; note = 'Knocking…'; set('knocking'); listen(); talk = setInterval(beat, 3000); await M.askAgain(); return true; },
-    letIn() { if (!knock) return; const c = knock; friend = { id: c.id, name: c.name, look: c.look }; knock = null; call(c); for (const o of callers.values()) if (o !== c && o.id) refuse(o, 'full'); },
+    letIn() { if (!knock) return; const c = knock; news = c.id !== before; before = c.id; friend = { id: c.id, name: c.name, look: c.look }; knock = null; call(c); for (const o of callers.values()) if (o !== c && o.id) refuse(o, 'full'); },
     turnAway() { if (!knock) return; const c = knock; no.add(c.id); knock = null; refuse(c, 'no'); next(); changed(); },
     mute() { muted = !muted; changed(); },
     leave(why = '') { bye(); end(why); },
@@ -29,7 +30,7 @@ export function meet({ told, changed, ring, arrived, line: heardLine, left, pose
     // every frame: here is whether your voice should be heard, which is only while you are in the same place
     tick(dt, here) { const t = mic?.getAudioTracks()[0]; if (t) t.enabled = here && !muted; clock += dt; if (clock < .05 || status !== 'here' || conn?.moves.readyState !== 'open') return; clock = 0; if (conn.moves.bufferedAmount < 4000) conn.moves.send(JSON.stringify({ ...pose(), m: muted || !mic ? 1 : 0 })); },
   };
-  const set = (s) => { status = s; changed(); }, begin = (r) => { role = r; muted = false; friend = knock = null; no.clear(); tries = 0; since = performance.now(); };
+  const set = (s) => { status = s; changed(); }, begin = (r) => { role = r; muted = false; friend = knock = null; no.clear(); news = false; before = ''; tries = 0; since = performance.now(); };
 
   async function askMic() {
     if (mic?.active) return; micNote = ''; const asked = await navigator.permissions?.query({ name: 'microphone' }).then((p) => p.state, () => 'prompt') ?? 'prompt';
@@ -87,7 +88,7 @@ export function meet({ told, changed, ring, arrived, line: heardLine, left, pose
   async function call(c) { // the host has said yes: now the voices, and then the movements
     if (conn && conn !== c) hang(); conn = c; set('joining'); c.pc.addTransceiver(mic?.getAudioTracks()[0] || 'audio', { direction: 'sendrecv' }); if (c.can.includes('music')) c.music = c.pc.addTransceiver('audio', { direction: 'sendrecv' }); await c.pc.setLocalDescription(stereo(await c.pc.createOffer())); say(c, { type: 'offer', sdp: c.pc.localDescription.sdp, name: M.name, look: M.look, can: CAN });
   }
-  const here = () => { tries = 0; note = ''; if (conn.can.includes('film')) conn.film ||= conn.pc.createDataChannel('film', { negotiated: true, id: 2 }); const [v, s] = conn.pc.getTransceivers(); most(v, VOICE); if (s) { most(s, MUSIC); if (music) s.sender.replaceTrack(music).catch(() => {}); } set('here'); }, most = (t, maxBitrate) => { try { const p = t.sender.getParameters(); p.encodings.forEach((e) => { e.maxBitrate = maxBitrate; }); t.sender.setParameters(p).catch(() => {}); } catch { /* then as much as the browser thinks best */ } };
+  const here = () => { tries = 0; note = ''; if (conn.can.includes('film')) conn.film ||= conn.pc.createDataChannel('film', { negotiated: true, id: 2 }); const [v, s] = conn.pc.getTransceivers(); most(v, VOICE); if (s) { most(s, MUSIC); if (music) s.sender.replaceTrack(music).catch(() => {}); } set('here'); if (news) { news = false; met(); } }, most = (t, maxBitrate) => { try { const p = t.sender.getParameters(); p.encodings.forEach((e) => { e.maxBitrate = maxBitrate; }); t.sender.setParameters(p).catch(() => {}); } catch { /* then as much as the browser thinks best */ } };
   async function heard(c, m) {
     if (SHARED.has(m.type)) { if (c === conn && status === 'here') told(m); return; }
     if (m.type === 'look' && c === conn && friend && known(m.look)) { friend.look = m.look; dressed(friend); return; }
@@ -101,7 +102,7 @@ export function meet({ told, changed, ring, arrived, line: heardLine, left, pose
     }
     if (c !== conn) return; if (m.type === 'bye') end(status === 'here' ? `${called()} left.` : 'The invitation was closed.');
     if (m.type === 'no') end('Not right now, they said. Maybe another time.'); if (m.type === 'full') end('Somebody else is already here on this invitation.');
-    if (m.type === 'wait') { friend = null; note = `Waiting for ${clean(m.name) || 'your friend'} to let you in.`; set('knocking'); }
+    if (m.type === 'wait') { friend = null; news = true; note = `Waiting for ${clean(m.name) || 'your friend'} to let you in.`; set('knocking'); }
     if (m.type === 'offer') {
       c.can = Array.isArray(m.can) ? m.can : []; friend = { id: 'host', name: clean(m.name), look: known(m.look) || 'reader' }; set('joining'); await c.pc.setRemoteDescription({ type: 'offer', sdp: m.sdp }); const [t, s] = c.pc.getTransceivers(); t.direction = 'sendrecv'; if (s) { s.direction = 'sendrecv'; c.music = s; } if (mic) await t.sender.replaceTrack(mic.getAudioTracks()[0]); await c.pc.setLocalDescription(stereo(await c.pc.createAnswer())); if (c === conn) { say(c, { type: 'answer', sdp: c.pc.localDescription.sdp }); here(); }
     }
