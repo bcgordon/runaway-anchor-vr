@@ -29,8 +29,8 @@
   "additionalTrustedOrigins": [],
   "minSdkVersion": 23,
   "signingKey": { "path": "./runaway-anchor.keystore", "alias": "anchor" },
-  "appVersion": "1.0.0",
-  "appVersionName": "1.0.0",
-  "appVersionCode": 1,
+  "appVersion": "1.0.1",
+  "appVersionName": "1.0.1",
+  "appVersionCode": 2,
   "fingerprints": [{ "name": "the key", "value": "C5:3E:D6:D8:EB:0B:2E:C8:52:A4:8A:D1:45:AB:4A:28:D3:1C:02:79:15:A9:4F:0F:11:73:2B:AF:6F:C5:CB:06" }]
 }

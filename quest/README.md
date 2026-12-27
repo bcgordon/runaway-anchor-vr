@@ -8,6 +8,9 @@ There is no page and no button. The headset waits for the site to begin VR by it
 ## The key
 The APK is signed with a key that is **not in this repository, and must never be**. Every later version has to be signed with the same one, or the headset won't install it over the old one. What the headset checks is the key's fingerprint, in `/.well-known/assetlinks.json` at the root of the domain (the repository `bcgordon.github.io`). If that file is gone, or doesn't match, the app does not open.
 
+## The icon
+The Never Tree at sunset, with the anchor from the logo in front (BC's pick): `public/icon-512.png`, and `public/icon-512-maskable.png` with more round the edge, which the headset cuts off. The headset uses the second one.
+
 ## Making it again
 Needs Node 18 or later. Bubblewrap fetches Java and Google's Android tools the first time, about 1 GB.
 1. Copy this folder somewhere outside the repository, and put `runaway-anchor.keystore` in it.
