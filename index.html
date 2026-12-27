@@ -6,6 +6,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="claude:search" content="A walk-in 3D world that starts on a desert island, at sunset or by night. There is a charter boat run aground, a campfire, a great hollow tree with houses in it and a lookout, and a hatch hidden under the sand opens on a rabbit hole and a slide that go down through the island and out into the sea, to a submarine lounge, with doors to The Runaway Anchor, a cocktail and mocktail bar where you can order from the holiday menu, and to the Own Your Media Club, a round listening room with walls of vinyl and a sunken couch. Runs in a browser, and in virtual reality on a WebXR headset.">
 <link rel="icon" href="./ra-seal.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<script>
+// Opened from its own icon on the headset (quest/README.md), there is no page and no button: the headset waits for VR to begin by itself, and only allows it right after the icon was pressed. So it is asked for here, before the rest has even been fetched, and src/porch.js takes it from there.
+// If it is refused it asks a few more times. In a browser tab none of this happens.
+var icon = {}; icon.visit = new Promise(function (ok) {
+  var xr = navigator.xr, left = 12, asking = false, began = false;
+  if (!xr || !(/[?&]app\b/.test(location.search) || /^android-app:/.test(document.referrer) || (/OculusBrowser/.test(navigator.userAgent) && 'getDigitalGoodsService' in window))) return;
+  function ask() {
+    if (asking || began || left-- <= 0) return; asking = true;
+    xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'], optionalFeatures: ['hand-tracking', 'bounded-floor'] }).then(function (s) { began = true; ok(s); }, function (e) { asking = false; icon.why = String(e); setTimeout(ask, 800); });
+  }
+  xr.addEventListener('sessiongranted', ask); addEventListener('pointerdown', function () { left = 0; }, { once: true }); // somebody is pressing things on a page after all
+  xr.isSessionSupported('immersive-vr').then(function (can) { if (can) ask(); }, function () {});
+});
+</script>
 </head>
 <body>
 <div id="view"></div>
