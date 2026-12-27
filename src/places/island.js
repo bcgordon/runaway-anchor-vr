@@ -164,7 +164,7 @@ export function island(mood = 'sunset') {
   const spot = outTree(0, .35), hatch = { p: [HATCH[0], sill, HATCH[1]], r: 1.0, poses, big: G, hinge: [HATCH[0], sill + .1, HATCH[1] - 1.08], tilt: -.3, sign: { p: [HATCH[0] - 1.7, low(HATCH[0] - 1.7, HATCH[1] - .45, true), HATCH[1] - .45], ry: -.1 }, glows: inside };
   rounds.push([HATCH[0] + 1.25, HATCH[1] - .1, .45, 9, 'shut'], [HATCH[0] + 2.2, HATCH[1] - .1, .65, 9, 'open'], [HATCH[0], HATCH[1], 1.0, 9, 'open'], [HATCH[0], HATCH[1] - 1.2, .85, 9, 'open'], [HATCH[0] - 1.7, HATCH[1] - .45, .12, 9, 'open']);
   return { ...t, ...map, plans: ['shut', 'open'], hatch, ladders, walls, seats, parts: { cover: { p: [0, 0, 0] } }, size: 33, doors: [], kind: 'sunset', glows, smoke, fall, fire: [FIRE[0], at(...FIRE), FIRE[1]],
-    lift: { ...lift, mid: spot, turn: DOOR, down: { to: 'landing', at: 'lift' } }, spots: { start: [...START, 0], lift: [...spot, DOOR + PI], hatch: [HATCH[0], HATCH[1] + 2.0, 0] },
+    lift: { ...lift, mid: spot, turn: DOOR, down: { to: 'landing', at: 'lift' } }, spots: { start: [...START, 0], guest: [START[0] + 1.25, START[1] - 1.1, .5], lift: [...spot, DOOR + PI], hatch: [HATCH[0], HATCH[1] + 2.0, 0] },
     moods: LIGHTS, near: true, dial, face: 'sunMoon', tone, sun: LIT.sun, sky: LIT.sky, exposure: 1.15, fill: LIT.fill, shine: { eye: [0, 3, 10], amount: .45 }, bake: { SHADOW: 14, RAYS: 48, CUT: .003, CELL: .4, close: [[12.6, 1.9, 7.2, .13], [home.x, home.z, 1.7, .13]] } };
 }
 
