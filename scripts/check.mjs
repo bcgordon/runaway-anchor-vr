@@ -124,6 +124,8 @@ await part('Thumbsticks', async () => {
   check("the floor inside the bar's door is clear: you can jump straight in, or to either side", d[-1] && d[0] && d[1], d);
   const s = await run(async () => { const { app } = bar, s = app.room.stools[2]; app.goTo(s.x, s.z + 1.6, 0); await T.frames(4); const h = T.head(); let to = null; for (let y = 1.6; y > .2 && to !== s; y -= .1) { await T.at('right', [h.x, 1.3, h.z], [s.x, y, s.z]); await T.stick('right', 0, -1); to = T.hand('right').arc?.to?.seat; if (to !== s) { T.hand('right').arc = null; await T.stick('right', 0, 0); app.goTo(s.x, s.z + 1.6, 0); await T.frames(2); } } await T.stick('right', 0, 0); return { ok: to === s, sat: app.seat === s }; });
   check('the jump can land you in a seat', s.ok && s.sat, s);
+  const e = await run(async () => { const { app } = bar, was = app.speed.troubles.size, out = {}; for (const name of Object.keys(app.places)) { if (['ride', 'burrow', 'dive'].includes(name)) continue; app.show(name); await T.frames(4); for (const side of ['left', 'right']) { const h = T.head(); let ok = 0; for (const [x, z] of [[0, -1], [1, 0], [0, 1], [-1, 0]]) { await T.at(side, [h.x, h.y - .35, h.z], [h.x + x, h.y - .6, h.z + z]); await T.stick(side, 0, -1); if (T.hand(side).arc) ok++; T.hand(side).arc = null; await T.stick(side, 0, 0); } if (ok < 4) out[name] = [...(out[name] || []), `${side} ${ok} of 4`]; } } return { rooms: Object.keys(app.places).length, out, errors: [...app.speed.troubles.keys()].slice(was) }; });
+  check("12 o'clock aims in every room, whichever way you face", e.rooms > 12 && !Object.keys(e.out).length && !e.errors.length, e);
 });
 await part('The bar', async () => {
   const r = await run(async () => {
