@@ -1,0 +1,16 @@
+{
+  "name": "The Runaway Anchor VR",
+  "short_name": "Runaway Anchor",
+  "description": "A desert island, and a cocktail and mocktail bar under the sea. Not a game: a place to sit down.",
+  "id": "./",
+  "start_url": "./?app",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0c1c29",
+  "theme_color": "#0c1c29",
+  "icons": [
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

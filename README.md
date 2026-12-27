@@ -2,7 +2,7 @@
 
 A walk-in version of the Runaway Anchor Cocktail and Mocktail Bar for Meta Quest 3. Not a game: a place to sit down and have a look at the menu. You land on a desert island where somebody was shipwrecked, find the door hidden in the ground, and go down a rabbit hole and a slide, through the island and out into the sea, to a submarine lounge at its foot. One door leads to the bar, with the office behind it. The other leads to the Own Your Media Club listening room. There are also two hidden reading nooks, and a hidden room that turns into other places. They are not on the list of places.
 
-It runs in the Quest's own browser, so there is nothing to install. It also opens in any ordinary browser.
+It runs in the Quest's own browser, so there is nothing to install. It also opens in any ordinary browser. To have it on the Quest's app screen with its own icon, see `quest/README.md`.
 
 ## Getting around
 | | Quest 3 | Computer or phone |
@@ -180,6 +180,7 @@ The lobby submarine lies side on, seven metres out from the bar, with a walkway 
 - `src/posters.js`: the four office posters, for the letters at lettersfrombc.com. Titles and lines are BC's own published words; keep unpublished work off this wall.
 - `src/sea/`: everything alive outside the windows. `kit.js` has the shapes and the water's light, `fish.js`, `big.js` (turtle and ray), `shark.js`, `whale.js` and `reef.js` make the creatures and the coral, `life.js` says what swims where in each room, and `neighbors.js` is the bar and the listening room as you see them from the lobby, a lighter version of the ones in `src/complex.js`. The sharks are blacktip reef sharks, true to life, and they never come close. None of it is baked, so you can move a fish without working out the light again.
 - `src/paint.js`, `src/pictures.js`, `src/deep.js`: everything drawn in 2D, such as signs, record sleeves, the menu and the sea.
+- `src/porch.js`: the dark room with the seal, where you wait when the site was opened from its icon on the headset. `quest/` has what that app is made from.
 - `src/main.js`: moving, pointing, doors, the elevator, picking up, going into VR.
 
 `npm install`, then `npm run dev`. A headset only allows VR on an https address, so test there from the published page. Add `#bar`, `#pit`, `#landing`, `#office` or `#dive` to the address to start there.
