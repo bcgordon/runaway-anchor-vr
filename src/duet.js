@@ -52,7 +52,7 @@ export function duet({ friends, music, say }) {
     tick() { // every frame
       if (sink) { const v = music.guest?.on ? music.level : 0; if (sink.volume !== v) sink.volume = v; sink.muted = !v; if (v && sink.paused) sink.play().catch(() => {}); } if (friends.status !== 'here' || !friends.shares) return;
       if (!mine) { if (music.guest || !music.playing) return; mine = true; turn++; sent = null; } // you pressed play
-      const t = music.out.tap(); if (t !== track) { track = t; if (t) t.contentHint = 'music'; friends.sound(t); }
+      const t = music.out.tap(); if (t !== track) { track = t; if (t) t.contentHint = 'music'; friends.sound(t); } if (music.waiting) return; // the disc is still going in
       const at = performance.now(), m = music.song; if (!m) { if (sent) { const { at: _, ...tell } = sent; friends.send({ type: 'tune', c: turn, ...tell, on: false }); } over(); return; } // signed out of Plex
       const s = { ...now(), at }; if (sent && same(sent, s)) { if (at > late) { late = at + 250; extras(m, s); } return; } sent = s; const { at: _, ...tell } = s; friends.send({ type: 'tune', c: turn, ...tell });
     },

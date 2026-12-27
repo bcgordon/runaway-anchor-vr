@@ -6,7 +6,7 @@ import sealUrl from './seal.png?inline'; import oymUrl from './oym.png?inline'; 
 import { buildPlace, openLights, fetchLights, unpacked } from './place.js'; import { NEXT, SAID } from './lamps.js'; import { PLACES } from './places/index.js';
 import { SPOT } from './room.js';
 import { card as makeCard } from './paint.js';
-import { makeDrink } from './drink.js'; import { trapdoor, LIFT } from './trapdoor.js'; import { television } from './den.js'; import { textLamp } from './textlamp.js'; import { cdPlayer } from './cd.js'; import { roll } from './roll.js'; import { fridge } from './fridge.js';
+import { makeDrink } from './drink.js'; import { trapdoor, LIFT } from './trapdoor.js'; import { television } from './den.js'; import { textLamp } from './textlamp.js'; import { cdPlayer } from './cd.js'; import { roll } from './roll.js'; import { fridge } from './fridge.js'; import { rain } from './rainlamp.js';
 import { wall as makeWall } from './wall.js';
 import { music as makeMusic } from './music.js';
 import { records as makeRecords } from './records.js';
@@ -534,7 +534,7 @@ export function frame(t) {
   if (room === bar || room.roll?.down) { camera.getWorldPosition(head); wall?.tick(t, head); }
   table?.tick(dt);
   if (room.secret?.open) { const q = places[room.def.secret.to], s = room.secret; if (!calm.matches) for (const f of q.tick) f(t / 1000); if (!s.moving && !busy && !room.def.secret.ajar) { camera.getWorldPosition(head); s.left = Math.hypot(head.x - s.way.position.x, head.z - s.way.position.z) > 2.6 ? s.left + dt : 0; if (s.left > 20) shutSecret(room); } } // left open and walked away from, it closes itself
-  if (room.trap?.open) { const t = room.trap; if (!t.moving && !busy) { camera.getWorldPosition(head); t.left = Math.hypot(head.x - t.hole.x, head.z - t.hole.z) > 2.6 ? t.left + dt : 0; if (t.left > 20) shutTrap(room); } } room.trap?.tick(); room.fridge?.tick();
+  if (room.trap?.open) { const t = room.trap; if (!t.moving && !busy) { camera.getWorldPosition(head); t.left = Math.hypot(head.x - t.hole.x, head.z - t.hole.z) > 2.6 ? t.left + dt : 0; if (t.left > 20) shutTrap(room); } } room.trap?.tick(); room.fridge?.tick(); room.rain?.tick(dt);
   if (room === places.rec) { tele?.tick(); cds?.tick(dt); texts?.tick(t); }
   if (room === places.pit && records) { camera.getWorldPosition(head); records.tick(t, dt, head); }
   if (room === places.office) { deck?.tick(dt); piano?.tick(dt); } else piano?.away();
@@ -612,6 +612,7 @@ function makePlace(name) {
   if (p.def.secret) secretDoor(p);
   if (p.def.gate) doubleDoors(p);
   if (p.def.trap) trapHits(p);
+  if (p.def.rain) p.rain = rain(p, { still: () => calm.matches });
   if (p.def.fridge) p.fridge = fridge(p, { say, over, calm, things, held: (t) => [...hands.map((h) => h.c), camera].some((c) => things.of(c) === t) });
   if (p.def.roll) p.roll = roll(p, { say, over, calm, tele: () => tele, away: () => wall?.away(), near: ([a, b, c, d]) => { if (room !== p) return false; const h = camera.getWorldPosition(head); return h.x > a - .2 && h.x < c + .2 && h.z > b - .2 && h.z < d + .35; }, shown: (down) => { if (down) wall?.begin(); tele?.glass.material.color.setScalar(down ? .06 : 1); } }); // the television goes dark behind it
   if (name === 'rec') tele = television(p, { say, camera, session: () => renderer.xr.getSession(), flat: () => !renderer.xr.isPresenting, quiet: () => { music?.quiet(); wall?.away(); }, choose: chooseGame, begun() { keys.clear(); for (const h of hands) h.arc = null; mark.visible = false; if (fly.on) fly.land(); } });
@@ -638,7 +639,7 @@ function makePlace(name) {
   if (name === 'pit') { const menu = MENU.sections.flatMap((s) => s.drinks); [[0, 'coupe'], [2, 'rocks']].forEach(([i, glass]) => things.add(makeDrink(menu.find((q) => q.glass === glass) || menu[0], p.env), { place: p, at: p.def.drinks[i], r: .042, tall: .15 })); } // a drink left on two of the tables
   if (name === 'office') { computer = makeComputer(p, { say, keyboard: { get can() { return mixed && renderer.xr.isPresenting; }, get open() { return realDesk.open && realDesk.room === room; }, press: seeKeyboard, shut: () => realDesk.shut() } }); { const { position: m, quaternion } = p.monitor, out = new THREE.Vector3(0, 0, 1).applyQuaternion(quaternion); officeKeys = [m.x + out.x * .565, .812, m.z + out.z * .565, Math.atan2(out.x, out.z)]; realDesk.fit(...keySpot()); } if (room === p) computer.moved(name); }
   if (!table && computer && bar) table = tableMac(bar, computer, { seated: () => (room === bar ? seat : null), inBar: () => room === bar, still: () => calm.matches, shut: () => { if (realDesk.open) { realDesk.shut(); computer.draw(); } } });
-  if (!cds && music && places.rec) cds = cdPlayer(places.rec, music);
+  if (!cds && music && places.rec) cds = cdPlayer(places.rec, music, { over, still: () => calm.matches });
   if (!deck && music && places.office) { deck = makeDeck(places.office, music); piano = pianola(places.office, places.office.keys, music, { say }); }
   if (hidden.has(name) && room === p) hidden.enter(name);
   return p;

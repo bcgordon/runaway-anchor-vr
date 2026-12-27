@@ -11,7 +11,7 @@ import { openWater } from './outside.js';
 import { allRound, pastPortholes, behindAnchor, ridePast, slidePast, inHelmet, overhead, campus } from './sea/life.js';
 import { MENU } from './menu.js'; import { makeDrink } from './drink.js';
 import { honeyed } from './sea/honey.js'; import { panes } from './bow.js';
-import * as slabs from './worlds/surfaces.js'; import * as rec from './recpics.js'; import { compactDisc } from './cd.js'; import { liquorLabels } from './liquorpics.js';
+import * as slabs from './worlds/surfaces.js'; import * as rec from './recpics.js'; import { liquorLabels } from './liquorpics.js';
 import { lookout } from './sea/lookout.js';
 import { lightAt } from './lightat.js'; import { withLamps, LOW } from './lamps.js'; import * as tiffany from './tiffany.js';
 import { thinned, tiled } from './thin.js'; import { openWater as openSea, tidal, CUTS } from './sea/open.js'; import { heights } from './sea/over.js'; import { windows } from './sea/windows.js';
@@ -47,6 +47,7 @@ const SURFACES = { // map: texture. shine: how much of the room it reflects. blu
   tiffany: { map: 'tiffany', shine: .05, blur: 2 }, // stained glass
   ebony: { shine: .07, blur: 3 }, // the piano. Black shows every reflection, so it has less than half of what waxed wood has
   shag: {}, panel: { map: 'panel' }, paint: {}, labels: { map: 'labels' }, arcade: { map: 'arcade', shine: .05, blur: 2 }, // the den
+  verdigris: { shine: .2, blur: 2 }, fern: {}, // the green metal of the den's rain lamp, and its garden
   enamel: { shine: .08 }, chrome: { shine: .5, blur: 1.2 }, top_oym: { map: 'top_oym', shine: .025, blur: 1.5 }, top_type: { map: 'top_type', shine: .025, blur: 1.5 }, // the record players
 };
 const linear = Float32Array.from({ length: 256 }, (_, i) => 65535 * (i / 255) ** 2.2), vec = (a) => `vec3(${a.map((n) => n.toFixed(2)).join(', ')})`;
@@ -167,7 +168,6 @@ export function buildPlace(name, images) {
     def.roof = heights(solid, def.sand, (x, y, z) => Math.hypot(x, z) < 1.6 && y > 5.2); campus({ parent: group, tick }, { roof: def.roof, sun: def.sun.dir }); def.solid = solid; def.look = glazed.look;
   }
   const place = { name, def, group, sea, turning, monitor: screen, hung, sleeves: group.getObjectByName('sleeves'), pieces, tick, stools: def.seats, solids: def.b.solids, blocks: def.b.blocks, doors: def.doors, spots: def.spots, ground: def.ground, env: null, tone: () => new THREE.Color(0xffffff) }; // tone(p): the light on anything carried to that spot
-  if (def.cd) group.add(place.disc = compactDisc(def.cd));
   if (name === 'bar') Object.assign(place, hangPictures(group, images, { reef: TEX.reef() }, hung));
   if (name === 'bar') { const from = hung.length; behindAnchor(ctx); outside(from); }
 
