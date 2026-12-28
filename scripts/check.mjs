@@ -891,7 +891,7 @@ await part('The music screen from a seat', async () => {
         await T.press('right', 'trigger'); await T.frames(3); const h = T.head(); if (app.seat || Math.hypot(h.x - at[0], h.z - (at[2] - .56)) > .06 || Math.abs(h.y - 1.62) > .05) out.missed.push([plan, s.x, s.z, 'stood', h.x, h.y, h.z]); } }
     { const m = p.player, { rows, size: [w, h] } = m.userData, { left = 0, right = 1, top, bottom } = rows[0]; out.use = await T.aim('right', m.localToWorld(new THREE.Vector3(((left + right) / 2 - .5) * w, (.5 - (top + bottom) / 2) * h, 0)).toArray()); } T.me(1.75); app.goTo(0, -.6, 0); await T.frames(3); await T.aim('right', [at[0], at[1], at[2] + .06]); await T.press('right', 'trigger'); await T.frames(3); out.tall = T.head().y;
     if (p.setting.plan !== 'table') { await p.setting.press(); await T.until(() => !p.setting.moving && !app.busy, 15000); } return out; });
-  check('point at the music screen from any seat in the bar and it lights up; press, and you stand in front of it, at standing height', r.seats > 40 && !r.missed.length && r.lit === 1, r); check('its buttons can be pressed from there', r.use === 'panel', r.use); check('if you are really standing you keep your own height', Math.abs(r.tall - 1.75) < .05, r.tall);
+  check('point at the music screen from any seat in the bar and press, and you stand in front of it, at standing height, with no gold box round it', r.seats > 40 && !r.missed.length && !r.lit, r); check('its buttons can be pressed from there', r.use === 'panel', r.use); check('if you are really standing you keep your own height', Math.abs(r.tall - 1.75) < .05, r.tall);
 });
 await part('Trash cans', async () => {
   const r = await run(async () => {
