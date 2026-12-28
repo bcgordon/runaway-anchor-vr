@@ -123,7 +123,7 @@ export function meet({ told, changed, ring, arrived, met, line: heardLine, sight
     if (m.type === 'mate') { if (c === conn && friend) await acquaint(c, m); return; } // it can be here a moment before the voices are
     if (role === 'host') {
       if (m.type === 'knock' && typeof m.id === 'string' && !c.id) {
-        c.id = m.id; c.name = c.from?.name || clean(m.name); c.look = known(m.look) || look('guest', m.id); c.can = Array.isArray(m.can) ? m.can : []; if (friend?.id === c.id) { await call(c); return; } // someone you already let in, back after losing touch
+        c.id = m.id; c.name = clean(m.name) || c.from?.name || ''; c.look = known(m.look) || look('guest', m.id); c.can = Array.isArray(m.can) ? m.can : []; if (friend?.id === c.id) { await call(c); return; } // someone you already let in, back after losing touch
         if (no.has(c.id)) { refuse(c, 'no'); return; } if (friend) { refuse(c, 'full'); return; } say(c, { type: 'wait', name: M.name }); for (const o of [...callers.values()]) if (o !== c && o.id === c.id) { drop(o); if (o === knock) knock = null; } if (c.from && c.from.key === welcome) { welcome = ''; knock = c; M.letIn(); return; } if (!knock) { note = ''; next(); changed(); }
       }
       if (m.type === 'answer' && c === conn && c.pc.signalingState === 'have-local-offer') { await c.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); if (c === conn) here(); }
