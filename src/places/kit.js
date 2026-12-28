@@ -8,6 +8,13 @@ export const V = (...a) => new THREE.Vector3(...a), C = (h) => new THREE.Color(h
 export const K = { walnut: 0x6b4128, dark: 0x3e281c, mid: 0x87552f, light: 0xb27a47, red: 0xc8442b, gold: 0xd9a441, cream: 0xf2ebd9, ink: 0x26231f, brass: 0xd9a441, rust: 0xc4501f, teal: 0x2f6a72, deep: 0x1f4550, iron: 0x2b2624, steel: 0xaab0b4 };
 export const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.max(0, Math.min(1, t)));
 export const W = { mat: 'wood' }, G = { mat: 'gloss' }, BR = { mat: 'brass' };
+// A flat upright shape with a square hole cut in it, [x0, y0, x1, y1], and nothing else changed. Its triangles are cut along the edges of the hole.
+export function without(geo, [x0, y0, x1, y1]) {
+  const g = geo.index ? geo.toNonIndexed() : geo, P = g.attributes.position, N = g.attributes.normal, pos = [], nor = [], edges = [[0, 1, x0], [0, -1, -x1], [1, 1, y0], [1, -1, -y1]]; // each edge: what lies on its near side stays
+  const keep = (poly, n) => { for (let i = 2; i < poly.length; i++) for (const p of [poly[0], poly[i - 1], poly[i]]) { pos.push(...p); nor.push(...n); } }, cut = (poly, [k, s, at], out) => { const on = (p) => (out ? 1 : -1) * (at - s * p[k]), res = []; poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length], p = on(a), q = on(b); if (p >= 0) res.push(a); if (p * q < 0) res.push(a.map((v, j) => v + (b[j] - v) * p / (p - q))); }); return res; };
+  for (let i = 0; i < P.count; i += 3) { let left = [0, 1, 2].map((j) => [P.getX(i + j), P.getY(i + j), P.getZ(i + j)]); const n = [N.getX(i), N.getY(i), N.getZ(i)]; for (const e of edges) { if (left.length < 3) break; keep(cut(left, e, true), n); left = cut(left, e, false); } }
+  const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); return mergeVertices(out);
+}
 export function tools() {
   const b = new Baker(); let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (a) => a[Math.floor(rnd() * a.length)];
   const pics = [], soft = (x, y, z, w, h, d, r, c, o = {}) => b.add(new RoundedBoxGeometry(w, h, d, Math.min(w, h, d) < .06 ? 1 : 2, r), c, { ...o, at: [x, y, z, ...(o.rot || [])] });

@@ -4,7 +4,7 @@ import { known } from './looks.js'; import { link, newCode, tidy, whole, memory,
 // Voices and movements then go straight between the two of you (WebRTC, always encrypted). src/link.js makes the introduction. Nothing is recorded, and nothing is contacted until one of you asks.
 export const LONG = 10, PAIR = { salt: 'the runaway anchor lobby', sides: ['host', 'guest'] }, clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
 const myName = memory('runaway-anchor-name'), CALL = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
-const CAN = ['music', 'film', 'thing', 'song', 'game'], SHARED = new Set(['room', 'ride', 'tune', 'turn', 'sleeve', 'roll', 'film', 'cue', 'piece', 'drop', 'thing', 'song', 'plex', 'game']), VOICE = 40000, MUSIC = 160000, SIGHT = 2500000; // CAN: what this copy of the page knows how to share, for a friend who has an older one. The last three in bits a second
+const CAN = ['music', 'film', 'thing', 'song', 'game'], SHARED = new Set(['room', 'ride', 'tune', 'turn', 'sleeve', 'roll', 'film', 'cue', 'piece', 'drop', 'thing', 'song', 'plex', 'game', 'ajar']), VOICE = 40000, MUSIC = 160000, SIGHT = 2500000; // CAN: what this copy of the page knows how to share, for a friend who has an older one. The last three in bits a second
 const stereo = ({ type, sdp }) => ({ type, sdp: sdp.replace(/(a=fmtp:\d+ .*useinbandfec=1)/g, `$1;stereo=1;sprop-stereo=1;maxaveragebitrate=${MUSIC}`) }); // a call is in mono unless you ask
 
 // status: idle, open (an invitation is out), knocking (as a guest), joining, here, lost (it keeps trying)

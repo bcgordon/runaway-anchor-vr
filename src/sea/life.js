@@ -41,7 +41,7 @@ export function allRound(name, ctx, { p, dir, clear }) {
   w.bed({ seed: q.seed, more: q.more, side: q.side, spots: q.spots, sand: { r0: q.sand[0], r1: q.sand[1], y: q.y } }, [p[0], 0, p[2]]); if (name === 'landing') for (const s of [-1, 1]) for (const x of [3.2, 5.2, 7.2]) w.tops.push([s * x, DOOR, 1.5, 3.75]); // first, so that the fish know where it is, and in the lobby the walkways too, which they go over
   [['clown', 6, .5], ['angel', 6, .6], ['snapper', 7, .68], ['tang', 6, .56]].forEach(([k, m, s], j) => { const n = Math.round(m * q.life); w.school(k, Array.from({ length: n }, (_, i) => [way(i / n * 6.28 + j * 1.1 + rnd(), ((i + j) % 3 ? 1 : -1) * (.035 + rnd() * .03) * 5.4 / ((q.near + q.far) / 2 + .4), lerp(q.near + .4, q.far, rnd()), .55, q.low + (i * 5 % n) / n * 2.1 + rnd() * .3, rnd() * 6.28), s * (.8 + rnd() * .45)]), { gone }); });
   w.shoal(Math.round(56 * q.life), way(-.9, .05, q.far - .1, .8, q.low + 1.15, 1.2), p, { gone }); w.school('turtle', [[way(.62, -.03, q.near + 1, .4, q.low + 1.2, .4), 1.35, 1.6]], { gone }); w.school('ray', [[way(-.62, .038, q.far - .3, .7, q.low + 1.95, 3.2), 1.7, 1.8]], { gone });
-  if (name === 'landing') overBow(w, ctx, dir); else { if (name === 'office') overGlass(w); w.school('whale', [[slow(p, -1.9, .045, 14.8, 1.8, q.low + 4.2, 1.2), 11.5, .8]], { fog: .026 }); }
+  if (name === 'landing') overBow(w, ctx, dir); else { if (name === 'office') overGlass(w); w.school('whale', [[slow(p, -1.9, .045, 14.8, 1.8, q.low + 4.2, 1.2), 11.5, .8]], { fog: .026, gone }); }
   w.bubbles(q.bubbles.map(([A, R]) => [p[0] + Math.sin(A) * R, p[2] - Math.cos(A) * R]), q.y + .2, 5.5);
 }
 

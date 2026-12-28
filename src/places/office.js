@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { tools, K, V, W, G, BR } from './kit.js';
+import { tools, without, K, V, W, G, BR } from './kit.js';
 import { FACE } from './shellkit.js';
 import { moods } from '../moods.js';
 import { recordPlayer } from '../players.js';
@@ -8,7 +8,7 @@ import { instrument, amp, INSTRUMENTS } from '../instruments.js';
 import { typewriter as machine, MACHINES } from '../typewriters.js';
 import * as old from '../oldworld.js';
 import * as tiffany from '../tiffany.js'; import { BRIGHT, SHINE, soft as low } from '../lamps.js';
-import { door } from '../doors.js';
+import { door } from '../doors.js'; import { DOOR as BARDOOR, piece } from '../officedoor.js';
 import { grand, BLACK, EB, DECK, SHELF } from '../grand.js';
 import { musicRoom, sideTable, inDome, MIDDLE } from './musicroom.js';
 import { bookTools } from './nookkit.js';
@@ -72,8 +72,9 @@ export function office(mood = 'sunrays') {
   goose(kit(0, 0, Z1 - .02, Math.PI), 2.6, shine); lamp(0, 2.5, Z1 - .28, 0xffc98a, .55, { spread: .1 });
 
   // ---- the door end: the door to the bar, and the posters
-  b.add(new THREE.CircleGeometry(R, 72).rotateY(Math.PI), hue, { at: [0, CY, Z1 - .01] }); b.add(new THREE.RingGeometry(.1, R, 110, 40).rotateY(Math.PI), hue, { at: [0, CY, Z1 - .015] }); b.span(-2.4, 0, Z1 - .05, 2.4, .92, Z1, 0x5f3b26, { ...W, grain: 'y', step: .16 }); b.span(-2.4, .92, Z1 - .08, 2.4, .97, Z1, K.light, G);
-  door(kit(0, 0, Z1 - .12, Math.PI), 'office');
+  { const H = .49, gap = [-H, -1, H, 2.06], end = (g, z) => b.add(without(g.rotateY(Math.PI).translate(0, CY, 0), gap), hue, { at: [0, 0, z] }); end(new THREE.CircleGeometry(R, 72), Z1 - .01); end(new THREE.RingGeometry(.1, R, 110, 40), Z1 - .015); // the wall is left open behind the door, which stays as you leave it: officedoor.js
+    for (const s of [-1, 1]) { b.span(s < 0 ? -2.4 : H, 0, Z1 - .05, s < 0 ? -H : 2.4, .92, Z1, 0x5f3b26, { ...W, grain: 'y', step: .16 }); b.span(s < 0 ? -2.4 : H, .92, Z1 - .08, s < 0 ? -H : 2.4, .97, Z1, K.light, G); }
+    const p = kit(0, 0, BARDOOR.office, Math.PI); door(p, 'office', piece(p, 'leaf')); b.add(new THREE.PlaneGeometry(1, 2.15).rotateY(Math.PI), 0x5a3420, { mat: 'ghost', at: [0, 1.075, Z1 + .06] }); } // the ghost keeps the sea's light out of the opening while the light is worked out
   const wall = spot([0, Z1 - .02, Math.PI]), frame = (o, kind, w, h, lx, y, c = 0x3a2820) => { const p = o.kit(lx, y, 0); for (const s of [-1, 1]) { p(RB(w + .1, .05, .045, .008, 1), [0, s * (h / 2 + .025), .022], c); p(RB(.05, h, .045, .008, 1), [s * (w / 2 + .025), 0, .022], c); } p(new THREE.BoxGeometry(w, h, .012), [0, 0, .006], c); o.pic(kind, w, h, lx, y, .015); };
   // four posters for BC's writing, two each side of the door, each under its own brass light
   for (const [kind, x] of [['dumb', -1.87], ['letters', -1.21], ['enough', 1.21], ['meet', 1.87]]) { const w = .5, h = .75, y = 1.54, top = y + h / 2 + .15; frame(wall, kind, w, h, x, y); const p = wall.kit(x, top, 0), turn = [0, 0, Math.PI / 2]; p(new THREE.CylinderGeometry(.03, .03, .012, 18), [0, 0, .008], K.brass, BR, [Math.PI / 2, 0, 0]); p(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0, .01), V(0, .07, .07), V(0, .055, .15)]), 12, .008, 7), [0, 0, 0], K.brass, BR); p(new THREE.CylinderGeometry(.017, .017, .36, 12), [0, .046, .155], K.brass, BR, turn); p(new THREE.CylinderGeometry(.011, .011, .32, 10), [0, .033, .157], 0xffe3b4, { emit: shine }, turn); wall.lamp(x, top - .02, .24, 0xffd2a0, .62, { spread: .1 }); }
@@ -162,12 +163,12 @@ export function office(mood = 'sunrays') {
   const ground = (x, z) => (Math.abs(x) < 2.15 && z > Z0 + .3 && z < Z1 - .25) || inDome(x, z) ? 0 : null; seats.push(...music.seats);
   return { ...t, piano: music.piano, lamps, backs: books.backs, seats, otters, thin: { room: { mid: [0, 1.5, -.55], far: 4.1, cells, only: (x, z) => z > -2.4 }, dome: { mid: [0, 1.5, MIDDLE], far: 4.3, cells, only: (x, z) => z < -4.9 } }, // each room, drawn with fewer triangles while you are in the other one
     // the grandfather clock and the panelling round it are waxed, not varnished: `calm` and the flap's own shine
-    gate: music.gate, dials: [music.dial], walls: [music.glass], floors: [[-2.2, Z0 + .1, 2.2, Z1 - .1], [-.9, MIDDLE + 2.6, .9, Z0 + .1]], rounds: [[0, MIDDLE, 3]], dome: MIDDLE, parts: { ...music.parts, arm, flap: { p: [P.clock[0], 0, P.clock[1] + DOOR.w / 2], shine: { gloss: .14, brass: .6 } } }, record, deck: { screen }, sill: [P.clock[0] - .27, P.clock[1] - .3, 2.4, P.clock[1] + .3], ground, size: R, exposure: 1.6, deep: power.deep, fill: power.fill || [.026, .03, .03].map((f) => f * (mood === 'blue' ? .6 : 1)), shine: { min: [-2.5, 0, Z0], max: [2.5, 3.7, Z1], eye: [0, 1.5, .1], amount: .8, calm: { min: [1.72, -.1, P.clock[1] - .85], max: [2.6, 2.6, P.clock[1] + .85], k: .18 } },
-    sun: { dir: SUN, color: [2.6, 2.9, 2.3].map((c) => c * power.sun), soft: .05 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) }, aquarium: { p: [0, 1.2, -3.4], r: 9.6, span: 2, dir: SUN, shafts: [[-1.3, -8.2, .7], [.9, -8.6, .6], [-.5, -6.4, .6], [1.5, -6.9, .5], [-2, -6.6, .45], [-1.2, -1.3, .6], [.9, -1.5, .5], [-.9, .3, .5], [.35, .9, .7], [.2, -.6, .45], [1.0, 1.3, .4], [-.3, 1.5, .55]] },
-    lookouts: [{ p: [0, 1.52, Z1 - .143], ry: Math.PI, r: .17, bend: 1, door: 0x6a3420 }],
+    gate: music.gate, dials: [music.dial], walls: [music.glass], floors: [[-2.2, Z0 + .1, 2.2, Z1 - .1], [-.9, MIDDLE + 2.6, .9, Z0 + .1]], rounds: [[0, MIDDLE, 3]], dome: MIDDLE, parts: { ...music.parts, arm, leaf: { p: [BARDOOR.wide / 2, 0, BARDOOR.office + BARDOOR.thick], shine: { wood: .25, enamel: .3, plain: .3, brass: .8 } }, flap: { p: [P.clock[0], 0, P.clock[1] + DOOR.w / 2], shine: { gloss: .14, brass: .6 } } }, record, deck: { screen }, sill: [P.clock[0] - .27, P.clock[1] - .3, 2.4, P.clock[1] + .3], ground, size: R, exposure: 1.6, deep: power.deep, fill: power.fill || [.026, .03, .03].map((f) => f * (mood === 'blue' ? .6 : 1)), shine: { min: [-2.5, 0, Z0], max: [2.5, 3.7, Z1], eye: [0, 1.5, .1], amount: .8, calm: { min: [1.72, -.1, P.clock[1] - .85], max: [2.6, 2.6, P.clock[1] + .85], k: .18 } },
+    sun: { dir: SUN, color: [2.6, 2.9, 2.3].map((c) => c * power.sun), soft: .05 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) }, aquarium: { p: [0, 1.2, -3.4], r: 9.6, span: 2, clear: [0, .75], /* the bar is there */ dir: SUN, shafts: [[-1.3, -8.2, .7], [.9, -8.6, .6], [-.5, -6.4, .6], [1.5, -6.9, .5], [-2, -6.6, .45], [-1.2, -1.3, .6], [.9, -1.5, .5], [-.9, .3, .5], [.35, .9, .7], [.2, -.6, .45], [1.0, 1.3, .4], [-.3, 1.5, .55]] },
+    swing: { to: 'bar', name: 'The Runaway Anchor.' }, // the door to it
     // the grandfather clock opens: press it and its hands go to five. way: the opening. peek: where the room behind stands, seen from here
     secret: { to: 'shell', clock: { ms: 2600 }, flap: { open: 1.85, ms: 2400 }, way: { p: [P.clock[0] - .02, DOOR.h / 2, P.clock[1]], ry: P.clock[2], size: [DOOR.w, DOOR.h, .5] }, peek: { p: [P.clock[0] + .3 + FACE + .3, 0, P.clock[1]], ry: -Math.PI / 2 }, found: 'The hands go round to five, and the clock swings open on the Mind Palace.', seal: { p: [2.338, 1.03, P.clock[1]], size: [.004, 2.06, .93] } },
     // the back corner of the rug hides a trapdoor to the den (src/trapdoor.js). hole: the opening. left: where the rug's edge is by the bookcase. reach: how far along each edge it rolls. board: the colour of the floor
     trap: { to: 'rec', rug: [...P.rug, 48, 60], hole: [-1.84, -3.04, -1.18, -2.48], left: -1.9, reach: [2.15, 1.12], board: 0x7a5338, ms: 2600, peek: { p: [.21, -UNDER, -1.41], ry: Math.PI }, found: 'The corner of the rug rolls back. There is a trapdoor under it, and a ladder going down.' },
-    moods: MOODS, dial, doors: [{ to: 'bar', at: 'office', name: 'Back to the bar', box: [-.56, 0, Z1 - .24, .56, 2.1, Z1] }], spots: { start: [0, 1.75, 0], shell: [1.35, 1.35, 1], rec: [-.55, -2.1, Math.PI] } };
+    moods: MOODS, dial, doors: [], spots: { start: [0, 1.75, 0], shell: [1.35, 1.35, 1], rec: [-.55, -2.1, Math.PI] } };
 }

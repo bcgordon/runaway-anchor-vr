@@ -27,7 +27,10 @@ export function together({ friends, room, free, does }) {
   const state = (r) => Object.fromEntries(Object.entries(THINGS).map(([k, t]) => [k, t.of(r)]).filter(([, v]) => v !== undefined)), differs = (a, b) => Object.keys(a).filter((k) => k in b && a[k] !== b[k]);
   let us = false, began = 0, since = performance.now(), was = '', agreed = null, want = null, until = 0, next = 0, n = 0; // us: whether the two of you are in one place. agreed: what you both have. want: what is still to be done here. n: counts the changes, so that of two at once only one wins
   const tell = (s, first) => { agreed = s; friends.send({ type: 'room', place: room().name, n: ++n, ...(first && { first }), ...s }); };
+  // The door between the bar and the office is the same for both of you even while you are on either side of it, or anywhere else, so it has news of its own. When you meet, it is the way the host has it.
+  let doors = 0, told = false; const ajar = (on, n) => friends.send({ type: 'ajar', on, n });
   return {
+    ajar(on) { ajar(on, ++doors); }, heardAjar(m) { if (typeof m.on !== 'boolean' || !Number.isInteger(m.n) || m.n < doors || (m.n === doors && friends.role === 'host')) return; doors = m.n; does.ajar(m.on); },
     get us() { return us; }, get wanting() { return want; }, state: () => state(room()),
     heard(m) { // the friend's room, or a change they have made to it
       const r = room(); if (!us && friends.last && same(friends.last.p, r.name)) { us = true; began = performance.now(); } if (typeof m.place !== 'string' || !same(m.place, r.name)) return;
@@ -35,6 +38,7 @@ export function together({ friends, room, free, does }) {
       const s = {}; for (const [key, t] of Object.entries(THINGS)) if (key in m && (t.ok ? t.ok(m[key], r) : typeof m[key] === 'boolean')) s[key] = m[key]; agreed = s; want = s; until = performance.now() + PATIENCE; next = 0;
     },
     tick() {
+      const near = friends.status === 'here'; if (near !== told) { told = near; if (near && friends.role === 'host') ajar(does.isAjar(), ++doors); }
       const r = room(), now = performance.now(); if (r.name !== was) { if (!same(r.name, was)) { since = now; us = false; agreed = want = null; } was = r.name; }
       const here = friends.status === 'here' && !!friends.last && same(friends.last.p, r.name); if (!here) { us = false; agreed = want = null; return; } if (!us) { us = true; began = now; agreed = want = null; }
       if (moving(r.name)) return; if (!agreed) { if (began - since > 150 || now - began > FIRST) tell(state(r), true); return; } // whoever was here first says how it is. If nobody was, both do, and the host's counts
