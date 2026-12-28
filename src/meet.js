@@ -4,7 +4,7 @@ import { known } from './looks.js'; import { link, newCode, tidy, whole, memory,
 // Voices and movements then go straight between the two of you (WebRTC, always encrypted). src/link.js makes the introduction. Nothing is recorded, and nothing is contacted until one of you asks.
 export const LONG = 10, PAIR = { salt: 'the runaway anchor lobby', sides: ['host', 'guest'] }, clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 24);
 const myName = memory('runaway-anchor-name'), CALL = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
-const CAN = ['music', 'film'], SHARED = new Set(['room', 'ride', 'tune', 'turn', 'sleeve', 'roll', 'film', 'cue', 'piece', 'drop']), VOICE = 40000, MUSIC = 160000; // CAN: what this copy of the page knows how to share, for a friend who has an older one. The last two in bits a second
+const CAN = ['music', 'film', 'thing', 'song'], SHARED = new Set(['room', 'ride', 'tune', 'turn', 'sleeve', 'roll', 'film', 'cue', 'piece', 'drop', 'thing', 'song', 'plex']), VOICE = 40000, MUSIC = 160000; // CAN: what this copy of the page knows how to share, for a friend who has an older one. The last two in bits a second
 const stereo = ({ type, sdp }) => ({ type, sdp: sdp.replace(/(a=fmtp:\d+ .*useinbandfec=1)/g, `$1;stereo=1;sprop-stereo=1;maxaveragebitrate=${MUSIC}`) }); // a call is in mono unless you ask
 
 // status: idle, open (an invitation is out), knocking (as a guest), joining, here, lost (it keeps trying)
@@ -18,7 +18,7 @@ export function meet({ told, changed, ring, arrived, met, line: heardLine, left,
     get role() { return role; }, get look() { return own() || (role === 'guest' ? look('guest', me) : look('host')); }, get status() { return status; }, get code() { return code; }, get friend() { return friend; }, get knock() { return knock; }, get note() { return note; }, get micNote() { return micNote; }, get muted() { return muted; }, get mic() { return !!mic; }, get last() { return last; }, get name() { return myName.get(); }, get quietFor() { return last ? performance.now() - last.at : 1e9; },
     relook() { if (status === 'here') say(conn, { type: 'look', look: M.look }); }, // you chose another look while they are with you
     send(m) { if (status === 'here') say(conn, m); }, // something about the room you share
-    get shares() { return !!conn?.music; }, get pc() { return conn?.pc; }, get film() { return conn?.film || null; }, sound(t) { music = t; conn?.music?.sender.replaceTrack(t).catch(() => {}); }, // the music you have on, for them to hear. shares: whether their copy of the page knows how. film: a channel of its own, for the pieces of one
+    knows: (what) => !!conn?.can?.includes(what), get shares() { return !!conn?.music; }, get pc() { return conn?.pc; }, get film() { return conn?.film || null; }, sound(t) { music = t; conn?.music?.sender.replaceTrack(t).catch(() => {}); }, // the music you have on, for them to hear. shares: whether their copy of the page knows how. film: a channel of its own, for the pieces of one
     rename(s) { myName.set(clean(s)); },
     async invite() { if (role) return; begin('host'); code = newCode(LONG); note = ''; set('open'); listen(); talk = setInterval(beat, 3000); await M.askAgain(); },
     async join(c) { c = tidy(c, LONG); if (role || !whole(c, LONG)) return false; begin('guest'); code = c; note = 'Knocking…'; set('knocking'); listen(); talk = setInterval(beat, 3000); await M.askAgain(); return true; },

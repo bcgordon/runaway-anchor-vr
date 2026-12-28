@@ -40,7 +40,7 @@ async function connect() {
     for (const r of all) { // home first, then the way in from outside, then Plex's own relay
       const token = r.accessToken || kept.token, ways = (r.connections || []).filter((c) => location.protocol !== 'https:' || c.protocol === 'https'), rank = (c) => (c.relay ? 2 : c.local ? 0 : 1);
       const up = (await Promise.allSettled(ways.map((c) => req(`${c.uri}/identity?${qs({ 'X-Plex-Token': token })}`, { timeout: 5000 }).then(() => c)))).filter((t) => t.status === 'fulfilled').map((t) => t.value).sort((a, b) => rank(a) - rank(b))[0];
-      if (up) { set({ status: 'in', server: { name: r.name, uri: up.uri, token, far: rank(up) } }); return; }
+      if (up) { set({ status: 'in', server: { name: r.name, id: r.clientIdentifier || '', uri: up.uri, token, far: rank(up) } }); return; }
     }
     throw Object.assign(new Error(), { say: `Can’t reach ${all[0].name}. Check that it is running and that Remote Access is on.` });
   } catch (e) { if (e.status === 401) { kept = { id: kept.id }; keep(); } set({ status: 'out', note: e.say || why(e) }); }
@@ -56,6 +56,8 @@ const quiet = (path, o) => { fetch(at(path, o)).catch(() => {}); };
 export const songUrl = (m, convert) => (!convert && m.Media?.[0]?.Part?.[0]?.key ? at(m.Media[0].Part[0].key) : at('/music/:/transcode/universal/start.mp3', { path: `/library/metadata/${m.ratingKey}`, mediaIndex: 0, partIndex: 0, protocol: 'http', directPlay: 0, directStream: 0, musicBitrate: 320, session: `${kept.id}-${m.ratingKey}` }));
 // A smaller copy, just to listen to (src/pianola.js). It has a name of its own, so that asking for it doesn't stop the one that is playing.
 export const copyUrl = (m) => at('/music/:/transcode/universal/start.mp3', { path: `/library/metadata/${m.ratingKey}`, mediaIndex: 0, partIndex: 0, protocol: 'http', directPlay: 0, directStream: 0, musicBitrate: 128, session: `${kept.id}-${m.ratingKey}-ear`, 'X-Plex-Client-Identifier': `${kept.id}-ear` });
+// A song to hand on to a friend (src/duet.js): the file, if it is an mp3 already and not a big one, or else a converted copy. It has a name of its own as well.
+export const tapeUrl = (m) => { const f = m.Media?.[0]; return f?.Part?.[0]?.key && f.container === 'mp3' && f.bitrate <= 256 ? at(f.Part[0].key) : at('/music/:/transcode/universal/start.mp3', { path: `/library/metadata/${m.ratingKey}`, mediaIndex: 0, partIndex: 0, protocol: 'http', directPlay: 0, directStream: 0, musicBitrate: 192, session: `${kept.id}-${m.ratingKey}-tape`, 'X-Plex-Client-Identifier': `${kept.id}-tape` }); };
 // ---- films: the same choice, with Plex sending the converted kind in short pieces (HLS)
 export function plain(m) { const f = m.Media?.[0], is = (v, a) => a.includes((v || '').toLowerCase()); return !!f?.Part?.[0]?.key && is(f.container, ['mp4', 'mov', 'm4v', 'mkv']) && is(f.videoCodec, ['h264', 'hevc']) && (!f.audioCodec || is(f.audioCodec, ['aac', 'mp3', 'opus', 'flac'])); }
 export const fileUrl = (m) => at(m.Media[0].Part[0].key);
