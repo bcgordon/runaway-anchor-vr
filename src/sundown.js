@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { canvas, texture } from './paint.js'; import { settle } from './lean.js';
+import { NOISE, skydome } from './skydome.js';
 import { low, STACK, MOON } from './places/island.js';
-// All round the island at sundown, or by night: the sky, the sea, and everything on it that moves or glows. night(k) goes from the one to the other. Nothing here is baked. The shapes, and where the lamps and the fire are, come from src/places/island.js.
+// All round the island at sundown, or by night: the sky (src/skydome.js), the sea, and everything on it that moves or glows. night(k) goes from the one to the other. Nothing here is baked. The shapes, and where the lamps and the fire are, come from src/places/island.js.
 const SUN = new THREE.Vector3(-.93, .102, -.36).normalize(), FOG = new THREE.Color('#f4b98c'), MOONLIT = new THREE.Vector3(...MOON);
-const NOISE = 'float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }', UV = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+const UV = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 
-// Glows, sparks, fireflies and smoke: little soft discs that always face you, many to a drawing. kind: 0 stays put, 1 a firefly, 2 a spark, 3 smoke, 4 spray, 5 a lamp down the hatch, which only shows once that is open, 6 a star, which only shows at night.
+// Glows, sparks, fireflies and smoke: little soft discs that always face you, many to a drawing. kind: 0 stays put, 1 a firefly, 2 a spark, 3 smoke, 4 spray, 5 a lamp down the hatch, which only shows once that is open.
 function specks(list, U, blending) {
   const g = new THREE.InstancedBufferGeometry(), n = list.length, at = new Float32Array(n * 3), tint = new Float32Array(n * 3), how = new Float32Array(n * 4), c = new THREE.Color(); g.setAttribute('position', new THREE.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   list.forEach(({ p, size, color, kind = 0, seed = 0, k = 1 }, i) => { at.set(p, i * 3); c.set(color).toArray(tint, i * 3); how.set([size, kind, seed, k], i * 4); }); for (const [key, a, s] of [['at', at, 3], ['tint', tint, 3], ['how', how, 4]]) g.setAttribute(key, new THREE.InstancedBufferAttribute(a, s));
@@ -15,8 +15,7 @@ void main() { vec3 p = at; float s = how.x, k = how.y, f = how.z, a = how.w;
   else if (k > 1.5 && k < 2.5) { float u = fract(f + t * (.17 + .12 * fract(f * 7.))); p += vec3(sin(t * 1.7 + f * 30.) * (.15 + .5 * u), 3.1 * u, cos(t * 1.3 + f * 50.) * (.15 + .5 * u)); s *= 1. - .5 * u; a *= 1. - u * u; }
   else if (k > 2.5 && k < 3.5) { float u = fract(f + t * .055); p += vec3(1.9 * u * u + sin(u * 9.) * .16 * (1. + u * 2.), u * 3.2, cos(u * 7.) * .12) * s; s *= .4 + u * 1.7; a *= (1. - u) * min(1., u * 7.); }
   else if (k > 3.5 && k < 4.5) { float u = fract(f + t * .4); p.y += .5 * u; s *= .7 + .6 * u; a *= sin(u * 3.1416); }
-  else if (k > 4.5 && k < 5.5) a *= open;
-  else if (k > 5.5) a *= night * (.72 + .28 * sin(t * (.6 + fract(f * 13.)) + f * 60.));
+  else if (k > 4.5) a *= open;
   vAt = position.xy * 2.; vC = vec4(k > 2.5 && k < 4.5 ? tint * mix(vec3(1.), vec3(.16, .22, .36), night) : tint, a); vec4 m = modelViewMatrix * vec4(p, 1.); m.xy += position.xy * s; gl_Position = projectionMatrix * m; }`, fragmentShader: `varying vec2 vAt; varying vec4 vC; void main() { float r = length(vAt), a = max(0., 1. - r * r * r * r) * exp(-4.4 * r) * .85; gl_FragColor = vec4(vC.rgb, vC.a * a);
   #include <colorspace_fragment>
 }` })); m.frustumCulled = false; return m;
@@ -24,21 +23,7 @@ void main() { vec3 p = at; float s = how.x, k = how.y, f = how.z, a = how.w;
 
 export function sundown(def) {
   const group = new THREE.Group(), U = { t: { value: 0 }, open: { value: 0 }, night: { value: 0 } }, turn = []; let asleep, seed = 9; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  { // the sky, turned so that its sun is where the light comes from, with the first stars out at the top
-    const [c, g] = canvas(4096, 2048), q = g.createLinearGradient(0, 0, 0, 2048); [[0, '#39498a'], [.28, '#8a6f9e'], [.42, '#e8937a'], [.5, '#ffd08a']].forEach(([t, v]) => q.addColorStop(t, v)); g.fillStyle = q; g.fillRect(0, 0, 4096, 2048);
-    for (let i = 0; i < 260; i++) { const y = 60 + rnd() ** .8 * 520, a = (1 - y / 640) * (.3 + rnd() * .6); g.fillStyle = `rgba(255,248,230,${a})`; const s = 1 + rnd() * 1.8, w = s / Math.sin(Math.max(.12, y / 2048 * Math.PI)); g.beginPath(); g.ellipse(rnd() * 4096, y, w, s, 0, 0, 7); g.fill(); }
-    { const su = g.createRadialGradient(1560, 960, 10, 1560, 960, 620); su.addColorStop(0, 'rgba(255,250,220,1)'); su.addColorStop(.09, 'rgba(255,236,170,.9)'); su.addColorStop(1, 'rgba(255,180,110,0)'); g.fillStyle = su; g.fillRect(800, 300, 1600, 740); }
-    const lay = canvas(4096, 2048), L = lay[1]; for (let i = 0; i < 24; i++) { const x = (i + rnd() * .7) / 24 * 4096, y = 520 + rnd() * 380, s = .5 + rnd() * 1.1; for (const [dy, col] of [[10, '#c9809a'], [0, 'rgb(255,196,160)']]) { L.fillStyle = col; for (let j = 0; j < 9; j++) { const w = Math.sin((j + .5) / 9 * 3.14); for (const X of [-4096, 0, 4096]) { L.beginPath(); L.ellipse(X + x + (j - 4) * 36 * s, y + dy * s - w * 20 * s * (1 + (j * 7 + i) % 3 * .5), 44 * s, (12 + w * 22) * s, 0, 0, 7); L.fill(); } } } } g.globalAlpha = .7; g.drawImage(lay[0], 0, 0); g.globalAlpha = 1;
-    const st = settle(texture(c, true)); st.repeat.x = -1; st.offset.x = .25; const sky = new THREE.Mesh(new THREE.SphereGeometry(600, 64, 40), new THREE.MeshBasicMaterial({ map: st, side: THREE.BackSide, depthWrite: false }));
-    // the night over it: dark blue, a moon, a band of far stars and a few thin clouds with the moon on them. The near stars are specks, below, so that they stay sharp
-    sky.material.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, { night: U.night, moon: { value: MOONLIT }, drift: U.t }); sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vWay;\nvoid main() {\n  vWay = mat3(modelMatrix) * position;'); sh.fragmentShader = sh.fragmentShader.replace('void main() {', `uniform float night, drift; uniform vec3 moon; varying vec3 vWay; ${NOISE}
-vec3 dark(vec3 d) { float e = max(0., d.y), m = dot(d, moon), r = acos(clamp(m, -1., 1.)); vec3 c = mix(mix(vec3(.062, .115, .215), vec3(.018, .036, .098), smoothstep(0., .34, e)), vec3(.006, .012, .042), smoothstep(.25, .95, e));
-  vec3 u = normalize(cross(moon, vec3(0., 1., 0.))), w = cross(u, moon); vec2 q = vec2(dot(d, u), dot(d, w)) / .036; float disc = smoothstep(.0365, .0350, r); vec2 g = vec2(atan(d.x, d.z) * 3., d.y * 9.);
-  float band = dot(d, normalize(vec3(.55, .42, .72))), milk = exp(-band * band * 26.) * (.35 + .65 * n(d.xz * 5. + d.y * 3.)) * (.5 + .5 * n(d.zx * 17. + d.y * 9.)); c += vec3(.030, .038, .066) * milk * smoothstep(.08, .4, e);
-  c += vec3(.30, .38, .52) * (exp(-r * 9.) * .38 + exp(-r * 38.) * .8); float cl = smoothstep(.52, .86, n(g * vec2(1.1, 1.6) + drift * .004) * .65 + n(g * vec2(3.1, 4.7) - drift * .006) * .35) * smoothstep(.03, .12, e) * smoothstep(.52, .2, e); c = mix(c, vec3(.05, .075, .135) + vec3(.34, .40, .52) * exp(-r * 4.2), cl * .62);
-  c = mix(c, vec3(.93, .90, .78) * (.80 + .2 * n(q * 2.2 + 4.)) * (1. - .16 * smoothstep(.45, .7, n(q * 1.5 + 9.))), disc * (1. - cl * .45)); return c + (h(gl_FragCoord.xy) - .5) * .0016; }
-void main() {`).replace('#include <map_fragment>', '#include <map_fragment>\n  if (night > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, dark(normalize(vWay)), night);'); }; sky.name = 'sky'; sky.renderOrder = -10; sky.rotation.y = Math.atan2(SUN.x, SUN.z) - Math.atan2(-.68, -.733); group.add(sky);
-  }
+  group.add(skydome(U, SUN, MOONLIT));
   { // the sea: clear and green over the sand, foam where it meets it, and the evening on it further out
     const N = 384, X0 = -42, S = 84, d = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = X0 + (i + .5) / N * S, z = X0 + (j + .5) / N * S; const st = Math.hypot(x - STACK[0], z - STACK[1]); d[j * N + i] = Math.max(0, Math.min(255, -Math.max(low(x, z), -1.6 * (st - 3.0)) * 95 + 40)); }
     const deep = new THREE.DataTexture(d, N, N, THREE.RedFormat); deep.magFilter = deep.minFilter = THREE.LinearFilter; deep.unpackAlignment = 1; deep.needsUpdate = true;
@@ -67,7 +52,6 @@ void main() { float y = pow(vUv.y, .7), s = n(vec2(vUv.x * 13., y * 5. - t * 2.2
     const [fx, fy, fz] = def.fire, glow = [], smoke = [], lamp = (kind) => ([x, y, z, s, color = 0xffb45a]) => glow.push({ p: [x, y, z], size: s * 1.5, color, kind, k: .62 }); def.glows.forEach(lamp(0)); def.hatch.glows.forEach(lamp(5));
     for (let i = 0; i < 34; i++) glow.push({ p: [fx, fy + .5, fz], size: .05 + rnd() * .05, color: 0xff9a3a, kind: 2, seed: rnd() }); for (let i = 0; i < 150; i++) { const a = rnd() * 6.28, r = 2 + rnd() * 14, x = Math.sin(a) * r - 2, z = Math.cos(a) * r - 1, y = def.under(x, z, 99); if (y > .3) glow.push({ p: [x, y + .7 + rnd() * 2, z], size: .1 + rnd() * .1, color: i % 3 ? 0xffe08a : 0xe0ff9a, kind: 1, seed: rnd() * 9 }); }
     for (const p of def.smoke) for (let i = 0; i < 20; i++) smoke.push({ p, size: .85, color: 0xf3e2d6, kind: 3, seed: i / 20, k: .42 }); for (let i = 0; i < 20; i++) smoke.push({ p: [fx, fy + 1.3, fz], size: 1.1, color: 0xd8b8a8, kind: 3, seed: i / 20 + .02, k: .2 }); const b = def.fall(1); for (let i = 0; i < 26; i++) smoke.push({ p: [b.x + (rnd() - .5) * 2.2, .05 + rnd() * .3, b.z + (rnd() - .5) * 1.5], size: .8 + rnd() * 1.1, color: 0xffeadb, kind: 4, seed: rnd(), k: .5 });
-    for (let i = 0; i < 620; i++) { const y = .05 + .95 * rnd() ** 1.25, a = rnd() * 6.2832, r = Math.sqrt(1 - y * y), big = rnd() ** 5; if (r * Math.sin(a) * MOON[0] + y * MOON[1] + r * Math.cos(a) * MOON[2] > .985) continue; glow.push({ p: [r * Math.sin(a) * 585, y * 585, r * Math.cos(a) * 585], size: 5 + big * 13, color: ['#ffffff', '#cfe0ff', '#ffe9cc', '#e6eeff'][i % 4], kind: 6, seed: rnd(), k: (.55 + big * .6) * Math.min(1, y * 5) }); } // the stars
     const s = specks(smoke, U, THREE.NormalBlending), g = specks(glow, U, THREE.AdditiveBlending); s.renderOrder = 4; g.renderOrder = 6; group.add(s, g);
   }
   { // gulls, wheeling over the lookout and the lagoon. They beat their wings now and then, and by night they are asleep
