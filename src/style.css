@@ -23,6 +23,7 @@ button:focus-visible, canvas:focus-visible { outline: 3px solid #fff; outline-of
 #meet p:empty, #meet-do:not(:has(button:not([hidden]))) { display: none; }
 #meet label { display: grid; gap: 4px; margin-bottom: 14px; font-weight: 700; }
 #meet input { width: 100%; min-height: 48px; padding: 8px 12px; font: 400 20px Lato, sans-serif; color: #14293b; background: #fbf6ec; border: 2px solid #f0d396; border-radius: 6px; }
+#meet input[aria-invalid] { border-color: #c8442b; box-shadow: 0 0 0 3px #f0d396; }
 #meet input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #meet-code { text-transform: uppercase; letter-spacing: .06em; }
 #meet-look { width: 100%; margin-bottom: 14px; }
