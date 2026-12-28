@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { canvas, texture } from './paint.js';
 import { memory } from './link.js';
-import { DIAL, PORT, PORTS } from './layout.js';
+import { BAR, DIAL, PORT, PORTS } from './layout.js';
 import { WINDOWS } from './places/pit.js';
 
 // The holiday decorations: a tree and two wreaths in the lobby, strings of small lights in the bar, and in the listening room a little tree, greenery over the windows and a string of lights round the glass eye.
@@ -100,9 +100,9 @@ export function cheer(place) {
   const colours = BULBS.map((c, k) => { const lit = new THREE.Color(c).lerp(new THREE.Color(0xffffff), .03), core = new THREE.Mesh(mergeGeometries(bulbs[k]), new THREE.MeshBasicMaterial({ color: lit })), pool = new THREE.Mesh(mergeGeometries(halos[k]), new THREE.MeshBasicMaterial({ map: glowing(), color: c, transparent: true, opacity: .5, blending: THREE.AdditiveBlending, depthWrite: false })); pool.renderOrder = 2; root.add(core, pool); return { core, pool, lit }; });
   place.tick.push((t) => { board.material.color.setScalar(place.plate ?? 1); if (!me.on) return; colours.forEach(({ core, pool, lit }, k) => { const s = (.86 + .14 * Math.sin(t * .9 + k * 2.1)) * (place.plate ?? 1); core.material.color.copy(lit).multiplyScalar(s); pool.material.opacity = .5 * s; }); }); // a slow, small change, one colour after another
 
-  // The switch, on the wall by the lighting dial. It works the lights and decorations in all three rooms.
+  // The switch, by the lighting dial. It works the lights and decorations in all three rooms.
   const plate = new THREE.Group(), W = .22, Hh = .11, [c, g] = canvas(660, 330), face = texture(c), board = new THREE.Mesh(new THREE.PlaneGeometry(W, Hh), new THREE.MeshBasicMaterial({ map: face })); place.group.add(plate);
-  if (place.name === 'bar') { plate.position.set(DIAL.p[0], DIAL.p[1] - .235, 4.93); plate.rotation.y = DIAL.ry; } else if (place.name === 'pit') { const { p, ry } = place.def.dial; plate.position.set(-Math.sin(ry) * 4.062, p[1] - .235, -Math.cos(ry) * 4.062); plate.rotation.y = ry; } else { const { p, ry } = place.def.dial; plate.position.set(-2.128, 1.03, p[2]); plate.rotation.y = ry; } // in the lobby it is on the walnut under the dial, where the wall is flat
+  if (place.name === 'bar') { plate.position.set(DIAL.p[0], BAR.top + .036, -2.574); plate.rotation.set(-1.32, DIAL.ry, 0, 'YXZ'); plate.scale.setScalar(.85); } else if (place.name === 'pit') { const { p, ry } = place.def.dial; plate.position.set(-Math.sin(ry) * 4.062, p[1] - .235, -Math.cos(ry) * 4.062); plate.rotation.y = ry; } else { const { p, ry } = place.def.dial; plate.position.set(-2.128, 1.03, p[2]); plate.rotation.y = ry; } // in the lobby it is on the walnut under the dial, where the wall is flat, and in the bar it lies on the counter at the foot of it
   const back = heap(); back.add(new THREE.BoxGeometry(W + .024, Hh + .024, .03).translate(0, 0, -.017), GOLD); const brass = new THREE.Mesh(back.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true })); brass.lamplit = true; plate.add(brass, board); place.tint?.(brass); board.userData = { kind: 'cheer' };
   const draw = () => { g.fillStyle = '#1e3f5c'; g.fillRect(0, 0, 660, 330); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#f7ecd4'; g.font = '900 84px Lato'; g.fillText('Holiday lights', 330, 92); for (const [i, s] of ['On', 'Off'].entries()) { const now = me.on === !i; g.fillStyle = now ? '#f0d396' : '#173149'; g.fillRect(40 + i * 300, 166, 280, 126); g.fillStyle = now ? '#1e3f5c' : '#b9c4cd'; g.font = '900 84px Lato'; g.fillText(s, 180 + i * 300, 232); } face.needsUpdate = true; };
 

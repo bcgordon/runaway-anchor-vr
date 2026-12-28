@@ -36,7 +36,7 @@ export const ANCHOR = [0, 2.63, -3.86];
 // The hidden way to the Book Well: a piece of the back wall, by the bottles, with a porthole in it that turns.
 export const SECRET = { x0: -4.62, x1: -3.6, h: 2.45, port: [-4.12, 2.0, -3.96], end: -5.45, well: [-4.11, -.002, -7.28] }; // end: how far back the little passage goes. well: where the Book Well stands, at the far end of it
 export const PLAYER = { p: [1.58, BAR.top + .215, -2.42], tip: -.3, w: .5, h: .34 }; // the bartender's music screen, facing the bottles
-export const DIAL = { p: [.89, 1.38, 4.925], ry: Math.PI, tip: 0, r: .125 };
+export const DIAL = { p: [1.03, BAR.top + .156, -2.471], ry: Math.PI, tip: -.3, r: .115 }; // the lighting dial, beside that screen: only somebody behind the bar sees it
 export const PORTS = [1.5, 2.7, 3.9]; // portholes, this far either side of the door
 export const PORT = { y: 1.78, r: .36 };
 export const CABINETS = BENCH.slice(1).map((z) => ({ p: [4.888, 1.61, z - .775], w: .62, h: .84 })); // bottles behind glass, between the bench tables
@@ -253,11 +253,15 @@ export function layout(mood = 'whiskey') {
     for (const s of [-1, 1]) p(RB(.22, 2.5, .3), [s * .61, 1.25, -.1], C.walnut, { ...W, grain: 'y' }); p(RB(1.44, .44, .3), [0, 2.28, -.1], C.walnut, { ...W, grain: 'y' });
     door(kit(0, 4.97, Math.PI), 'fromBar'); p(new THREE.CylinderGeometry(.24, .24, .2, 40, 1, true).rotateX(Math.PI / 2).scale(-1, 1, 1), [0, 1.5, -.07], 0x7a5a2c); for (const x of [-.5, .5]) b.lamp(x, 2.5, 4.4, 0xffc98a, .5);
     b.add(new THREE.CylinderGeometry(.45, .45, .05, 48), C.brass, { ...BR, at: [0, 3.08, 4.965, Math.PI / 2] });
-    const d = DIAL; b.add(new THREE.CylinderGeometry(d.r + .022, d.r + .03, .035, 44).rotateX(Math.PI / 2), C.brass, { ...BR, at: [d.p[0], d.p[1], 4.945] }); }
+  }
   outside(b, power.sea);
 
   // ---------- the bartender's music player: a little brass-edged screen on a stand, its back to the guests
   { const { p: [x, y, z], tip, w, h } = PLAYER, p = kit(x, z, Math.PI), RB = (a, c, d, r) => new RoundedBoxGeometry(a, c, d, 2, r); p(RB(w + .04, h + .04, .03, .012), [0, y, -.02], C.walnut, GW, [tip, 0, 0]); p(RB(w + .012, h + .012, .012, .005), [0, y, -.005], C.brass, BR, [tip, 0, 0]); p(RB(.05, .16, .05, .01), [0, B.top + .09, -.05], C.brass, BR); p(RB(.24, .018, .16, .008), [0, B.top + .009, -.03], C.brass, BR); }
+
+  // ---------- and beside it the lighting dial, let into a sloping block of the same wood that is part of the bar
+  { const { p: [x, y, z], tip, r } = DIAL, p = kit(x, z, Math.PI), w = .27, foot = B.top - y - .002, n = [0, -Math.sin(tip), Math.cos(tip)], at = (d) => n.map((v, i) => v * d + (i === 1 ? y : 0)), face = (h) => (n[1] * -h - .0375) / n[2]; // face: how far forward the slope is, h above the middle of the dial
+    p(slab(shape([[face(foot), foot], [face(.13), .13], [face(.13) - .03, .13], [face(.13) - .03, foot]]), w, .006).rotateY(-Math.PI / 2).translate(w / 2, 0, 0), [0, y, 0], C.walnut, { ...W, grain: 'y' }); p(new THREE.CylinderGeometry(r + .014, r + .02, .035, 44).rotateX(Math.PI / 2), at(-.02), C.brass, BR, [tip, 0, 0]); }
 
   // ---------- the office door
   // It opens (officedoor.js): the bar's side of it is a piece of its own, and so is the other side, standing open. The ghost fills the opening while the light is worked out

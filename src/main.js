@@ -166,7 +166,7 @@ export function act(f, hand) {
   if (f.kind === 'panel') f.row.go();
   if (f.kind === 'flip') f.u.crate.flip(f.u.d);
   if (f.kind === 'record' && records.take(f.u.spot, hand)) held = hand;
-  if (f.kind === 'post') { const [x, , z] = PLAYER.p; onFeet([x, z - .56, Math.PI], -.42); say('Behind the bar. Pick some music, or something to watch.'); } // on your feet, so that you can see over the bar and on to the screen
+  if (f.kind === 'post') { const [x, , z] = PLAYER.p; onFeet([x, z - .56, Math.PI], -.42); say('Behind the bar. Pick some music, or something to watch. The lights are here too.'); } // on your feet, so that you can see over the bar and on to the screen
   if (f.kind === 'stand') { onFeet(cab.spot, -.42); say('In front of the arcade machine. Press it to play Last Call.'); }
   if (f.kind === 'dial') light(room.moodAt(f.h.uv));
   if (f.kind === 'cover') room.cover.press();
@@ -343,9 +343,10 @@ function outdoors() { // the view in the hidden room goes on for miles, and is w
   const far = hidden?.has(room.name); camera.far = far ? 12000 : room.name === 'island' ? 900 : 180; // from over the water, the far side of the island's sky is a long way off
   camera.updateProjectionMatrix(); if (renderer.xr.isPresenting) renderer.xr.setFoveation(far ? 1 : .5); $('tip').textContent = room.name === 'rec' ? 'Click the TV to play. Arrow keys, X for A, Z for B, Enter for Start. Escape pauses.' : TIP;
 }
+let litAs = null; const cinema = { get on() { return bar?.moodNames[bar.mood] === 'Movie'; }, press() { light(cinema.on ? litAs ?? bar.moodNames.indexOf('Blue') : bar.moodNames.indexOf('Movie')); } }; // the button under the big screen in the bar (src/wall.js). litAs: the lighting before Movie
 async function light(i) { // change the lighting, in places that have a dial for it. The light itself is fetched first, which takes a moment the first time
   const p = room, no = () => p !== room || (busy && (hidden?.has(p.name) || p.setting?.moving)) || p.hatch?.moving || i === p.mood || [...jobs].some((j) => j.dial); if (!p.setMood || no()) return;
-  if (!p.hasLight(i)) { p.wanted = i; const ok = await p.fetchLight(i); if (p.wanted !== i || no()) return; if (!ok) { say('That light won’t come on just now. Try it again in a moment.'); return; } } const blend = p.setMood(i), job = over(calm.matches ? 60 : 900, blend); things.relight(p); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; return job;
+  if (!p.hasLight(i)) { p.wanted = i; const ok = await p.fetchLight(i); if (p.wanted !== i || no()) return; if (!ok) { say('That light won’t come on just now. Try it again in a moment.'); return; } } if (p === bar && !cinema.on) litAs = p.mood; const blend = p.setMood(i), job = over(calm.matches ? 60 : 900, blend); things.relight(p); [...jobs].at(-1).dial = true; say(`Lights: ${p.moodNames[i]}.`); $('lights').textContent = `Lights: ${p.moodNames[i]}`; if (p === bar && !wall?.bare) wall?.redraw(); return job;
 }
 // While the bar's floor is being set out another way (src/rearrange.js), nothing else happens. If your seat goes, you find yourself in the nearest new one.
 async function aroundYou(f) {
@@ -717,7 +718,7 @@ function makePlace(name) {
   if (name === 'office') for (const o of p.def.otters) things.add(otter(o.name), { place: p, at: o.p, ry: o.ry, kind: 'keepsake', r: o.name === 'big' ? .075 : .045, tall: .145 }).id = `otter-${o.name}`;
   if (name === 'bar') {
     bar = p; p.menu.userData.kind = 'menu'; p.hits.push(p.menu, ...p.sheets); p.menu.add(glowRow); glowRow.renderOrder = 51;
-    music = makeMusic(p.player, { say, hushVideo: () => wall?.hush(), ask: (what) => duet.ask(what) }); duet = makeDuet({ friends, music, say, parcel, kin: akin }); wall = makeWall(p, { say, quietMusic: () => music.quiet(), ask: (what) => matinee.ask(what), along: () => matinee?.along() }); matinee = makeMatinee({ friends, parcel, kin: akin, wall, near: () => !!withMe() && (room === bar || !!room.roll?.down), say }); p.hits.push(p.strip, p.player); p.cover = makeCover(p, images.poster, { say, over, calm, hide: () => wall.away(), done: freshen }); p.remote = makeRemote(p.player, wall, { unveil: () => { if (p.cover.down) p.cover.press(); } }); p.hits.push(p.remote.tabs);
+    music = makeMusic(p.player, { say, hushVideo: () => wall?.hush(), ask: (what) => duet.ask(what) }); duet = makeDuet({ friends, music, say, parcel, kin: akin }); wall = makeWall(p, { say, quietMusic: () => music.quiet(), ask: (what) => matinee.ask(what), along: () => matinee?.along(), cinema }); matinee = makeMatinee({ friends, parcel, kin: akin, wall, near: () => !!withMe() && (room === bar || !!room.roll?.down), say }); p.hits.push(p.strip, p.player); p.cover = makeCover(p, images.poster, { say, over, calm, hide: () => wall.away(), done: freshen }); p.remote = makeRemote(p.player, wall, { unveil: () => { if (p.cover.down) p.cover.press(); } }); p.hits.push(p.remote.tabs);
     function freshen() { if (room !== p) return; mine.hide(); mark.visible = glowRow.visible = false; p.look?.(); } // what is polished reflects the change
     p.setting = rearrange(p, { say, over, calm, things, held: things.held, done: freshen, meanwhile: aroundYou, async ready(plan) { await Promise.race([p.fetchLight(p.mood, plan), wait(4000)]); return p.hasLight(p.mood, plan); } });
     bottles(p, things, { say });
