@@ -13,7 +13,7 @@ const STAND = {
   berth: [[-.76, 1.44, 'stave']], well: [[-.72, 1.1, 'stave']], rec: [[-2.2, -.55, 'stave']], shell: [[-1.12, 2.3, 'stave']], patio: door, lodge: door, garden: door, tower: door,
 };
 const TALL = .36, TOP = .145, FOOT = .115, BRASS = 0xc99a45, TAU = Math.PI * 2, LOOK = { stave: [0x6b4128, 0x7d4f2e, BRASS], leather: [0x57301d, 0x633620, BRASS], cask: [0x8a6a48, 0x9a7a55, 0x4a4038] };
-let soft = null; const under = () => (soft ||= (() => { const [c, g] = canvas(64, 64), q = g.createRadialGradient(32, 32, 10, 32, 32, 32); q.addColorStop(0, 'rgba(12,6,3,.7)'); q.addColorStop(.5, 'rgba(12,6,3,.4)'); q.addColorStop(1, 'rgba(12,6,3,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return texture(c); })());
+let soft = null; export const under = () => (soft ||= (() => { const [c, g] = canvas(64, 64), q = g.createRadialGradient(32, 32, 10, 32, 32, 32); q.addColorStop(0, 'rgba(12,6,3,.7)'); q.addColorStop(.5, 'rgba(12,6,3,.4)'); q.addColorStop(1, 'rgba(12,6,3,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return texture(c); })());
 
 function can(kind) {
   const h = heap(), [a, b, trim] = LOOK[kind], n = 14, wide = (y) => FOOT + (TOP - FOOT) * y / TALL, ring = (y, r, tube) => h.add(new THREE.TorusGeometry(r, tube, 6, 36).rotateX(Math.PI / 2).translate(0, y, 0), trim);
