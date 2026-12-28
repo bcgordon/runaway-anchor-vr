@@ -7,7 +7,7 @@ import { memory } from './link.js';
 // In one, whatever the page leaves clear shows the real room. Everything else is painted solid. The page itself never gets the camera picture.
 const GLOW = { whiskey: .5, late: .5, last: .3, blue: .4, movie: .2 }, BRASS = new THREE.Color(0x9c7435); // the brass edge, as bright as the room
 const FULL = [.84, .52], LEAST = [.36, .2], FAR = .75, GONE = 1.05; // the window's size, across and deep, and the smallest it goes, about a laptop's keyboard; and how far you can move from where you started before the real room comes back
-// Along its far edge are four brass tabs. Hold the trigger on Turn, Tilt or Size and drag, and the window goes with your hand; a press on Straighten takes the turn and the tilt out again. All of it is remembered, for the desk and the table together, since it is the same keyboard.
+// Along its far edge are four brass tabs, out only while you adjust it: from Adjust window, under the picture, until Done. Hold the trigger on Turn, Tilt or Size and drag, and the window goes with your hand; a press on Straighten takes the turn and the tilt out again. All of it is remembered, for the desk and the table together, since it is the same keyboard.
 const TAB = { d: .046, out: .052 }, TABS = [['turn', 'Turn', .17, -.09], ['size', 'Size', .17, .09], ['tilt', 'Tilt', .17, -.105], ['straight', 'Straighten', .2, .09]], ROW = .74; // how deep a tab is and how far out its middle lies; and what each does, what it says, how wide it is, and where it is along the edge in a window narrower than ROW, which has them in two rows. In metres
 const ROUND = Math.PI / 2, UP = .26, DOWN = -UP, saved = memory('runaway-anchor-window'), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)); // how far it turns, and how far its far edge or its near one comes up, in radians. Any further up and it would be in front of the buttons under the picture at the captain's table
 // Rubs out whatever has been drawn, as strongly as the picture is opaque.
@@ -40,16 +40,18 @@ export function desk({ camera, scene }) {
   function pose() { tray.rotation.set(tilt, home.ry + turn, 0, 'YXZ'); tray.position.y = home.y + Math.sin(Math.abs(tilt)) * (D / 2 + (tilt < 0 ? TAB.out + (rows - 1) * TAB.d : 0)); }
   const round = (p) => { tray.getWorldPosition(spin); return Math.atan2(p.x - spin.x, p.z - spin.z); }; // which way a point lies from the middle of it
   let on = false, wanted = true, set = false, pull = null, room = null, home = null, spot = '';
-  const show = () => { tray.visible = on && wanted; if (!tray.visible) pull = null; };
+  let adjusting = false; function adjust(yes) { adjusting = yes; for (const m of tabs) m.visible = yes; if (!yes && pull?.how !== 'slide') pull = null; } adjust(false);
+  const show = () => { tray.visible = on && wanted; if (!tray.visible) { pull = null; adjust(false); } };
 
   return {
     tray, real, back, get W() { return W; }, get D() { return D; }, get on() { return on; }, get open() { return tray.visible; }, get pulling() { return pull?.hand || null; }, tabs, get turn() { return turn; }, get tilt() { return tilt; },
     // Puts the window where it is wanted: [x, y, z, which way you face]. It lies between the screen and you, and a little over the near edge, where a real keyboard would be. at(place, spot): whether it is there already
-    fit(place, at) { if (this.at(place, at)) return; if (room) for (const m of solid) room.hits.splice(room.hits.indexOf(m), 1); if (!room) for (const m of tabs) m.label(); room = place; spot = at.join(); pull = null; const [x, y, z, ry] = at; home = Object.assign(new THREE.Vector3(x, y, z), { ry }); tray.position.copy(home); pose(); place.group.add(tray); place.hits.push(...solid); },
+    fit(place, at) { if (this.at(place, at)) return; if (room) for (const m of solid) room.hits.splice(room.hits.indexOf(m), 1); if (!room) for (const m of tabs) m.label(); room = place; spot = at.join(); pull = null; adjust(false); const [x, y, z, ry] = at; home = Object.assign(new THREE.Vector3(x, y, z), { ry }); tray.position.copy(home); pose(); place.group.add(tray); place.hits.push(...solid); },
     at: (place, at) => room === place && spot === at.join(),
     begin() { on = wanted = true; set = false; back.visible = real.visible = true; real.material.opacity = 0; tray.position.copy(home); pose(); show(); },
     end() { on = false; back.visible = real.visible = false; show(); },
     toggle() { wanted = !wanted; show(); }, shut() { wanted = false; show(); }, reveal() { wanted = true; show(); }, get room() { return room; },
+    get adjusting() { return adjusting; }, adjust: () => adjust(!adjusting && tray.visible),
     settled() { start.copy(camera.position); set = true; }, // you are in your seat: distances count from here
     covers(p, r = 0) { tray.updateWorldMatrix(true, false); tray.worldToLocal(hit.copy(p)); return Math.abs(hit.x) < W / 2 + .025 + r && Math.abs(hit.z) < D / 2 + .025 + r; }, // is this thing standing in it?
     // Is this hand over the window? Then it is typing, not pointing.
