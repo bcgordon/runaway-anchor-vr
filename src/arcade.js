@@ -4,16 +4,24 @@ import { sound } from './sounds.js';
 import { lastCall, W, H, A, B, LEFT, RIGHT } from './lastcall.js';
 import * as pads from './tv/pads.js';
 
-// The arcade machine in the den. Press it and you stand in front of it and play Last Call (src/lastcall.js), with the headset's controllers, a Bluetooth one, or a keyboard. Until then it plays by itself, without a sound.
+// The arcade machine in the den. Press it and you stand in front of it and play Last Call (src/lastcall.js), with the headset's controllers, a Bluetooth one, or a keyboard. Until then it plays by itself, without a sound. The spot on the floor in front of it only stands you there.
 // While you play, the thumbsticks and buttons belong to it, as they do to the television's games (src/den.js). Squeezing a grip gives them back.
 // The best score stays in this browser. A friend in the den sees and hears you play (src/onlooker.js), and the machine is theirs when you stop.
-// me: { say, camera, session(), flat(): there is no headset on, loud(): how loud the games in this room are set, 0 to 10, begun(): a game has the controls, stand(spot): puts you there, blip(what, n): a sound of the game, for a friend }
+// me: { say, camera, session(), flat(): there is no headset on, loud(): how loud the games in this room are set, 0 to 10, begun(): a game has the controls, stand(spot): puts you there, on your feet even if you are really sitting, blip(what, n): a sound of the game, for a friend }
 const kept = memory('runaway-anchor-arcade'), swap = memory('runaway-anchor-swap'), HOLD = 600, SLOW = 1 / 12, QUICK = 1 / 45; // HOLD: how long Select and Start are held together to stop, in ms. swap: whether a Bluetooth controller has its A and B the other way round, as set at the television. SLOW, QUICK: the least time between two pictures, in seconds, while it waits and while you play
+
+// The spot on the floor in front of it: a ring with two shoe prints. Press it, or land on it, and you stand there. Drawn here, so it needs no bake.
+function footprints([x, z, face]) {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), gold = '#f0c45c', map = new THREE.CanvasTexture(c); g.fillStyle = 'rgba(16, 26, 44, .8)'; g.beginPath(); g.arc(128, 128, 118, 0, 7); g.fill(); g.strokeStyle = gold; g.lineWidth = 9; g.beginPath(); g.arc(128, 128, 116, 0, 7); g.stroke(); g.lineWidth = 3; g.beginPath(); g.arc(128, 128, 102, 0, 7); g.stroke();
+  g.fillStyle = gold; for (const s of [-1, 1]) { g.save(); g.translate(128 + s * 31, 128); g.rotate(s * .13); g.beginPath(); g.ellipse(0, -24, 20, 36, 0, 0, 7); g.fill(); g.beginPath(); g.roundRect(-15, 24, 30, 30, [5, 5, 15, 15]); g.fill(); g.restore(); }
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; const m = new THREE.Mesh(new THREE.CircleGeometry(.19, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false })); m.name = 'standing'; m.position.set(x - Math.sin(face) * .13, .012, z - Math.cos(face) * .13); m.rotation.y = face; m.userData = { kind: 'stand' }; return m;
+}
 
 export function cabinet(place, me) {
   const { p, r, w, h, body, spot } = place.def.arcade, c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const g = c.getContext('2d', { alpha: false }), map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter;
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map })); glass.name = 'arcade'; glass.position.set(...p); glass.rotation.set(r[0], r[1], 0, 'YXZ'); place.group.add(glass);
   const box = new THREE.Mesh(new THREE.BoxGeometry(...body.size), new THREE.MeshBasicMaterial({ visible: false })); box.position.set(...body.p); box.rotation.y = r[1]; box.userData = { kind: 'arcade', size: new THREE.Vector3(...body.size) }; place.group.add(box); place.hits.push(box);
+  const mat = footprints(spot); place.group.add(mat); place.hits.push(mat); const under = new THREE.Vector3(spot[0], .3, spot[1]), shade = new THREE.Color(); let look = 0;
   let on = false, out = null, pan = null, last = 0, since = 1, hush = false, both = 0, usedPad = -1e9, guest = null, who = null; /* guest: the picture of your friend's game, and who() is their name */ const keys = pads.keyboard(window, () => on), here = new THREE.Vector3(), side = new THREE.Vector3();
   const game = lastCall({ best: Number(kept.get()) || 0, noise: (what, n) => { if (on) { blip(what, n); me.blip?.(what, n); } } }); game.draw(g); map.needsUpdate = true;
 
@@ -37,10 +45,11 @@ export function cabinet(place, me) {
   const keep = () => { if (game.s.score > game.s.best) game.s.best = game.s.score; if (game.s.best) kept.set(String(game.s.best)); };
   function stop() { if (!on) return; on = false; dress(); keep(); game.title(); since = 1; me.say('Your controllers work the room again.'); }
   return {
-    glass, box, game, get playing() { return on; }, gripPauses: true, get handsFree() { return performance.now() - usedPad > 4000; }, start, pause: stop, press() { if (on) stop(); else start(); },
+    glass, box, mat, spot, game, get playing() { return on; }, gripPauses: true, get handsFree() { return performance.now() - usedPad > 4000; }, start, pause: stop, press() { if (on) stop(); else start(); },
     watch(m, name) { if (m === guest) return; guest = m; who = name; dress(); }, get watching() { return !!guest && !on; }, // your friend's game, or nothing
     hear(what, n) { if (guest && !on) blip(what, Math.max(1, Math.min(12, n))); }, // a sound of theirs
     tick(dt, asleep) { // every frame while you are in the den. asleep: something else is being played in here, and this one waits
+      if ((look -= dt) < 0) { look = .25; mat.material.color.copy(shade.copy(place.tone(under)).multiplyScalar(1.5)).addScalar(.1); } // it lies in the light of the room, but you can always find it
       if (asleep && !on && !guest) return; const now = performance.now(); let down = 0; since += dt;
       if (on) {
         let q = 0; for (const pad of pads.paired()) q |= pads.fromPad(pad); if (q) usedPad = now; if (swap.get() === '1') q = pads.swapped(q); const hands = me.session()?.inputSources || []; q |= pads.fromTouch(hands) | keys.down; for (const s of hands) if (s.gamepad?.buttons[0]?.pressed && !s.hand) q |= s.handedness === 'left' ? pads.B : pads.A; // the triggers work too: the right one is A, the left one B

@@ -67,7 +67,8 @@ function nearest(x, z, y) { // the closest free bit of floor, for getting up out
   for (let r = .1; r < 1.6; r += .1) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, p = [x + Math.sin(a) * r, z + Math.cos(a) * r]; if (canStand(...p, room, y)) return p; } return null;
 }
 const head = new THREE.Vector3(), dir = new THREE.Vector3();
-function jump({ x, y, z }) { eye = EYE; const [a, b] = clear(x, z, y); goTo(a, b, undefined, room.ground(a, b, y) ?? y); } // to a spot you pointed at or threw to
+function onFeet([x, z, face], down) { eye = EYE; goTo(x, z, face); pitch = down; if (camera.getWorldPosition(head).y < EYE - .2) lift(EYE); } // to a spot where you need to be standing. If you are really sitting down, you are stood up
+function jump({ x, y, z }) { if (room === places.rec && cab && Math.hypot(x - cab.spot[0], z - cab.spot[1]) < .26) { onFeet(cab.spot, -.42); return; } eye = EYE; const [a, b] = clear(x, z, y); goTo(a, b, undefined, room.ground(a, b, y) ?? y); } // to a spot you pointed at or threw to
 function goTo(x, z, face, foot = room.ground(x, z) ?? 0) { // puts your head over x,z, wherever you are in your real room
   seat = null; fly.stop(); if (room.def.feet) room.def.feet.y = foot;
   if (renderer.xr.isPresenting) {
@@ -132,6 +133,7 @@ function show(list) { // highlight whatever is being pointed at
   mark.visible = glowRow.visible = false; chart.point(list.find((f) => f?.kind === 'chart')?.u); if (room === bar || room.roll?.down) wall?.point(list); if (room === places.pit) records?.point(list.find((f) => f?.kind === 'record')?.u.spot);
   for (const f of list) {
     if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = (f.over ? 0 : room.ground(f.h.point.x, f.h.point.z, f.h.point.y)) + .03; }
+    if (f?.kind === 'stand') { mark.visible = true; mark.position.copy(f.h.object.position).y += .03; }
     if (f?.kind === 'hole') { mark.visible = true; mark.position.copy(f.h.point).y += .03; }
     if (f?.kind === 'stool') { mark.visible = true; mark.position.set(f.u.stool.x, f.u.stool.y + (f.u.stool.bed ? .06 : .02), f.u.stool.z); if (f.over) mark.position.add(f.over.group.position); }
     if (f?.kind === 'lie') { const { mid: [x, z] } = f.u.end; mark.visible = true; mark.position.set(x, f.u.lie.y + .06, z); }
@@ -155,7 +157,8 @@ export function act(f, hand) {
   if (f.kind === 'panel') f.row.go();
   if (f.kind === 'flip') f.u.crate.flip(f.u.d);
   if (f.kind === 'record' && records.take(f.u.spot, hand)) held = hand;
-  if (f.kind === 'post') { eye = EYE; const [x, , z] = PLAYER.p; goTo(x, z - .56, Math.PI); pitch = -.42; if (camera.getWorldPosition(head).y < EYE - .2) lift(EYE); say('Behind the bar. Pick some music.'); } // if you are really sitting down, you are stood up, so that you can see over the bar and on to the screen
+  if (f.kind === 'post') { const [x, , z] = PLAYER.p; onFeet([x, z - .56, Math.PI], -.42); say('Behind the bar. Pick some music.'); } // on your feet, so that you can see over the bar and on to the screen
+  if (f.kind === 'stand') { onFeet(cab.spot, -.42); say('In front of the arcade machine. Press it to play Last Call.'); }
   if (f.kind === 'dial') light(room.moodAt(f.h.uv));
   if (f.kind === 'cover') room.cover.press();
   if (f.kind === 'tv') tele.press();
@@ -680,7 +683,7 @@ function makePlace(name) {
   if (p.def.fridge) p.fridge = fridge(p, { say, over, calm, things, held: (t) => [...hands.map((h) => h.c), camera].some((c) => things.of(c) === t) });
   if (p.def.roll) p.roll = roll(p, { say, over, calm, tele: () => tele, away: () => wall?.away(), near: ([a, b, c, d]) => { if (room !== p) return false; const h = camera.getWorldPosition(head); return h.x > a - .2 && h.x < c + .2 && h.z > b - .2 && h.z < d + .35; }, shown: (down) => { if (down) wall?.begin(); tele?.glass.material.color.setScalar(down ? .06 : 1); } }); // the television goes dark behind it
   if (name === 'rec') tele = television(p, { say, camera, session: () => renderer.xr.getSession(), flat: () => !renderer.xr.isPresenting, quiet: () => { music?.quiet(); wall?.away(); }, choose: chooseGame, begun, wave: (w, rate) => onlook.wave(w, rate) });
-  if (name === 'rec') cab = cabinet(p, { say, camera, session: () => renderer.xr.getSession(), flat: () => !renderer.xr.isPresenting, loud: () => tele.loud, begun, blip: (what, n) => onlook.blip(what, n), stand: ([x, z, face]) => goTo(x, z, face) });
+  if (name === 'rec') cab = cabinet(p, { say, camera, session: () => renderer.xr.getSession(), flat: () => !renderer.xr.isPresenting, loud: () => tele.loud, begun, blip: (what, n) => onlook.blip(what, n), stand: (spot) => onFeet(spot, -.42) });
   if (name === 'rec') texts = textLamp(p, { say, camera, still: () => calm.matches });
   if (p.def.hatch) fitHatch(p);
   for (const { p: at, size, ry, to } of p.def.ladders || []) { const m = put(new THREE.BoxGeometry(...size), 'ladder', { to, size: new THREE.Vector3(...size) }); m.position.set(...at); m.rotation.y = ry; }
