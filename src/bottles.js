@@ -28,6 +28,9 @@ export function makeBottle(q, id, { sheet, env }) {
   return g;
 }
 
+// Which bottle each corner of a surface belongs to, for src/lean.js: they are never joined to one another, since one of them may be away
+export function shelved(place, m) { const stood = place.def.b.stood; if (!stood?.some((s) => s[m.name])) return null; const of = new Uint8Array(m.geometry.attributes.position.count); stood.forEach((s, id) => { if (s[m.name]) of.fill(id + 1, s[m.name][0], s[m.name][0] + s[m.name][1]); }); return of; }
+
 export function bottles(place, things, { say }) {
   const part = (k) => place.group.getObjectByName(k).geometry.attributes.position, stood = place.def.b.stood, sheet = place.group.getObjectByName('spirits').material.map, kept = new Map();
   function fold(id, away) { // the corners it has in the room, all to one point, or back to where they were

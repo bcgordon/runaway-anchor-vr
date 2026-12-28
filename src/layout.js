@@ -5,7 +5,7 @@ import { Baker } from './baker.js';
 import { outside } from './outside.js';
 import { globe, dome, wheel, goose } from './fixtures.js';
 import { couches, CHEST } from './couches.js';
-import { door } from './doors.js'; import { stock } from './liquor.js';
+import { door } from './doors.js'; import { DOOR, STANDS, piece } from './officedoor.js'; import { stock } from './liquor.js';
 
 // The room itself, in metres: every wall, stool and bottle. No pictures or lettering here (see room.js).
 // After changing anything in this file, run `npm run bake -- bar <mood>` and `npm run bake -- bar <mood> den` for every lighting, so the light matches.
@@ -84,7 +84,7 @@ export function layout(mood = 'whiskey') {
   // ---------- walls, floor, ceilings
   const wall = (...a) => b.span(...a.slice(0, 6), a[6] ?? C.wall, { step: .2, ...a[7] });
   b.span(-5, -.1, -4.1, 5, 0, 5, C.floor, { mat: 'floor', step: .085, grain: 'z' }); wall(-5, 4, -4.2, 5, 4.1, 5, 0x4b3323);
-  { const { x0, x1, h } = SECRET; wall(-5.2, 0, -4.2, x0, h, -4); wall(x1, 0, -4.2, -1.6, h, -4); wall(-5.2, h, -4.2, -1.6, 4, -4); } wall(1.6, 0, -4.2, 3.7, 4, -4); wall(4.7, 0, -4.2, 5.2, 4, -4); wall(3.7, 2.15, -4.2, 4.7, 4, -4); wall(-1.6, 2.98, -4.2, 1.6, 4, -4); wall(-1.6, 0, -4.2, 1.6, 1.25, -4);
+  { const { x0, x1, h } = SECRET; wall(-5.2, 0, -4.2, x0, h, -4); wall(x1, 0, -4.2, -1.6, h, -4); wall(-5.2, h, -4.2, -1.6, 4, -4); } wall(1.6, 0, -4.15, 3.7, 4, -4); wall(4.7, 0, -4.15, 5.2, 4, -4); wall(3.7, 2.15, -4.15, 4.7, 4, -4); wall(-1.6, 2.98, -4.2, 1.6, 4, -4); wall(-1.6, 0, -4.2, 1.6, 1.25, -4);
   wall(-5.2, 0, -4, -5, 4, 5); wall(5, 0, -4, 5.2, 4, BENCH[0] - .775); wall(5, 0, BENCH[3] + .775, 5.2, 4, 5.2); wall(5, 0, -1.7, 5.2, 1.19, 4.55); wall(5, 3.2, -1.7, 5.2, 4, 4.55);
   for (const w of [[-5.2, 0, -4.2, -1.6, 4, -4], [1.6, 0, -4.2, 3.7, 4, -4], [4.7, 0, -4.2, 5.2, 4, -4], [3.7, 2.15, -4.2, 4.7, 4, -4]]) b.block(...w, false);
   // open joists over the room
@@ -260,7 +260,8 @@ export function layout(mood = 'whiskey') {
   { const { p: [x, y, z], tip, w, h } = PLAYER, p = kit(x, z, Math.PI), RB = (a, c, d, r) => new RoundedBoxGeometry(a, c, d, 2, r); p(RB(w + .04, h + .04, .03, .012), [0, y, -.02], C.walnut, GW, [tip, 0, 0]); p(RB(w + .012, h + .012, .012, .005), [0, y, -.005], C.brass, BR, [tip, 0, 0]); p(RB(.05, .16, .05, .01), [0, B.top + .09, -.05], C.brass, BR); p(RB(.24, .018, .16, .008), [0, B.top + .009, -.03], C.brass, BR); }
 
   // ---------- the office door
-  door(kit(4.2, -4.03, 0), 'bar');
+  // It opens (officedoor.js): the bar's side of it is a piece of its own, and so is the other side, standing open. The ghost fills the opening while the light is worked out
+  { const p = kit(DOOR.x, DOOR.z, 0), q = kit(...STANDS); door(p, 'bar', piece(p, 'leaf')); door(() => {}, 'office', piece(q, 'back')); b.add(new THREE.PlaneGeometry(1, 2.15), 0x5a3420, { mat: 'ghost', at: [DOOR.x, 1.075, -4.19] }); b.box(DOOR.x, 0, -4.05, .96, .012, .1, C.brass, { mat: 'enamel', step: .06 }); }
 
   goose(kit(4.2, -3.92, 0), 2.76); b.lamp(4.2, 2.64, -3.66, 0xffc98a, 1.5);
 

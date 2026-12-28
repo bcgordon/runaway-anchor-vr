@@ -54,10 +54,11 @@ const linear = Float32Array.from({ length: 256 }, (_, i) => 65535 * (i / 255) **
 
 // Reflections land where they should for the size of the room, and are softened the way varnish does it.
 // box.calm: a corner of the room, { min, max, k }, where the polish is worn down to k of what it is elsewhere
-function polish(m, env, shine, blur, box) {
+// away: where the room stands, when you see it from the next one (src/ajar.js)
+function polish(m, env, shine, blur, box, away) {
   m.envMap = env; m.combine = THREE.MixOperation; m.reflectivity = shine; m.needsUpdate = true; m.customProgramCacheKey = () => `polish${blur}${box.min}${box.max}${!!box.calm}`;
   m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader.replace('void main() {', 'varying vec3 vAt;\nvoid main() {\n  vAt = (modelMatrix * vec4(position, 1.)).xyz;');
+    sh.uniforms.roomAt = away; sh.vertexShader = sh.vertexShader.replace('void main() {', 'uniform vec3 roomAt; varying vec3 vAt;\nvoid main() {\n  vAt = (modelMatrix * vec4(position, 1.)).xyz - roomAt;');
     sh.fragmentShader = sh.fragmentShader.replace('void main() {', `varying vec3 vAt;
 vec3 toWall(vec3 r) {
   ${box.min ? `vec3 d = max((${vec(box.max)} - vAt) / r, (${vec(box.min)} - vAt) / r);
@@ -96,7 +97,7 @@ const drawn = {}, LIVE = ['monitor', 'clock', 'display', ...Object.keys(PHOTOS)]
 
 export function buildPlace(name, images) {
   const def = PLACES[name](), parts = def.b.merge(), group = new THREE.Group(), shiny = [], pieces = {}, tick = [], gloss = [];
-  group.name = name; def.b.bins = {}; // every shape it was put together from, now that they are in `parts`. They took more memory than everything else in the room
+  group.name = name; group.userData.place = true; def.b.bins = {}; // every shape it was put together from, now that they are in `parts`. They took more memory than everything else in the room
   const file = (mood, plan) => `./light/${name}${plan && plan !== def.plans[0] ? '-' + (moods && !def.near ? plan : 'near') : ''}${mood ? '@' + mood : ''}.bin`, wires = Object.keys(def.lamps || {}), level = Object.fromEntries(wires.map((k) => [k, LOW])), mixed = {}, read = (mood, plan) => (wires.length ? mixed[mood] ||= withLamps(lights[file(mood)], wires.filter((k) => level[k]).map((k) => [lights[lampFile(name, k, mood)], ...(level[k] === LOW ? def.lamps[k].soft(def.moods[mood]) : [1, 1])]), def.moods[mood].deep) : lights[file(mood, plan)]), sets = {}, moods = def.moods && Object.keys(def.moods), first = moods ? Math.max(0, moods.indexOf(FIRST)) : 0, light = read(moods?.[first]), glow = moods && (def.tone || lightAt(def, parts, read)), lit = [], hung = []; let at = 0; // glow: the light at any spot, for what moves about
   const buffed = (piece, surface) => { const k = def.parts?.[piece]?.shine; return k?.[surface] ?? (typeof k === 'number' ? k : def.shine.amount ?? 1); }; // how much of its polish a surface has here: a piece can have its own, for everything or by surface
   const after = def.near && read(moods?.[first], def.plans[1]); // what is only there set out the second way has its light from that
@@ -124,13 +125,13 @@ export function buildPlace(name, images) {
   if (def.aquarium) { // the sea all round, sun rays drifting through it, everything that lives in it, and a few rays reaching into the room
     const { p, r, dir } = def.aquarium, afloat = (m, ...at) => { sea.add(add(m, ...at)); return m; }, SPAN = (def.aquarium.span || 1.78) * Math.PI, dome = (r, n, m) => { const pos = [], uv = [], idx = []; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const a = (i / n - .5) * SPAN, e = -.5 + (def.aquarium.top ? 2.071 : 2) * j / m; pos.push(Math.sin(a) * Math.cos(e) * r, Math.sin(e) * r, -Math.cos(a) * Math.cos(e) * r); uv.push(i / n, Math.min(1, (e + .5) / 1.6)); if (i && j) { const q = i * (m + 1) + j, w = q - m - 1; idx.push(q, w, q - 1, w, w - 1, q - 1); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); return g; }, glow = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide };
     hung.push(afloat(flat(dome(r * 3.4, 64, 20), TEX.wide(), { side: THREE.DoubleSide }), ...p));
-    const beams = TEX.beams(), far = afloat(flat(dome(r * .96, 48, 12), beams, glow), ...p); far.renderOrder = 1; rays.push([far, .34]); tick.push((t) => { beams.offset.x = Math.sin(t * .06) * .03; });
+    const beams = TEX.beams(), far = afloat(flat(dome(r * .96, 48, 12), beams, glow), ...p); far.renderOrder = 1; far.name = 'sea beams'; rays.push([far, .34]); tick.push((t) => { beams.offset.x = Math.sin(t * .06) * .03; });
     allRound(name, { ...ctx, parent: sea }, def.aquarium);
   }
   if (def.shafts || def.aquarium?.shafts) { // rays of sun reaching into the room
-    const { dir, at } = def.shafts || { dir: def.aquarium.dir, at: def.aquarium.shafts }, axis = new THREE.Vector3(...dir), L = 4.6, glow = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }, soft = pic.shaft(), wide = new THREE.Vector3(), look = new THREE.Vector3(), mid = new THREE.Vector3();
+    const { dir, at } = def.shafts || { dir: def.aquarium.dir, at: def.aquarium.shafts }, axis = new THREE.Vector3(...dir), L = 4.6, glow = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }, soft = pic.shaft(), wide = new THREE.Vector3(), look = new THREE.Vector3(), mid = new THREE.Vector3(), root = new THREE.Vector3();
     at.forEach(([x, z, w], i) => { const m = add(flat(new THREE.PlaneGeometry(w, L).translate(0, L / 2, 0), soft, glow), x, .02, z); m.matrixAutoUpdate = false; m.frustumCulled = false; m.renderOrder = 5; rays.push([m, .15 + (i % 3) * .035]); // turns about its own length to face whoever is looking
-      m.onBeforeRender = (_, __, camera) => { look.setFromMatrixPosition(camera.matrixWorld).sub(mid.copy(m.position).addScaledVector(axis, 1.6)); wide.crossVectors(axis, look).normalize(); look.crossVectors(wide, axis); m.matrixWorld.makeBasis(wide, axis, look).setPosition(m.position); }; });
+      m.onBeforeRender = (_, __, camera) => { look.setFromMatrixPosition(camera.matrixWorld).sub(mid.copy(root.copy(m.position).add(group.position)).addScaledVector(axis, 1.6)); wide.crossVectors(axis, look).normalize(); look.crossVectors(wide, axis); m.matrixWorld.makeBasis(wide, axis, look).setPosition(root); }; });
   }
   if (def.openWater) openWater({ flat, add, tick, hung, rays, sea: TEX.wide(), beams: TEX.beams() }), pastPortholes(ctx, [.5, 1, .2]);
   if (def.bow) panes({ parent: group, hung }); // the glass over the lobby
@@ -167,16 +168,18 @@ export function buildPlace(name, images) {
     { const m = new THREE.MeshBasicMaterial({ color: 0xbdf3ee, transparent: true, opacity: .13, depthWrite: false, side: THREE.DoubleSide }), glass = put(new THREE.Mesh(def.tube, m)); tidal(m, clock, def.sun.dir); glass.name = 'glass'; glass.renderOrder = 4; solid.push(glass); } // the slide
     def.roof = heights(solid, def.sand, (x, y, z) => Math.hypot(x, z) < 1.6 && y > 5.2); campus({ parent: group, tick }, { roof: def.roof, sun: def.sun.dir }); def.solid = solid; def.look = glazed.look;
   }
-  const place = { name, def, group, sea, turning, monitor: screen, hung, sleeves: group.getObjectByName('sleeves'), pieces, tick, stools: def.seats, solids: def.b.solids, blocks: def.b.blocks, doors: def.doors, spots: def.spots, ground: def.ground, env: null, tone: () => new THREE.Color(0xffffff) }; // tone(p): the light on anything carried to that spot
+  const place = { name, def, group, sea, turning, monitor: screen, hung, sleeves: group.getObjectByName('sleeves'), pieces, tick, stools: def.seats, away: { value: new THREE.Vector3() }, solids: def.b.solids, blocks: def.b.blocks, doors: def.doors, spots: def.spots, ground: def.ground, env: null, tone: () => new THREE.Color(0xffffff) }; // tone(p): the light on anything carried to that spot
   if (name === 'bar') Object.assign(place, hangPictures(group, images, { reef: TEX.reef() }, hung));
   if (name === 'bar') { const from = hung.length; behindAnchor(ctx); outside(from); }
 
+  // With a door open the next room is there as well, and this one may be standing beside it. For its reflection a room is by itself, and in the middle
+  const alone = (f) => { const rest = group.parent.children.filter((g) => g !== group && g.userData.place && g.visible), at = group.position.clone(), turn = group.rotation.y, away = place.away.value.clone(), shown = group.visible; for (const g of rest) g.visible = false; group.visible = true; group.position.set(0, 0, 0); group.rotation.y = 0; place.away.value.set(0, 0, 0); group.updateMatrixWorld(true); f(); group.visible = shown; group.position.copy(at); group.rotation.y = turn; place.away.value.copy(away); group.updateMatrixWorld(true); for (const g of rest) g.visible = true; };
   // Takes one look round, and gives it to everything polished as its reflection.
   place.shine = (renderer, scene) => {
-    if (place.env) return; const target = new THREE.WebGLCubeRenderTarget(name === 'bar' ? 512 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), eye = new THREE.CubeCamera(.1, evening ? 900 : 200, target); eye.position.set(...def.shine.eye); eye.update(renderer, scene); place.env = target.texture;
-    for (const [m, shine, blur, box] of shiny) polish(m, target.texture, shine, blur, box);
+    if (place.env) return; const target = new THREE.WebGLCubeRenderTarget(name === 'bar' ? 512 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), eye = new THREE.CubeCamera(.1, evening ? 900 : 200, target); eye.position.set(...def.shine.eye); alone(() => eye.update(renderer, scene)); place.env = target.texture;
+    for (const [m, shine, blur, box] of shiny) polish(m, target.texture, shine, blur, box, place.away);
     let next; place.look = () => { // unseen: what must not show in a reflection. Take the new look into a second picture, since the one in use can't be drawn into
-      next ||= target.clone(); const was = eye.renderTarget, now = next, out = (place.unseen || []).filter((o) => o.visible); for (const o of out) o.visible = false; eye.renderTarget = now; eye.update(renderer, scene); for (const o of out) o.visible = true; next = was; place.env = now.texture; group.traverse((o) => { if (o.material?.envMap) o.material.envMap = now.texture; }); // glasses standing in the room too
+      next ||= target.clone(); const was = eye.renderTarget, now = next, out = (place.unseen || []).filter((o) => o.visible); for (const o of out) o.visible = false; eye.renderTarget = now; alone(() => eye.update(renderer, scene)); for (const o of out) o.visible = true; next = was; place.env = now.texture; group.traverse((o) => { if (o.material?.envMap) o.material.envMap = now.texture; }); // glasses standing in the room too
     };
   };
   if (moods) { // lighting you can change: the light for each mood was worked out ahead of time, so this only blends from one to the next

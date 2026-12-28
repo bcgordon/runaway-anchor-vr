@@ -43,5 +43,5 @@ export function outside(b, sea) {
 // The far water and its sun rays, which move, so they are added when the place is built.
 export function openWater({ flat, add, tick, hung, rays, sea, beams }) {
   const wrap = (r, h) => new THREE.CylinderGeometry(r, r, h, 72, 1, true, -1.35, 3.85), glow = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide };
-  hung.push(add(flat(wrap(21, 21), sea, { side: THREE.BackSide }), 0, 6.4, 2)); const shine = add(flat(wrap(20, 19), beams, glow), 0, 6.6, 2); shine.renderOrder = 1; rays.push([shine, .3]); tick.push((t) => { beams.offset.x = Math.sin(t * .06) * .03; });
+  hung.push(add(flat(wrap(21, 21), sea, { side: THREE.BackSide }), 0, 6.4, 2)); const shine = add(flat(wrap(20, 19), beams, glow), 0, 6.6, 2); shine.renderOrder = 1; shine.name = 'sea rays'; rays.push([shine, .3]); tick.push((t) => { beams.offset.x = Math.sin(t * .06) * .03; });
 }
