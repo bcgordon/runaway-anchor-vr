@@ -1,35 +1,49 @@
-// Shapes the people you can meet and works out their light, then packs them into src/crew.bin. Run with: npm run crew
-import { writeFileSync } from 'node:fs'; import { gzipSync } from 'node:zlib'; import * as THREE from 'three';
-import { PEOPLE, hand, face, HAIR, BEARD, GLASSES, up, EARS, TOP, BUILD } from './crew/people.js'; import { Figure, later } from './crew/low.js';
+// Shapes the people you can meet, rounds them off and works out their light, then packs them into src/crew.bin. Run with: npm run crew
+import { writeFileSync } from 'node:fs'; import { availableParallelism } from 'node:os'; import { Worker, isMainThread, parentPort } from 'node:worker_threads'; import { gzipSync } from 'node:zlib'; import * as THREE from 'three';
+import { PEOPLE, hand, face, HAIR, BEARD, GLASSES, up, EARS, TOP, BUILD } from './crew/people.js'; import { Figure, SLOT, later } from './crew/low.js'; import { solid, shine, thin } from './crew/soft.js';
 const LIPS = -6.4, step = THREE.MathUtils.smoothstep, q = new THREE.Vector3(), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // Where a corner goes when the mouth is open, and when the eyes are shut. Both are straight down, in centimetres.
+const along = (l, x) => { let i = 1; while (i < l.length - 1 && l[i][0] < x) i++; const [a, b] = [l[i - 1], l[i]]; return a[1] + (b[1] - a[1]) * clamp((x - a[0]) / (b[0] - a[0]), 0, 1); };
 const nudge = (face) => { const back = face.clone().invert(); return (t, at) => {
-  if (t.part !== 'head' || t.still) return [0, 0];
-  if (t.eye) { q.copy(at).applyMatrix4(t.eye.clone().invert()); return [0, t.lid ? .95 : Math.max(0, (q.y + .45) * .93)]; }
-  const p = at.clone().applyMatrix4(back), mid = t.q.reduce((a, v) => a + q.copy(v).applyMatrix4(back).y / 3, 0), x = Math.abs(p.x), corner = 1 - step(x, 1.2, 2.7), front = step(p.z, 3.4, 7) * (1 - step(x, 1.8, 6) * .75); // most in the middle, none at the neck or the ears
-  if (t.seam) return [1.25 * step(-p.y, 6.42, 6.5) * corner, 0]; // the line between the lips stretches into the open mouth
-  if (Math.abs(p.y - LIPS) < .12 && x < 2.4) return [mid < LIPS ? 1.25 * corner : 0, 0]; // where the lips meet, the lower one goes and the upper one stays
-  return [1.25 * step(-p.y, -LIPS, 7.5) * front, 0];
+  if (t.part !== 'head' || t.still || t.kind === 'glasses') return [0, 0];
+  if (t.eye) { // the upper lid comes down to the lower one, the lashes with it, and what is behind them is pressed flat
+    q.copy(at).applyMatrix4(t.eye.clone().invert()); const { rim, lash, lid } = t.eye.arcs, low = along(rim, q.x); if (t.lid) { const y = along(lid, q.x); return [0, THREE.MathUtils.lerp(y - .3 - low, .25, step(q.y, y - .45, y + .45))]; } return [0, Math.max(0, t.lash ? along(lash, q.x) - low + (q.y - along(lash, q.x)) * .5 : (q.y - low + .06) * .98)]; }
+  const p = at.clone().applyMatrix4(back), x = Math.abs(p.x), corner = 1 - step(x, 1.2, 2.7), chin = step(p.z, 3.4, 7), jaw = step(-p.y, -LIPS, 7.5) * (1 - step(x, 1.8, 6) * .75); // most in the middle, none at the neck or the ears
+  if (t.seam) return [1.12 * step(-p.y, 6.42, 6.5) * corner, 0]; // the line between the lips stretches into the open mouth
+  return [1.25 * chin * (t.low ? Math.max(corner, jaw) : jaw), 0]; // the lower lip goes and the upper one stays, though they meet
 }; };
-const chunks = [], head = {}; let at = 0; const add = (a) => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), pad = (4 - b.length % 4) % 4; chunks.push(b, Buffer.alloc(pad)); const o = at; at += b.length + pad; return [o, a.length]; };
-const pack = (m) => Object.fromEntries(Object.entries(m).map(([k, g]) => [k, { pos: add(Int16Array.from(g.pos, (v) => Math.round(v * 200))), col: add(Uint8Array.from(g.col, (v) => Math.round(255 * clamp(v, 0, 1) ** (1 / 2.2)))), ...(k === 'head plain' && { move: add(Uint8Array.from(g.move, (v) => Math.round(clamp(v, 0, 2.5) * 100))) }) }]));
-for (const [name, make] of Object.entries(PEOPLE)) {
-  const p = make(), o = head[name] = { ...pack(p.F.bake(0, nudge(p.F.face))), window: p.helmet && { r: p.helmet.win, z: p.helmet.zW + .5 } }; let n = p.F.t.length;
-  for (const [side, s] of [['right', 1], ['left', -1]]) for (const how of ['open', 'hold', 'pad']) { const F = new Figure(); F.part = `${side} ${how}`; hand(F, { side: s, [how]: true, ...p.hands }); Object.assign(o, pack(F.bake())); if (how === 'open') n += F.t.length; }
-  console.log(`${name}: ${n} triangles`);
+// Numbers next to each other are much alike, so what is kept is how each differs from the one before, one kind at a time: that packs far smaller. src/friend.js puts them back.
+const chunks = [], head = {}; let at = 0; const add = (b, n = b.length) => { const pad = (4 - b.length % 4) % 4; chunks.push(b, Buffer.alloc(pad)); const o = at; at += b.length + pad; return [o, n]; };
+const bytes = (rows, wide) => { const n = rows.length, b = Buffer.alloc(n * wide); for (let k = 0; k < wide; k++) for (let i = 0, was = 0; i < n; i++) { b[k * n + i] = rows[i][k] - was & 255; was = rows[i][k]; } return add(b); };
+const words = (rows, wide) => { const n = rows.length, b = Buffer.alloc(n * wide * 2); for (let k = 0; k < wide; k++) for (let i = 0, was = 0; i < n; i++) { const d = rows[i][k] - was, z = (d << 1 ^ d >> 31) & 65535; b[k * n * 2 + i] = z & 255; b[k * n * 2 + n + i] = z >> 8; was = rows[i][k]; } return add(b); };
+const shape = ({ index, rows }) => ({ n: rows.length, index: words([...index].map((k) => [k]), 1), pos: words(rows.map((r) => r.p.map((v) => Math.round(v * 200))), 3), ...(rows.some((r) => r.move.some((v) => v > 0)) && { move: bytes(rows.map((r) => r.move.map((v) => Math.round(clamp(v, 0, 2.5) * 100))), 2) }) });
+const color = ({ rows }) => ({ col: bytes(rows.map((r) => [0, 1, 2].map((k) => Math.round(255 * clamp(r.L[0][k] + r.L[0][3] * [1, .9, .75][k], 0, 1) ** (1 / 2.2)))), 3) });
+const bake = async (T, among) => thin(T, [shine(T, among)]), HANDS = [['right', 1], ['left', -1]].flatMap(([side, s]) => ['open', 'hold', 'pad'].map((how) => [`${side} ${how}`, { side: s, [how]: true }]));
+const hands = async (more) => { const o = {}; for (const [k, how] of HANDS) { const F = new Figure(); F.part = k; F.kind = 'hand'; hand(F, { ...how, ...more }); Object.assign(o, await bake(solid(F))); } return o; };
+
+// The slow part, cut into jobs that run side by side.
+const LAYERS = { hair: HAIR, beard: BEARD, glasses: GLASSES, ears: EARS, top: TOP }, bases = {}, base = (g) => (bases[g] ||= (() => { const F = new Figure(); F.layer = 'base '; const H = face(F, g), move = nudge(F.face); return { T: solid(F, move), wear(layer, go, kind = layer) { const F = new Figure(); F.layer = `${layer} `; F.kind = kind; go(F, H); return solid(F, move); } }; })());
+async function job([what, g, k]) {
+  if (what === 'crew') { const p = PEOPLE[g](); return { m: { ...await bake(solid(p.F, nudge(p.F.face))), ...await hands(p.hands) }, window: p.helmet && { r: p.helmet.win, z: p.helmet.zW + .5 } }; }
+  if (what === 'hands') return { m: await hands({ skin: later('skin'), cuff: later('cuff'), trim: later('trim'), stripe: later('stripe') }) };
+  const { T: head, wear } = base(g), make = LAYERS[what][k];
+  if (what === 'hair') { const T = wear('hair', make), all = [...head, ...T], glasses = wear('wear', up(k), 'glasses'); return { m: await bake(T, all), up: await bake(glasses, [...all, ...glasses]), face: shine(head, all) }; } // with it, glasses pushed up into it, and the face under it
+  const T = what === 'top' ? wear('top', (F) => { F.part = 'chest'; make(F, ...BUILD[g]); }) : what === 'glasses' ? wear('wear', make, 'glasses') : wear(what, make); return { m: await bake(T, [...head, ...(what === 'top' ? wear('hair', HAIR.short) : []), ...T]) };
 }
+if (!isMainThread) { parentPort.on('message', async ([i, j]) => parentPort.postMessage([i, await job(j)])); await new Promise(() => {}); }
+const jobs = [...Object.keys(PEOPLE).map((n) => ['crew', n]), ['hands'], ...['f', 'm'].flatMap((g) => Object.entries(LAYERS).flatMap(([what, of]) => Object.keys(of).map((k) => [what, g, k])))], done = [];
+await new Promise((ok, no) => { let next = 0, left = jobs.length; for (let n = 0; n < Math.min(8, availableParallelism()); n++) { const w = new Worker(new URL(import.meta.url)), go = () => { if (next < jobs.length) w.postMessage([next, jobs[next++]]); else w.terminate(); }; w.on('error', no); w.on('message', ([i, r]) => { done[i] = r; if (!--left) ok(); go(); }); go(); } });
+const got = (...j) => done[jobs.findIndex((q) => q.join() === j.join())], whole = (m) => Object.values(m).reduce((a, g) => a + g.index.length / 3, 0), sizes = {};
+for (const name of Object.keys(PEOPLE)) { const { m, window } = got('crew', name); head[name] = { ...Object.fromEntries(Object.entries(m).map(([k, g]) => [k, { ...shape(g), ...color(g) }])), window }; sizes[name] = whole(Object.fromEntries(Object.entries(m).filter(([k]) => !/hold|pad/.test(k)))); }
+
 // The parts of a look of your own. Their colors come later (src/friend.js), so what is kept is the light that falls on each, and which color goes there.
 // The face is lit once for every hair style, because hair throws a shadow on it. Everything else is lit once.
-const lit = (g) => add(Uint8Array.from(g.light, (v) => Math.round(255 * Math.sqrt(clamp(v, 0, 2) / 2)))), part = (g) => ({ pos: add(Int16Array.from(g.pos, (v) => Math.round(v * 200))), slot: add(Uint8Array.from(g.slot)), light: lit(g), ...(g.move.some((v) => v > 0) && { move: add(Uint8Array.from(g.move, (v) => Math.round(clamp(v, 0, 2.5) * 100))) }) });
-const figure = (gender, ...more) => { const F = new Figure(); F.layer = 'base '; const f = face(F, gender); for (const [layer, go] of more) { F.layer = `${layer} `; go(F, f); } return F.bake(0, nudge(F.face)); }, only = (out, layer) => Object.fromEntries(Object.entries(out).filter(([k]) => k.split(' ')[1] === layer).map(([k, g]) => [`${k.split(' ')[0]} ${layer} ${k.split(' ')[2]}`, part(g)]));
-const own = head.own = { base: {}, lights: {}, hair: {}, beard: {}, glasses: {}, up: {}, ears: {}, top: {}, hands: {} };
+const lit = (rows, k = 0) => bytes(rows.map((r) => r.L[k].map((v) => Math.round(255 * Math.sqrt(clamp(v, 0, 2) / 2)))), 4), slot = (rows) => bytes(rows.map((r) => [r.w < .004 ? r.slot : (r.slot === SLOT.skin ? 16 : 136) + Math.round(Math.min(1, r.w) * 119)]), 1); // 16 and up: skin on its way to lip. 136 and up: hair on its way to gray
+const parts = (m) => Object.fromEntries(Object.entries(m).map(([k, g]) => [k, { ...shape(g), slot: slot(g.rows), light: lit(g.rows) }])), own = head.own = { base: {}, lights: {}, hair: {}, beard: {}, glasses: {}, up: {}, ears: {}, top: {}, hands: {} };
 for (const g of ['f', 'm']) {
-  own.lights[g] = {}; own.hair[g] = {}; own.beard[g] = {}; own.glasses[g] = {}; own.up[g] = {}; own.ears[g] = {}; own.top[g] = {};
-  for (const [k, make] of Object.entries(HAIR)) { const out = figure(g, ['hair', make]), base = out['head base plain']; own.base[g] ||= part(base); own.lights[g][k] = lit(base); own.hair[g][k] = only(out, 'hair'); own.up[g][k] = only(figure(g, ['hair', make], ['wear', up(k)]), 'wear'); }
-  for (const [k, make] of Object.entries(BEARD)) own.beard[g][k] = only(figure(g, ['beard', make]), 'beard');
-  for (const [k, make] of Object.entries(GLASSES)) own.glasses[g][k] = only(figure(g, ['hair', HAIR.bald], ['wear', make]), 'wear');
-  for (const [k, make] of Object.entries(EARS)) own.ears[g][k] = only(figure(g, ['hair', HAIR.bald], ['ears', make]), 'ears');
-  for (const [k, make] of Object.entries(TOP)) own.top[g][k] = only(figure(g, ['hair', HAIR.short], ['top', (F) => { F.part = 'chest'; make(F, ...BUILD[g]); }]), 'top');
+  const skin = (await thin(base(g).T, Object.keys(HAIR).map((k) => got('hair', g, k).face)))['head base plain']; own.base[g] = { ...shape(skin), slot: slot(skin.rows) }; own.lights[g] = Object.fromEntries(Object.keys(HAIR).map((k, i) => [k, lit(skin.rows, i)])); sizes[`face ${g}`] = skin.index.length / 3;
+  for (const [what, of] of Object.entries(LAYERS)) { own[what][g] = {}; if (what === 'hair') own.up[g] = Object.fromEntries(Object.keys(of).map((k) => [k, parts(got(what, g, k).up)])); for (const k of Object.keys(of)) { const { m } = got(what, g, k); own[what][g][k] = parts(m); sizes[`${what} ${g} ${k}`] = whole(m); } }
 }
-for (const [side, s] of [['right', 1], ['left', -1]]) for (const how of ['open', 'hold', 'pad']) { const F = new Figure(), k = `${side} ${how}`; F.part = k; hand(F, { side: s, [how]: true, skin: later('skin'), cuff: later('cuff'), trim: later('trim'), stripe: later('stripe') }); own.hands[`${k} plain`] = part(F.bake()[`${k} plain`]); }
-const H = Buffer.from(JSON.stringify(head)), len = Buffer.alloc(4); len.writeUInt32LE(H.length); const file = gzipSync(Buffer.concat([len, H, Buffer.alloc((4 - H.length % 4) % 4), ...chunks]), { level: 9 }); writeFileSync(new URL('../src/crew.bin', import.meta.url), file); console.log(`${(file.length / 1024).toFixed(0)} KB`);
+Object.assign(own.hands, parts(got('hands').m)); sizes['two hands'] = whole(got('hands').m) / 3;
+console.log(`Triangles: ${Object.entries(sizes).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+const J = Buffer.from(JSON.stringify(head)), len = Buffer.alloc(4); len.writeUInt32LE(J.length); const file = gzipSync(Buffer.concat([len, J, Buffer.alloc((4 - J.length % 4) % 4), ...chunks]), { level: 9 }); writeFileSync(new URL('../src/crew.bin', import.meta.url), file); console.log(`${(file.length / 1024).toFixed(0)} KB`);

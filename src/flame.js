@@ -8,12 +8,13 @@ const shape = new THREE.PlaneGeometry(1, 1), kinds = {
   flame: `float y = vUv.y, x = (vUv.x - .5) * 2. + (n(vec2(vUv.x * 3. + s, y * 3. - t * 2.8)) - .5) * .9 * y, w = .6 * pow(1. - y, .75) * smoothstep(-.03, .24, y), f = smoothstep(w, w * .2, abs(x)) * smoothstep(1., .5, y + n(vec2(vUv.x * 6. + s, y * 4. - t * 3.6)) * .35);
   vec3 c = mix(vec3(1., .18, .02), mix(vec3(1., .5, .08), vec3(1., .9, .55), smoothstep(.55, 1., f)), smoothstep(.1, .7, f)); float g = smoothstep(.34, 0., length(vUv - vec2(.5, .35))) * .2; gl_FragColor = vec4(c * f + vec3(1., .5, .14) * g, 1.);`,
   sparks: `vec2 p = vUv * 2. - 1.; float r = length(p), a = atan(p.y, p.x), k = floor(t * 24.) + s; float ray = pow(n(vec2(a * 7., k * 3.7)), 5.) * smoothstep(1., .15, r / (.45 + .55 * n(vec2(a * 5., k)))) * 2.4; gl_FragColor = vec4(vec3(1., .74, .36) * ray + vec3(1., .9, .66) * exp(-r * r * 22.) + vec3(1., .5, .16) * exp(-r * r * 5.) * .3 * smoothstep(1., .6, r), 1.);`,
+  smoke: `vec2 p = vUv * 2. - 1.; float r = length(p) * (1. + .5 * (n(p * 2.4 + vec2(s, -t * 1.6)) - .5)); gl_FragColor = vec4(vec3(.62, .6, .58) * smoothstep(.95, 0., r) * .5, 1.);`,
 };
 // size: how wide and tall it is. A flame stands on its spot, and sparks are round it
 export function flame(kind, w, h = w) {
-  const m = new THREE.Mesh(shape, new THREE.ShaderMaterial({ uniforms: { t: CLOCK, s: { value: Math.random() * 40 }, size: { value: new THREE.Vector3(w, h, kind === 'flame' ? .42 : 0) } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
+  const m = new THREE.Mesh(shape, new THREE.ShaderMaterial({ uniforms: { t: CLOCK, s: { value: Math.random() * 40 }, size: { value: new THREE.Vector3(w, h, kind === 'flame' ? .42 : 0) }, fade: { value: 1 } }, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor,
     vertexShader: 'uniform vec3 size; varying vec2 vUv; void main() { vUv = uv; vec3 o = modelMatrix[3].xyz, side = normalize(vec3(viewMatrix[0][0], 0., viewMatrix[2][0])); vec3 p = o + side * position.x * size.x + vec3(0., 1., 0.) * (position.y + size.z) * size.y; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.); }',
-    fragmentShader: `uniform float t, s; varying vec2 vUv; ${NOISE}\nvoid main() { ${kinds[kind]}\n  #include <colorspace_fragment>\n}` })); m.renderOrder = 6; m.frustumCulled = false; m.visible = false; m.name = kind; return m;
+    fragmentShader: `uniform float t, s, fade; varying vec2 vUv; ${NOISE}\nvoid main() { ${kinds[kind]}\n  gl_FragColor.rgb *= fade;\n  #include <colorspace_fragment>\n}` })); m.renderOrder = 6; m.frustumCulled = false; m.visible = false; m.name = kind; return m;
 }
 
 // A row of the same thing, standing where they belong and drawn in one go. The ones that have been taken are left out.
