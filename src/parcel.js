@@ -1,13 +1,13 @@
 // What goes from one of you to the other in pieces: a film, and a song. It has a channel of its own, so that a movement or a word never has to wait for it.
 // Whoever wants something asks with a word and a number of their own for it (`ask`). What comes back carries that number: { id, size }, then so many bytes. A song comes as it is being made, in blocks with `more` on them, and then { id, end }. A size of -1 is a no, and `why` the error behind it, if there was one.
-const CHUNK = 16384, HIGH = 1 << 20, LOW = 1 << 18, BIGGEST = 6e7, BLOCK = 65536, PACE = 150; // HIGH and LOW: how much may be on its way at once, in bytes. PACE: the least time between two blocks of a song, in ms, which leaves room for the voices
+const CHUNK = 16384, HIGH = 1 << 20, LOW = 1 << 18, BIGGEST = 6e7, BLOCK = 65536, PACE = 150, BURST = 4, EVEN = 25; // HIGH and LOW: how much may be on its way at once, in bytes. PACE: the least time between two blocks of a song, in ms, which leaves room for the voices. BURST and EVEN: a big piece goes out this many bits at a time, with this long between, in ms. All at once it would choke the connection, and every word and movement would wait behind it
 const num = (v) => (Number.isFinite(v) && v >= 0 && v <= 1e9 ? v : 0), rest = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 export function parcels({ friends }) {
   let ch = null, line = Promise.resolve(), cur = null, asked = 0; const waiting = new Map(), dropped = new Set();
   const room = (c) => new Promise((ok) => { if (c.bufferedAmount < HIGH) { ok(); return; } c.bufferedAmountLowThreshold = LOW; const done = () => { clearInterval(t); c.removeEventListener('bufferedamountlow', done); ok(); }, t = setInterval(() => { if (c.readyState !== 'open') done(); }, 500); c.addEventListener('bufferedamountlow', done); });
   function put(id, b, head) { // one after the other, in small bits. True if all of it went
-    const c = ch; line = line.then(async () => { if (c?.readyState !== 'open' || dropped.has(id)) return false; c.send(JSON.stringify({ id, size: b ? b.byteLength : -1, ...head })); for (let i = 0; b && i < b.byteLength; i += CHUNK) { await room(c); if (c.readyState !== 'open' || dropped.has(id)) return false; c.send(b.slice(i, i + CHUNK)); } return true; }).catch(() => false); return line;
+    const c = ch; line = line.then(async () => { if (c?.readyState !== 'open' || dropped.has(id)) return false; c.send(JSON.stringify({ id, size: b ? b.byteLength : -1, ...head })); for (let i = 0; b && i < b.byteLength; i += CHUNK) { await room(c); if (c.readyState !== 'open' || dropped.has(id)) return false; c.send(b.slice(i, i + CHUNK)); if (i / CHUNK % BURST === BURST - 1) await rest(EVEN); } return true; }).catch(() => false); return line;
   }
   function take({ data }) {
     if (typeof data === 'string') { let h; try { h = JSON.parse(data); } catch { return; } const w = waiting.get(num(h.id)); cur = null; if (h.end) { waiting.delete(num(h.id)); w?.end?.(); return; } if (!(h.size > 0 && h.size < BIGGEST)) { waiting.delete(num(h.id)); w?.no(num(h.why)); return; } cur = { id: num(h.id), size: Number(h.size), more: !!h.more, got: 0, parts: [] }; return; }

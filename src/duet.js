@@ -1,7 +1,7 @@
 import { roll, keepRoll } from './songbook.js'; import { picture, square } from './panel.js'; import { canvas } from './paint.js'; import { art, plex, tapeUrl } from './plex.js'; import { TUNES } from './house.js'; import { tape } from './tape.js';
 
 // One music for the two of you. What either of you plays, both hear, each as loud as it is where they are. Whoever pressed play last has it, and the other's stops.
-// What goes to the other side is which song it is and how far along, with the names, a small picture of the sleeve, and the piano's keys. The song itself is played over there too, in step (src/tape.js): from their own Plex if it is the same one as yours, or handed on ahead of time, in pieces. Its address, the Plex sign-in and the library never are.
+// What goes to the other side is which song it is and how far along, with the names, a small picture of the sleeve, and the piano's keys. The song itself is played over there too, in step (src/tape.js): from the Plex you play it from, if they can get to that one too, or handed on ahead of time, in pieces. Its address, the Plex sign-in and the library never are.
 // Sending the sound as it played was how it began, and it stuttered: whatever is lost on the way of a live sound is lost. That is only done now for a friend whose page is an older one, or who can't play it any other way.
 // It is one side's music all the same. Pause and skip on the other are asked for with a word, which that side follows.
 const DRIFT = .15, LATE = .2, SOON = .05, PIC = 256, MOST = { pic: 90000, keys: 240000 }; // DRIFT: how far off the time may run before it is told again. LATE: about how long a live sound is on its way, and SOON a word, for keeping in step. In seconds. MOST: the longest the picture and the keys may be, as text
@@ -28,7 +28,7 @@ export function duet({ friends, music, say, parcel, kin }) {
   const same = (a, b) => ['on', 'home', 's', 'i', 'n', 'd', 'x', 'r'].every((k) => a[k] === b[k]) && Math.abs(a.t + (a.on ? (b.at - a.at) / 1000 : 0) - b.t) < DRIFT;
   function now() { // what is playing here, as it is told
     const m = music.song, h = TUNES.indexOf(m), a = m.house ? 0 : id(`album ${m.parentRatingKey || m.ratingKey}`), after = music.after, x = after && !after.house && !m.house ? id(after.ratingKey) : 0; give.clear(); if (!m.house) give.set(id(m.ratingKey), m); if (x) give.set(x, after); return {
-      on: music.playing, home: music.home, t: Math.round(music.time * 100) / 100, d: num(music.el.duration, 1e5), i: music.number - 1, n: music.queue.length, s: id(m.house ? m.url : m.ratingKey), title: words(m.title), ...(h >= 0 ? { tune: h, made: music.from?.n } : { by: words(m.originalTitle || m.grandparentTitle), album: words(m.parentTitle), a, ...(x && { x }), ...(kin.same && { r: String(m.ratingKey) }) }),
+      on: music.playing, home: music.home, t: Math.round(music.time * 100) / 100, d: num(music.el.duration, 1e5), i: music.number - 1, n: music.queue.length, s: id(m.house ? m.url : m.ratingKey), title: words(m.title), ...(h >= 0 ? { tune: h, made: music.from?.n } : { by: words(m.originalTitle || m.grandparentTitle), album: words(m.parentTitle), a, ...(x && { x }), ...(kin.gives && { r: String(m.ratingKey) }) }),
     };
   }
   function extras(m, s) { // the sleeve's picture, and the keys if it plays from the piano. Each goes once
@@ -48,12 +48,12 @@ export function duet({ friends, music, say, parcel, kin }) {
       const c = num(m.c); if (mine && (c < turn || (c === turn && friends.role === 'host'))) return; turn = Math.max(turn, c); if (mine) over(); // both at once: the host's counts
       const who = friends.friend?.name || 'Your friend', h = TUNES[m.tune], a = num(m.a), d = num(m.d, 1e5), n = Math.max(1, num(m.n)), key = `theirs-${num(m.s)}`, was = music.guest?.key;
       const song = h || { ratingKey: key, type: 'track', guest: true, title: words(m.title) || 'A song', grandparentTitle: words(m.by), parentTitle: words(m.album), parentRatingKey: `theirs-album-${a}`, parentThumb: pics.get(a) };
-      const it = { key, who, song, on: m.on === true, home: m.home, a, s: num(m.s), x: num(m.x), r: typeof m.r === 'string' && /^\d{1,12}$/.test(m.r) && kin.same ? m.r : '', house: h, t: Math.max(0, num(m.t, 1e5) + (friends.knows('song') && far.how !== 4 ? SOON : -LATE)), d, i: Math.min(n - 1, num(m.i)), n, at: performance.now(), made: h && Number.isInteger(m.made) ? num(m.made, 200) : null, fresh: a !== album || !!h }; album = a; music.theirs(it);
+      const it = { key, who, song, on: m.on === true, home: m.home, a, s: num(m.s), x: num(m.x), r: typeof m.r === 'string' && /^\d{1,12}$/.test(m.r) ? m.r : '', house: h, t: Math.max(0, num(m.t, 1e5) + (friends.knows('song') && far.how !== 4 ? SOON : -LATE)), d, i: Math.min(n - 1, num(m.i)), n, at: performance.now(), made: h && Number.isInteger(m.made) ? num(m.made, 200) : null, fresh: a !== album || !!h }; album = a; music.theirs(it);
       if (it.on && was !== key && music.level > 0) say(`${who} put on ${song.title}${song.house ? '' : song.grandparentTitle ? `, ${song.grandparentTitle}` : ''}.`);
     },
     left() { far.stop(); if (sink) { sink.srcObject = null; sink = null; } over(); turn = 0; pics.clear(); album = 0; if (music.guest) music.theirs(null); },
     tick() { // every frame
-      const g = music.guest, by = !!g && friends.knows('song'); if (by) far.play({ key: g.key, s: g.s, r: g.r, house: g.house, next: g.x, on: g.on, to: music.time, level: music.level }); else far.stop(); // your friend's, from here
+      const g = music.guest, by = !!g && friends.knows('song'); if (by) far.play({ key: g.key, s: g.s, r: kin.gets ? g.r : '', server: kin.gets, house: g.house, next: g.x, on: g.on, to: music.time, level: music.level }); else far.stop(); // your friend's, from here
       if (sink) { const v = g?.on && (!by || far.how === 4) ? music.level : 0; if (sink.volume !== v) sink.volume = v; sink.muted = !v; if (v && sink.paused) sink.play().catch(() => {}); } if (friends.status !== 'here' || !friends.shares) return;
       if (!mine) { if (music.guest || !music.playing) return; mine = true; turn++; sent = null; } // you pressed play
       const t = !friends.knows('song') || (live && live === sent?.s) ? music.out.tap() : null; if (t !== track) { track = t; if (t) t.contentHint = 'music'; friends.sound(t); } if (music.waiting) return; // the disc is still going in
