@@ -7,7 +7,7 @@ import { buildPlace, openLights, fetchLights, unpacked } from './place.js'; impo
 import { BAR, SPOT } from './room.js'; import { DRINKS, rounds } from './round.js'; import { parcels } from './parcel.js'; import { kin } from './kin.js'; import { onlooker } from './onlooker.js';
 import { card as makeCard } from './paint.js';
 import { makeDrink } from './drink.js'; import { trapdoor, LIFT } from './trapdoor.js'; import { television } from './den.js'; import { cabinet } from './arcade.js'; import { textLamp } from './textlamp.js'; import { cdPlayer } from './cd.js'; import { roll } from './roll.js'; import { fridge } from './fridge.js'; import { rain } from './rainlamp.js';
-import { wall as makeWall } from './wall.js';
+import { wall as makeWall } from './wall.js'; import { remote as makeRemote } from './remote.js';
 import { music as makeMusic } from './music.js';
 import { records as makeRecords } from './records.js';
 import { PLAYER } from './layout.js';
@@ -70,11 +70,19 @@ function nearest(x, z, y) { // the closest free bit of floor, for getting up out
 const head = new THREE.Vector3(), dir = new THREE.Vector3();
 function onFeet([x, z, face], down) { eye = EYE; goTo(x, z, face); pitch = down; if (camera.getWorldPosition(head).y < EYE - .2) lift(EYE); } // to a spot where you need to be standing. If you are really sitting down, you are stood up
 function jump({ x, y, z }) { if (room === places.rec && cab && Math.hypot(x - cab.spot[0], z - cab.spot[1]) < .26) { onFeet(cab.spot, -.42); return; } eye = EYE; const [a, b] = clear(x, z, y); goTo(a, b, undefined, room.ground(a, b, y) ?? y); } // to a spot you pointed at or threw to
+// Everywhere behind the bar you are on your feet, so that you never look at it from below. If you are really sitting down you are lifted, and when you come out from behind it you are at your own height again.
+const TALL = EYE - .2, tending = (x, z, more = 0) => room === bar && !seat && !fly.on && Math.abs(x + .4) < 4.2 + more && z < BAR.z1 + more; // TALL: with your eyes really this high, you are standing already. The way in from the office, past the right end, is not behind the bar
+const behind = () => { camera.getWorldPosition(head); return tending(head.x, head.z); };
+let off = 0; const raise = (x, z, real, more) => (tending(x, z, more) && real > .25 && real < TALL ? EYE - real : 0); // by how much, for somebody whose eyes are really `real` high
+function upright(dt) { // every frame, for when you walk in or out, sit down for real or get up: put right behind a blink
+  if (seat || fly.on || busy || riding || room !== bar) { off = 0; return; } camera.getWorldPosition(head); const { x, z, y } = head, foot = room.ground(x, z) ?? 0, up = rig.position.y - foot, lifted = Math.abs(up) > .01, inside = tending(x, z, lifted ? .15 : 0), to = raise(x, z, y - rig.position.y, lifted ? .15 : 0);
+  off = (inside && y > .25 && (lifted ? Math.abs(y - EYE) > .28 : to > 0)) || (!inside && lifted) ? off + dt : 0; if (off < .6) return; off = 0; blink(() => { rig.position.y = foot + to; rig.updateMatrixWorld(true); });
+}
 function goTo(x, z, face, foot = room.ground(x, z) ?? 0) { // puts your head over x,z, wherever you are in your real room
   seat = null; fly.stop(); if (room.def.feet) room.def.feet.y = foot;
   if (renderer.xr.isPresenting) {
     if (face !== undefined) turn(face - headYaw());
-    camera.getWorldPosition(head); rig.position.x += x - head.x; rig.position.z += z - head.z; rig.position.y = foot; rig.updateMatrixWorld(true);
+    camera.getWorldPosition(head); rig.position.x += x - head.x; rig.position.z += z - head.z; rig.position.y = foot + raise(x, z, head.y - rig.position.y); rig.updateMatrixWorld(true);
   } else { rig.position.set(x, foot, z); if (face !== undefined) yaw = face; }
 }
 // Sitting down. In a headset you may really be sitting, or standing, or on a low sofa, so the seat comes to you: your eyes end up where they would be if you sat on this one.
@@ -158,7 +166,7 @@ export function act(f, hand) {
   if (f.kind === 'panel') f.row.go();
   if (f.kind === 'flip') f.u.crate.flip(f.u.d);
   if (f.kind === 'record' && records.take(f.u.spot, hand)) held = hand;
-  if (f.kind === 'post') { const [x, , z] = PLAYER.p; onFeet([x, z - .56, Math.PI], -.42); say('Behind the bar. Pick some music.'); } // on your feet, so that you can see over the bar and on to the screen
+  if (f.kind === 'post') { const [x, , z] = PLAYER.p; onFeet([x, z - .56, Math.PI], -.42); say('Behind the bar. Pick some music, or something to watch.'); } // on your feet, so that you can see over the bar and on to the screen
   if (f.kind === 'stand') { onFeet(cab.spot, -.42); say('In front of the arcade machine. Press it to play Last Call.'); }
   if (f.kind === 'dial') light(room.moodAt(f.h.uv));
   if (f.kind === 'cover') room.cover.press();
@@ -511,7 +519,7 @@ const SETTLE = 4000, WOKEN = 8000, READING = 6000, PINCH = 700, LINGER = 500; //
 const REALLY = 1.1, SITTING = 1.35; // how high your eyes really are, in metres, at most, when you lie on a real couch, and when you sit on one
 const rest = { on: false, film: false, last: -1e9 };
 function settle() { // every frame: are you settled down?
-  const now = performance.now(), y = camera.position.y, off = !!gameOn() || fly.on; rest.film = !off && !!wall?.showing && !wall.el.paused && !working() && (!!seat || y < SITTING) && (room === bar || !!room.roll?.down);
+  const now = performance.now(), y = camera.position.y, off = !!gameOn() || fly.on; rest.film = !off && !!wall?.showing && !wall.el.paused && !working() && (!!seat || y < SITTING) && (room === bar || !!room.roll?.down) && !behind();
   if (rest.film || (!off && (!!seat?.end || (y < REALLY && lying() !== null)))) { if (!rest.on) { rest.on = true; for (const h of hands) h.until = Math.max(h.until, now + SETTLE); } rest.last = now; } else if (now - rest.last > LINGER) rest.on = false;
 }
 // How many of its buttons are down, the thumbstick counting as one. A grip that is squeezed all evening is nobody asking for anything: only one more than before is.
@@ -601,7 +609,7 @@ export function frame(t) {
   const dt = Math.max(0, Math.min(.05, (t - last) / 1000)); last = t; if (!room) return;
   for (const j of jobs) { j.t = riding?.skip && j.ride ? 1 : Math.min(1, j.t + dt * 1000 / j.ms); j.f(j.t); if (j.t === 1) { jobs.delete(j); j.ok(); } }
   if (renderer.xr.isPresenting) {
-    if (fresh && camera.position.y > .3) { fresh = false; if (fly.swims) { const y = rig.position.y + EYE; lift(y); } else if (seat?.end) lie(seat.lie, seat.end); else if (seat) sit(seat); if (realDesk.on) realDesk.settled(); } realDesk.tick(); sticks(dt); stay(dt); settle(); play(dt); glance(dt); for (const h of hands) { lull(h, dt); drowse(h); aim(h); glow(h, dt); dress(h, dt); } show(hands.map((h) => h.found)); const to = hands.find((h) => h.arc)?.arc.to; if (to) { mark.visible = true; mark.position.set(to.x, to.y, to.z); }
+    if (fresh && camera.position.y > .3) { fresh = false; if (fly.swims) { const y = rig.position.y + EYE; lift(y); } else if (seat?.end) lie(seat.lie, seat.end); else if (seat) sit(seat); if (realDesk.on) realDesk.settled(); } realDesk.tick(); sticks(dt); stay(dt); upright(dt); settle(); play(dt); glance(dt); for (const h of hands) { lull(h, dt); drowse(h); aim(h); glow(h, dt); dress(h, dt); } show(hands.map((h) => h.found)); const to = hands.find((h) => h.arc)?.arc.to; if (to) { mark.visible = true; mark.position.set(to.x, to.y, to.z); }
   }
   else {
     const k = (a) => (keys.has(a) ? 1 : 0); yaw += (k('tl') - k('tr')) * 1.6 * dt; if (sheet && !held && keys.size) putBack(); if (close && keys.size) putAway(); if (fly.on) fly.tick(dt, { ahead: k('f') - k('b'), side: k('r') - k('l') }); else if (!busy) glide(k('r') - k('l'), k('f') - k('b'), (room.name === 'island' ? 2.6 : 2) * dt);
@@ -709,7 +717,7 @@ function makePlace(name) {
   if (name === 'office') for (const o of p.def.otters) things.add(otter(o.name), { place: p, at: o.p, ry: o.ry, kind: 'keepsake', r: o.name === 'big' ? .075 : .045, tall: .145 }).id = `otter-${o.name}`;
   if (name === 'bar') {
     bar = p; p.menu.userData.kind = 'menu'; p.hits.push(p.menu, ...p.sheets); p.menu.add(glowRow); glowRow.renderOrder = 51;
-    music = makeMusic(p.player, { say, hushVideo: () => wall?.hush(), ask: (what) => duet.ask(what) }); duet = makeDuet({ friends, music, say, parcel, kin: akin }); wall = makeWall(p, { say, quietMusic: () => music.quiet(), ask: (what) => matinee.ask(what), along: () => matinee?.along() }); matinee = makeMatinee({ friends, parcel, kin: akin, wall, near: () => !!withMe() && (room === bar || !!room.roll?.down), say }); p.hits.push(p.strip, p.player); p.cover = makeCover(p, images.poster, { say, over, calm, hide: () => wall.away(), done: freshen });
+    music = makeMusic(p.player, { say, hushVideo: () => wall?.hush(), ask: (what) => duet.ask(what) }); duet = makeDuet({ friends, music, say, parcel, kin: akin }); wall = makeWall(p, { say, quietMusic: () => music.quiet(), ask: (what) => matinee.ask(what), along: () => matinee?.along() }); matinee = makeMatinee({ friends, parcel, kin: akin, wall, near: () => !!withMe() && (room === bar || !!room.roll?.down), say }); p.hits.push(p.strip, p.player); p.cover = makeCover(p, images.poster, { say, over, calm, hide: () => wall.away(), done: freshen }); p.remote = makeRemote(p.player, wall, { unveil: () => { if (p.cover.down) p.cover.press(); } }); p.hits.push(p.remote.tabs);
     function freshen() { if (room !== p) return; mine.hide(); mark.visible = glowRow.visible = false; p.look?.(); } // what is polished reflects the change
     p.setting = rearrange(p, { say, over, calm, things, held: things.held, done: freshen, meanwhile: aroundYou, async ready(plan) { await Promise.race([p.fetchLight(p.mood, plan), wait(4000)]); return p.hasLight(p.mood, plan); } });
     bottles(p, things, { say });
