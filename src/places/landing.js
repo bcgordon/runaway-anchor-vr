@@ -58,11 +58,8 @@ export function landing(mood = 'whiskey') {
 
   // the lights: under the porthole beside the bar's door, where the wall starts to curve over
   const lean = Math.asin(.345 / R), dial = t.dialWall(-Math.cos(lean) * (R - .06), CY + .345, 1.68, Math.PI / 2, lean, .14);
-  // across from it, a small screen on a brass stand, for having a friend over (src/stand.js draws it)
-  const book = { p: [1.45, 1.13, 1.78], ry: Math.atan2(-1.45, -.5), tip: -.5, w: .56, h: .42 };
-  { const { p: [x, y, z], ry, tip, w, h } = book, p = kit(x, y, z, ry); b.lathe([[.17, 0], [.17, .025], [.06, .06], [.042, .12], [.034, .76], [.034, y - .07], [0, y - .07]], 26, K.brass, { ...BR, at: [x, 0, z] }); p(RB(w + .05, h + .05, .035, .014), [0, 0, -.026], K.walnut, G, [tip, 0, 0]); p(RB(w + .016, h + .016, .012, .005), [0, 0, -.007], K.brass, BR, [tip, 0, 0]); b.block(x - .2, 0, z - .2, x + .2, .9, z + .2); }
   const ground = (x, z) => (Math.abs(x) < 1.95 && z > Z0 + .1 && z < LIFT - .55) || deck(x, z) || (Math.abs(x) < .5 && z > 1 && z < LIFT + .35) ? 0 : null;
-  return { ...t, seats, ground, helmet, book, lift: { ...lift, up: { to: 'island', at: 'lift' } }, size: 6, moods: MOODS, dial, deep: power.deep, fill: power.fill || [.03, .042, .048].map((f, i) => f * (power.water ? power.water[i] * .6 : 1)),
+  return { ...t, seats, ground, helmet, lift: { ...lift, up: { to: 'island', at: 'lift' } }, size: 6, moods: MOODS, dial, deep: power.deep, fill: power.fill || [.03, .042, .048].map((f, i) => f * (power.water ? power.water[i] * .6 : 1)),
     ...(sunny && { sun: { dir: SUN, color: [6.4, 6.8, 5.2], soft: .04 }, sky: { low: water([.2, .5, .52]), high: water([.6, 1.0, .92]), sea: water([.05, .16, .19]) } }), shafts: { dir: SUN, at: [[-.5, -2.75, .55], [.42, -2.35, .75], [.05, -4.2, .7], [.8, -3.2, .5], [-1.0, -4.6, .6], [-.9, -1.6, .5], [.7, -5.2, .6], [.95, -1.4, .45]] }, // sun coming in through the glass
     shine: { min: [-2.2, 0, Z0 - 2], max: [2.2, 3.5, Z1], eye: [0, 1.6, -.4] }, bow: true, aquarium: { p: [0, 1.0, -2.6], clear: [0, .85], r: 9, span: 2, top: true, dir: SUN, shafts: [] },
     doors: [{ to: 'bar', at: 'start', name: 'The Runaway Anchor', box: [-2.2, 0, DOOR - .72, -2.0, 2.26, DOOR + .72] }, { to: 'pit', at: 'start', name: 'Own Your Media Club', box: [2.0, 0, DOOR - .72, 2.2, 2.26, DOOR + .72] }, { to: 'dive', at: 'start', name: 'The open sea', box: [-.45, 2.1, HATCH - .3, .45, 3.6, HATCH + .3] }],
