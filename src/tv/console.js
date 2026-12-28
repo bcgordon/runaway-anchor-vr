@@ -7,7 +7,7 @@ import house from './house.bin';
 // own headset, kept in that browser, and never sent anywhere. Never add one to this code.
 export const W = 256, H = 240, CROP = 8; // CROP: lines at the top and the bottom that a TV of the day hid behind its frame
 // The other consoles (retro.js) hand it pictures of other sizes, and each game gets a thread of its own, because they can only be switched on once.
-export function gameConsole({ onTrouble = () => {}, onPicture = () => {}, onKept = () => {} } = {}) { // onKept: the game has saved something
+export function gameConsole({ onTrouble = () => {}, onPicture = () => {}, onKept = () => {}, onWave = () => {} } = {}) { // onKept: the game has saved something. onWave: a little more of its sound, left and right by turns
   const map = new THREE.DataTexture(new Uint8Array(W * H * 4), W, H); let engine = null, old = false, node = null, back = null, frames = 0, busy = false; // old: it is the first console. busy: it hasn't answered yet, and asking again would only make it later
   map.colorSpace = THREE.SRGBColorSpace; map.magFilter = map.minFilter = THREE.LinearFilter; map.flipY = true;
   const frame = (w, h, crop) => { if (map.image.width !== w || map.image.height !== h) { map.dispose(); map.image = { data: new Uint8Array(w * h * 4), width: w, height: h }; } map.repeat.y = 1 - 2 * crop / h; map.offset.y = crop / h; }; frame(W, H, CROP);
@@ -24,7 +24,7 @@ export function gameConsole({ onTrouble = () => {}, onPicture = () => {}, onKept
   };
   function hear(data) {
     if (data.kept) { onKept(data.kept); return; } if (data.ready) { me.playing = true; me.discs = data.discs || 1; return; } if (data.trouble) { me.playing = false; onTrouble(data.trouble); return; }
-    busy = false; if (!data.frames) return; frames += data.frames; me.spent = data.spent; me.speed = data.speed ?? 1; if (data.wave.length) node?.port.postMessage(data.wave, [data.wave.buffer]); if (!data.pic) return;
+    busy = false; if (!data.frames) return; frames += data.frames; me.spent = data.spent; me.speed = data.speed ?? 1; if (data.wave.length) onWave(data.wave, me.rate || 48000); if (data.wave.length) node?.port.postMessage(data.wave, [data.wave.buffer]); if (!data.pic) return;
     if (old) frame(W, H, CROP); else frame(data.w, data.h, 0); map.image.data.set(new Uint8Array(data.pic)); map.needsUpdate = true; onPicture(map.image.data); back = data.pic;
   }
   return me;

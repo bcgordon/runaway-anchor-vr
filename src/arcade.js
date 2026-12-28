@@ -6,16 +6,16 @@ import * as pads from './tv/pads.js';
 
 // The arcade machine in the den. Press it and you stand in front of it and play Last Call (src/lastcall.js), with the headset's controllers, a Bluetooth one, or a keyboard. Until then it plays by itself, without a sound.
 // While you play, the thumbsticks and buttons belong to it, as they do to the television's games (src/den.js). Squeezing a grip gives them back.
-// The best score stays in this browser. A friend in the room plays their own: nothing here is given to src/together.js.
-// me: { say, camera, session(), flat(): there is no headset on, loud(): how loud the games in this room are set, 0 to 10, begun(): a game has the controls, stand(spot): puts you there }
+// The best score stays in this browser. A friend in the den sees and hears you play (src/onlooker.js), and the machine is theirs when you stop.
+// me: { say, camera, session(), flat(): there is no headset on, loud(): how loud the games in this room are set, 0 to 10, begun(): a game has the controls, stand(spot): puts you there, blip(what, n): a sound of the game, for a friend }
 const kept = memory('runaway-anchor-arcade'), swap = memory('runaway-anchor-swap'), HOLD = 600, SLOW = 1 / 12, QUICK = 1 / 45; // HOLD: how long Select and Start are held together to stop, in ms. swap: whether a Bluetooth controller has its A and B the other way round, as set at the television. SLOW, QUICK: the least time between two pictures, in seconds, while it waits and while you play
 
 export function cabinet(place, me) {
   const { p, r, w, h, body, spot } = place.def.arcade, c = document.createElement('canvas'); c.width = W * 2; c.height = H * 2; const g = c.getContext('2d', { alpha: false }), map = new THREE.CanvasTexture(c); map.colorSpace = THREE.SRGBColorSpace; map.generateMipmaps = false; map.minFilter = THREE.LinearFilter;
   const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map })); glass.name = 'arcade'; glass.position.set(...p); glass.rotation.set(r[0], r[1], 0, 'YXZ'); place.group.add(glass);
   const box = new THREE.Mesh(new THREE.BoxGeometry(...body.size), new THREE.MeshBasicMaterial({ visible: false })); box.position.set(...body.p); box.rotation.y = r[1]; box.userData = { kind: 'arcade', size: new THREE.Vector3(...body.size) }; place.group.add(box); place.hits.push(box);
-  let on = false, out = null, pan = null, last = 0, since = 1, hush = false, both = 0, usedPad = -1e9; const keys = pads.keyboard(window, () => on), here = new THREE.Vector3(), side = new THREE.Vector3();
-  const game = lastCall({ best: Number(kept.get()) || 0, noise: (what, n) => { if (on) blip(what, n); } }); game.draw(g); map.needsUpdate = true;
+  let on = false, out = null, pan = null, last = 0, since = 1, hush = false, both = 0, usedPad = -1e9, guest = null, who = null; /* guest: the picture of your friend's game, and who() is their name */ const keys = pads.keyboard(window, () => on), here = new THREE.Vector3(), side = new THREE.Vector3();
+  const game = lastCall({ best: Number(kept.get()) || 0, noise: (what, n) => { if (on) { blip(what, n); me.blip?.(what, n); } } }); game.draw(g); map.needsUpdate = true;
 
   // ---- its sounds, all made on the spot: short, round and never shrill
   function speaker() { const a = sound(); if (!a || a.state !== 'running') return null; if (out?.context !== a) { out = a.createGain(); pan = a.createStereoPanner(); const soft = a.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 3200; out.gain.value = 0; out.connect(soft).connect(pan).connect(a.destination); } return a; }
@@ -29,23 +29,28 @@ export function cabinet(place, me) {
   }
 
   const NAMES = () => (me.flat() ? ['X', 'Z'] : ['A', 'B']);
+  function dress() { glass.material.map = guest && !on ? guest : map; glass.material.needsUpdate = true; } // or a video's colors come out pale
   function start() {
-    if (on) return; on = true; hush = true; both = 0; since = 1; me.stand(spot); me.begun(); game.s.names.splice(0, 2, ...NAMES()); game.begin();
+    if (on) return; if (guest) { me.say(`${who()} is playing. It is yours when they stop.`); return; } on = true; hush = true; both = 0; since = 1; me.stand(spot); me.begun(); game.s.names.splice(0, 2, ...NAMES()); game.begin();
     me.say(me.flat() ? 'Last Call. Arrow keys move the shaker, X fills the coupes and Z the mugs. Press Escape or click the machine to stop.' : 'Last Call. A thumbstick moves the shaker, A fills the coupes and B the mugs. Squeeze a grip to stop. On your own controller, hold Select and Start.');
   }
   const keep = () => { if (game.s.score > game.s.best) game.s.best = game.s.score; if (game.s.best) kept.set(String(game.s.best)); };
-  function stop() { if (!on) return; on = false; keep(); game.title(); since = 1; me.say('Your controllers work the room again.'); }
+  function stop() { if (!on) return; on = false; dress(); keep(); game.title(); since = 1; me.say('Your controllers work the room again.'); }
   return {
     glass, box, game, get playing() { return on; }, gripPauses: true, get handsFree() { return performance.now() - usedPad > 4000; }, start, pause: stop, press() { if (on) stop(); else start(); },
+    watch(m, name) { if (m === guest) return; guest = m; who = name; dress(); }, get watching() { return !!guest && !on; }, // your friend's game, or nothing
+    hear(what, n) { if (guest && !on) blip(what, Math.max(1, Math.min(12, n))); }, // a sound of theirs
     tick(dt, asleep) { // every frame while you are in the den. asleep: something else is being played in here, and this one waits
-      if (asleep && !on) return; const now = performance.now(); let down = 0; since += dt;
+      if (asleep && !on && !guest) return; const now = performance.now(); let down = 0; since += dt;
       if (on) {
         let q = 0; for (const pad of pads.paired()) q |= pads.fromPad(pad); if (q) usedPad = now; if (swap.get() === '1') q = pads.swapped(q); const hands = me.session()?.inputSources || []; q |= pads.fromTouch(hands) | keys.down; for (const s of hands) if (s.gamepad?.buttons[0]?.pressed && !s.hand) q |= s.handedness === 'left' ? pads.B : pads.A; // the triggers work too: the right one is A, the left one B
         if ((q & (pads.SELECT | pads.START)) === (pads.SELECT | pads.START)) { both ||= now; if (now - both > HOLD) { stop(); return; } } else both = 0; if (!q) hush = false; if (!hush) down = (q & pads.LEFT ? LEFT : 0) | (q & pads.RIGHT ? RIGHT : 0) | (q & pads.A ? A : 0) | (q & pads.B ? B : 0);
+      }
+      if (on || guest) {
         if (out) { me.camera.getWorldPosition(here); const a = out.context, far = here.distanceTo(glass.position); side.set(1, 0, 0).transformDirection(me.camera.matrixWorld); pan.pan.setTargetAtTime(.5 * side.dot(here.sub(glass.position).normalize().negate()), a.currentTime, .05); out.gain.setTargetAtTime(me.loud() / 10 * Math.min(1, 1.2 / Math.max(.6, far)), a.currentTime, .05); }
       }
-      const was = game.s.state; game.step(dt, down); if (on && was !== 'over' && game.s.state === 'over') keep(); if (since > (on ? QUICK : SLOW)) { since = 0; game.draw(g); map.needsUpdate = true; }
-      const dim = place.def.arcade.dim(place.mood), k = on ? Math.max(.6, dim) : dim; if (k !== last) { last = k; glass.material.color.setScalar(k); }
+      const was = game.s.state; game.step(dt, down); if (on && was !== 'over' && game.s.state === 'over') keep(); if ((on || !guest) && since > (on ? QUICK : SLOW)) { since = 0; game.draw(g); map.needsUpdate = true; }
+      const dim = place.def.arcade.dim(place.mood), k = on || guest ? Math.max(.6, dim) : dim; if (k !== last) { last = k; glass.material.color.setScalar(k); }
     },
   };
 }
