@@ -7,7 +7,7 @@ import { settle } from './lean.js';
 
 // Taking BC's own bottles off their shelves, beside the bar's window.
 // On its shelf a bottle is part of the baked room, light and all. The moment you take it, its corners in the room are folded away to nothing, and one made for your hand takes its place: with glass you can see through, and a label fine enough to read up close. Back on the shelf it is the other way round. So nothing is baked twice, and fifty-six bottles cost no more to draw than before.
-// How they are picked up, carried and put back is in src/carry.js. They always go back to their own spot.
+// How they are picked up, carried and put back is in src/carry.js. They always go back to their own spot, by themselves if need be.
 const GRIP = .034; // how far under the lip a hand holds it, in metres
 const GLOW = 1.25, READ = 1.6; // brighter than what stands around it, and the label more so, or you couldn't read it by the bar's lamps
 const NEAR = .5; // let go of this close to its spot, or anywhere at the shelves, and it goes back
@@ -39,10 +39,10 @@ export function bottles(place, things, { say }) {
   const near = (home) => (v) => v.distanceTo(home) < NEAR || (Math.abs(v.x) > SHELF.in - .15 && Math.abs(v.x) < SHELF.out + .15 && v.z < SHELF.z + .42 && v.y > SHELF.y.at(-1) - .2);
   return stands().map(({ q, id, p, ry }) => {
     const { r, lip, tall } = reach(q), g = new THREE.Group(); g.name = `${q.n}. ${q.k}`; g.userData.hold = lip - GRIP; let made = null;
-    return things.add(g, { place, at: p, ry, kind: 'bottle', r, tall, size: new THREE.Vector3(r * 2 + .014, tall + .01, r * 2 + .014), shelf: {
+    const t = things.add(g, { place, at: p, ry, kind: 'bottle', r, tall, size: new THREE.Vector3(r * 2 + .014, tall + .01, r * 2 + .014), shelf: {
       near: near(new THREE.Vector3(...p)),
-      out() { made = makeBottle(q, id, { sheet, env: place.env }); g.add(made); fold(id, true); say(`${g.name}.`); },
+      out(quiet) { made = makeBottle(q, id, { sheet, env: place.env }); g.add(made); fold(id, true); if (!quiet) say(`${g.name}.`); },
       back() { if (!made) return; fold(id, false); made.removeFromParent(); made.traverse((m) => { if (!m.isMesh) return; m.geometry.dispose(); if (m.name === 'label') m.material.map.dispose(); m.material.dispose(); }); made = null; },
-    } });
+    } }); t.id = `bottle-${id}`; return t;
   });
 }

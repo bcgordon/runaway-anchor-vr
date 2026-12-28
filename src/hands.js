@@ -15,6 +15,9 @@ const CUP = [1, -1].map((s) => basis(V(0, -.31, .951), V(s, 0, 0))), OTTER = [1,
 const LAP = { down: .34, out: .37 }, APART = .5, TILT = .62; // LAP: from your eyes, high enough to be seen while you look at the TV. APART: hands further from each other than this are not on one controller. TILT: how much its face turns up to your eyes
 const flat = (v) => { v.y = 0; return v.normalize(); };
 
+// Puts a thing in a hand, right (0) or left (1): in yours, and in a friend's (src/round.js), where it sits just the same.
+export function grip(g, i, { kind, r, tall }) { g.quaternion.copy((kind === 'drink' ? CUP : OTTER)[i]); g.position.copy(CURL); g.position.x -= (i ? -1 : 1) * (g.userData.hold ?? tall * .3); if (kind === 'keepsake') g.position.z += Math.max(0, r - .045); }
+
 export function myHands() {
   const wrists = [0, 1].map((i) => { const turn = new THREE.Group(), seat = new THREE.Group(); GRIP[i].decompose(seat.position, seat.quaternion, seat.scale); turn.add(seat); return { turn, seat, of: null }; }); // turn: keeps what you carry upright. seat: the hand itself
   let look = '', kit = null; const a = V(), b = V(), q = new THREE.Quaternion(), p = new THREE.Quaternion(), none = new THREE.Quaternion(), color = new THREE.Color(1, 1, 1), wristOf = (c) => wrists.find((w) => w.of?.c === c && w.of.fist.visible);
@@ -40,10 +43,10 @@ export function myHands() {
       if (!kit) return; color.lerp(tone, Math.min(1, dt * 3)); kit.mat.color.copy(color); for (const m of kit.hands[wrists.indexOf(w)].children) m.visible = shown && m.name === (shut ? 'hold' : 'open');
     },
     hide() { held.visible = false; for (const h of kit?.hands || []) for (const m of h.children) m.visible = false; }, // for a moment, while the room's reflections are taken
+    turned: (c) => wristOf(c)?.turn || null, // that hand, kept as upright as what is in it
     palm(c, v) { const w = wristOf(c); if (!w) return false; w.seat.updateWorldMatrix(true, false); w.seat.localToWorld(v.copy(CURL)); return true; },
     take(c, t) {
-      const w = wristOf(c); if (!w) return false; const i = wrists.indexOf(w), cup = t.kind === 'drink'; w.turn.quaternion.copy(upright(w)); w.seat.add(t.g);
-      t.g.quaternion.copy((cup ? CUP : OTTER)[i]); t.g.position.copy(CURL).addScaledVector(a.set(i ? -1 : 1, 0, 0), -(t.g.userData.hold ?? t.tall * .3)); if (t.kind === 'keepsake') t.g.position.z += Math.max(0, t.r - .045); return true;
+      const w = wristOf(c); if (!w) return false; w.turn.quaternion.copy(upright(w)); w.seat.add(t.g); grip(t.g, wrists.indexOf(w), t); return true;
     },
   };
 }

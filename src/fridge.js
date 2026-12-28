@@ -7,7 +7,7 @@ import { door as heard } from './sounds.js';
 // The little fridge in the den, behind the lower door of the liquor cabinet nearest the couch. Press the door and it swings open, the light inside comes on, and you can take a can. Shut it, and it fills itself up again.
 // The door is part of the baked room (`fridge:` in src/places/hutch.js) and only turns here. Everything behind it is made here and lit by its own lamp, so it needs no bake.
 // Both drinks are made up for this fridge, name, colors and all. No real maker's drink should go in it.
-// me: { say, over, calm, things, held(thing): somebody has it in their hand }
+// me: { say, over, calm, things, held(thing): you have it in your hand }
 export const CAN = { r: .033, tall: .122 };
 const WIDE = 4, FRONT = 2, OPEN = 1.95, KEEP = 8; // four to a row, and the two front rows can be taken. OPEN: how far the door swings. KEEP: cans left lying about. Past this, the oldest is cleared away
 
@@ -38,6 +38,7 @@ const shapes = {}; function shape(row, seg = 26) { // rounder at the front of th
   const top = pos.length / 3; put(0, tall - .004, 0, 112 / 1024, 912 / 1024, .95); for (let i = 0; i <= seg; i++) { const a = i / seg * Math.PI * 2, x = Math.sin(a), z = -Math.cos(a); put(x * .0262, tall - .004, z * .0262, (112 + x * 96) / 1024, (912 + z * 96) / 1024, .95); } for (let i = 0; i < seg; i++) idx.push(top, top + 2 + i, top + 1 + i);
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); return (shapes[k] = geo);
 }
+export const ROWS = SODAS.length, SLOTS = WIDE * FRONT;
 export function makeCan(row) { const g = new THREE.Group(); g.name = SODAS[row].name; g.userData.hold = .06; g.add(new THREE.Mesh(shape(row).clone(), new THREE.MeshBasicMaterial({ map: cans(), vertexColors: true }))); return g; }
 
 // ---- the inside, and the door
@@ -67,11 +68,12 @@ export function fridge(place, me) {
 
   // ---- the light in there, for the cans in it and the hand that reaches in
   const bright = new THREE.Color(.96, .98, 1), v = V(), within = (at, m = .01) => { v.copy(at).applyMatrix4(back); return v.x > x0 - m && v.x < x1 + m && v.y > y0 - .02 && v.y < y1 + m && v.z > z0 - m && v.z < z1 + m; }, tone = place.tone; let k = 0, turn = 0; place.tone = (at) => (k > .15 && within(at) ? bright.clone() : tone(at));
-  const mine = [], loose = () => { for (let i = mine.length; i--;) if (!me.things.things.includes(mine[i])) mine.splice(i, 1); return mine.filter((t) => t.place === place && !t.bin && !me.held(t)); }, empty = () => { for (const t of loose()) if (within(t.g.position)) me.things.remove(t); };
+  const mine = [], loose = () => { for (let i = mine.length; i--;) if (!me.things.things.includes(mine[i])) mine.splice(i, 1); return mine.filter((t) => t.place === place && !t.bin && !me.things.held(t)); }, empty = () => { for (const t of loose()) if (within(t.g.position)) me.things.remove(t); };
   function fill() { // fresh cans in front. Those you have left about stay where they are, unless there are too many
-    empty(); const left = mine.filter((t) => me.things.things.includes(t) && !t.bin && !me.held(t)); for (const t of left.slice(0, Math.max(0, left.length - KEEP))) me.things.remove(t);
-    for (const row of [0, 1]) for (let n = 0; n < FRONT; n++) for (let i = 0; i < WIDE; i++) mine.push(me.things.add(makeCan(row), { place, at: spot(row, n, i).applyMatrix4(M).toArray(), ry: ry + ((i * 5 + n * 3) % 4) * .1 - .15, r: CAN.r, tall: CAN.tall }));
+    empty(); const left = mine.filter((t) => me.things.things.includes(t) && !t.bin && !me.things.held(t)); for (const t of left.slice(0, Math.max(0, left.length - KEEP))) me.things.remove(t);
+    for (const row of [0, 1]) for (let n = 0; n < FRONT; n++) for (let i = 0; i < WIDE; i++) stand(row, n * WIDE + i);
   }
+  const stand = (row, slot) => { const n = Math.floor(slot / WIDE), i = slot % WIDE, t = me.things.add(makeCan(row), { place, at: spot(row, n, i).applyMatrix4(M).toArray(), ry: ry + ((i * 5 + n * 3) % 4) * .1 - .15, r: CAN.r, tall: CAN.tall }); t.can = [row, slot]; mine.push(t); return t; };
   function stow(t, was) { // let go of in there, or just in front of it: on to the nearest free place on that shelf, so it doesn't slip past the shelf's edge
     const at = was.applyMatrix4(back); if (k < .5 || t.place !== place || t.bin || at.x < x0 - .03 || at.x > x1 + .03 || at.y < y0 - .06 || at.y > y1 || at.z < z0 || at.z > z1 + .07) return;
     const row = at.y > SHELF - .05 ? 0 : 1, others = loose().filter((o) => o !== t).map((o) => o.g.position.clone().applyMatrix4(back)), free = Array.from({ length: FRONT * WIDE }, (_, i) => spot(row, Math.floor(i / WIDE), i % WIDE)).filter((s) => others.every((o) => o.distanceTo(s) > CAN.r * 1.9)).sort((a, b) => a.distanceTo(at) - b.distanceTo(at)); if (free[0]) { me.things.move(t, free[0].applyMatrix4(M)); t.g.rotation.set(0, ry, 0); }
@@ -83,6 +85,7 @@ export function fridge(place, me) {
       await me.over(quick ? 60 : 650, (t) => { if (turn !== mineNow) return; const e = t * t * (3 - 2 * t); set(from + ((on ? 1 : 0) - from) * e); me.things.relight(place); }); if (turn !== mineNow) return; it.moving = false; if (!on) empty();
     },
     door: press, goal: false, moving: false, get open() { return k; }, get cans() { return loose().filter((t) => within(t.g.position)); },
+    lend(row, slot) { return mine.find((t) => !t.moved && !t.id && t.can[0] === row && t.can[1] === slot && me.things.things.includes(t)) || stand(row, slot); }, // the can a friend has just taken, out of your own fridge
     tick() { for (const t of [...mine]) if (me.held(t)) taken.set(t, place.group.worldToLocal(t.g.getWorldPosition(taken.get(t) || V()))); else if (taken.has(t)) { stow(t, taken.get(t)); taken.delete(t); } // where the hand had it last: it may have fallen some way by now
       if (!k && !it.moving) empty(); }, // a can that went home while the door was shut
   };
