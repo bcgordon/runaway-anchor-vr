@@ -41,7 +41,7 @@ function dial({ face, ink, roman, bars }) {
 
 const solid = (shapes) => new THREE.Mesh(shapes.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true }));
 // A hand, pointing at twelve: a slim leaf with a tail. l: how long. w: half its width at the widest. tail: how far it reaches past the middle.
-function hand(l, w, tail, color, z) {
+export function hand(l, w, tail, color, z) {
   const s = new THREE.Shape(), h = heap(); s.moveTo(-w * .5, -tail); s.lineTo(-w * .45, l * .35); s.quadraticCurveTo(-w * 1.5, l * .66, 0, l); s.quadraticCurveTo(w * 1.5, l * .66, w * .45, l * .35); s.lineTo(w * .5, -tail); s.closePath();
   h.add(new THREE.ShapeGeometry(s, 8), color); const m = solid(h); m.position.z = z; return m;
 }
