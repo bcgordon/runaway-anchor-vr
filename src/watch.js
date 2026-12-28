@@ -4,13 +4,15 @@ import { settle } from './lean.js';
 import { heap } from './cheer.js';
 import { hand } from './clocks.js';
 
-// The wristwatch on your left arm, in a headset: a diver's watch, worn over the sleeve, showing your own time. Turn it to your eyes, as you would a real one, and the chart of the place opens over it (src/chart.js).
+// The wristwatch on your left arm, in a headset: a diver's watch, worn over the sleeve, showing your own time. Poke it with a finger of your other hand and the chart of the place opens over it (src/chart.js); poke it again and that folds up.
 // Its own measures: the middle of the dial is at 0, twelve o'clock is up, and you look at it from +z. ON puts it on the back of the left forearm, in the hand's own shape (scripts/crew/people.js): the fingers are to the right of the dial.
 const R = .0215, SLEEVE = { y: -.106, x: .0425, z: .0365, mid: -.003 }, V = (...a) => new THREE.Vector3(...a), TAU = Math.PI * 2;
 const ON = new THREE.Matrix4().makeBasis(V(0, 1, 0), V(1, 0, 0), V(0, 0, -1)).setPosition(0, SLEEVE.y, SLEEVE.mid - SLEEVE.z - .0085);
 const STEEL = 0xb9c3c6, BRASS = 0xe2ad48, STRAP = 0x6d3a22, CREAM = 0xfbf1d6, CORAL = 0xe4573a;
-// When you are reading it: how near it is, in metres; how squarely it faces your eyes, how straight you look at it, and how level it lies across your view. The last one tells a glance at the time from hands that are only busy in front of you. All but the first are cosines
-const READ = { near: .12, far: .62, face: .62, gaze: .8, level: .5 };
+// When you are looking at it: how near it is, in metres; how squarely it faces your eyes, and how straight you look at it, both as cosines. Hands that brush past each other while you look elsewhere are no poke.
+const READ = { near: .08, far: .75, face: .2, gaze: .6 };
+// A poke, in metres: a fingertip comes from outside to within `over` of the glass or as deep as `under`, no further than `wide` from the middle. It has to be `back` away again before the next one counts.
+const POKE = { over: .01, under: .03, wide: .034, back: .03 };
 
 function dial() {
   const [c, g] = canvas(256, 256), r = 128; g.translate(r, r); g.fillStyle = '#123a4c'; g.fillRect(-r, -r, 256, 256); const round = (n, f) => { for (let i = 0; i < n; i++) { g.save(); g.rotate(i / n * TAU); f(i); g.restore(); } };
@@ -32,15 +34,21 @@ export function wristwatch() {
   { const pin = heap(); pin.add(new THREE.CircleGeometry(R * .075, 14), BRASS, at(0, 0, -.0002)); add(new THREE.Mesh(pin.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true }))); }
   for (const m of own) m.frustumCulled = false; g.applyMatrix4(ON); g.visible = false;
 
-  const eye = V(), p = V(), to = V(), ahead = V(), q = new THREE.Quaternion(), e = new THREE.Quaternion(), white = new THREE.Color(1, 1, 1); let was = 0;
+  const eye = V(), p = V(), to = V(), ahead = V(), q = new THREE.Quaternion(), e = new THREE.Quaternion(), white = new THREE.Color(1, 1, 1), tip = V(), last = []; let was = 0, ready = false; // last: where each fingertip was. ready: they have all been away since the last poke
   const me = {
     g, hands,
     tell(now = new Date()) { const s = Math.floor(now / 1000); if (s === was) return; was = s; const m = now.getMinutes() + now.getSeconds() / 60; hands.hour.rotation.z = -(now.getHours() % 12 + m / 60) / 12 * TAU; hands.minute.rotation.z = -m / 60 * TAU; hands.second.rotation.z = -now.getSeconds() / 60 * TAU; },
     light(tone) { own.forEach((m, i) => m.material.color.copy(tone).lerp(white, base[i])); }, // the light on your hands. What is painted to glow stays easy to read
     get at() { return g.getWorldPosition(p); },
-    reading(camera) { // are you looking at the time?
+    // every frame: has one of these fingertips just come down on the glass? A quick one can be through it between two frames, so the way it came counts too
+    poked(tips) {
+      if (!g.visible || !tips.length) { ready = false; last.length = 0; return false; } g.updateWorldMatrix(true, false); let hit = false, clear = true;
+      tips.forEach((t, i) => { g.worldToLocal(tip.copy(t)); const far = Math.hypot(tip.x, tip.y), was = last[i]; if (far < POKE.wide && tip.z < POKE.over && (tip.z > -POKE.under || (was > POKE.over && tip.z > -.12))) hit = true; if (far < POKE.wide + .02 && tip.z < POKE.back && tip.z > -POKE.under - .02) clear = false; last[i] = far < POKE.wide + .02 ? tip.z : NaN; }); last.length = tips.length;
+      if (hit && ready) { ready = false; return true; } if (clear) ready = true; return false;
+    },
+    looked(camera) { // are you looking at it?
       if (!g.visible) return false; g.updateWorldMatrix(true, false); g.getWorldPosition(p); g.getWorldQuaternion(q); camera.getWorldPosition(eye); camera.getWorldQuaternion(e); to.copy(eye).sub(p); const d = to.length(); if (d < READ.near || d > READ.far) return false; to.divideScalar(d);
-      return ahead.set(0, 0, 1).applyQuaternion(q).dot(to) > READ.face && -ahead.set(0, 0, -1).applyQuaternion(e).dot(to) > READ.gaze && ahead.set(1, 0, 0).applyQuaternion(q).dot(eye.set(1, 0, 0).applyQuaternion(e)) > READ.level;
+      return ahead.set(0, 0, 1).applyQuaternion(q).dot(to) > READ.face && -ahead.set(0, 0, -1).applyQuaternion(e).dot(to) > READ.gaze;
     },
   };
   me.tell(); return me;

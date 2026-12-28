@@ -4,7 +4,7 @@ import { heap } from './cheer.js';
 import { memory } from './link.js';
 import { HIDDEN } from './worlds/bubble.js';
 
-// The chart that opens over your wristwatch: the island, and what lies under it, the way it all stands in the sea. Point at a place with your other hand and pull the trigger (or pinch), and you are there.
+// The chart that opens when you poke your wristwatch: the island, and what lies under it, the way it all stands in the sea. Touch a place, or point at it and pull the trigger (or pinch), and you are there.
 // A friend who is with you is a coral button with the first letter of their name, at the place where they are. Press it, or that place, and you come out next to them.
 // The hidden places are not on it until you have been in them yourself. After that they stay on it, in this browser.
 // at: in the chart's own measures, where 1 is its rim. r: how big the button is.
@@ -23,7 +23,7 @@ const SPOTS = [
 const ROADS = [['island', 'landing'], ['landing', 'bar'], ['landing', 'pit'], ['bar', 'office'], ['landing', 'dive']], SEA = .4; // SEA: where the water starts
 const AWAY = [.44, .68], ONWAY = [0, .4], BADGE = .085; // where a friend's button goes when they are somewhere you haven't found, and when they are between the island and the lobby
 const FAR = .55, SIZE = .19, LIFT = .47, LAZY = .16; // how far from your eyes it hangs, how big it is there, how far above the watch (in radians), and how far it lets you turn before it comes along
-const OPEN = .28, SHUT = .7, UNFOLD = .24; // seconds: how long you look at the watch before it opens, how long it waits when you look away, and how long it takes to open
+const SHUT = 4, UNFOLD = .24, SEEN = .6, WALKED = 1.1, CLOSE = .07; // SHUT: how long it waits, in seconds, when you look at neither it nor the watch. UNFOLD: how long it takes to open. SEEN: how far from the middle of your view still counts as looking at it, in radians. WALKED: how far you can step away from it, and CLOSE: from how near a fingertip lights up a place, both in metres
 const INK = '#12303f', GOLD = '#f0d396', CREAM = '#fbf6ec';
 
 const ICON = { // drawn in a circle of radius 1, y down
@@ -68,7 +68,8 @@ export function chart({ rig, camera, ready, where, friend, blocked, go, join, st
   const letters = {}, letter = (l) => (letters[l] ||= (() => { const [c, g] = canvas(128, 128); g.translate(64, 64); g.fillStyle = CREAM; g.beginPath(); g.arc(0, 0, 63, 0, 7); g.fill(); g.fillStyle = '#d9472b'; g.beginPath(); g.arc(0, 0, 54, 0, 7); g.fill(); g.fillStyle = CREAM; if (l) { g.font = '900 76px Lato, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; const m = g.measureText(l); g.fillText(l, 0, (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2); } else { g.beginPath(); g.arc(0, -15, 15, 0, 7); g.fill(); g.beginPath(); g.arc(0, 32, 27, Math.PI, 0); g.fill(); } return texture(c); })()); // with no name to go by, a head and shoulders
   function hint() { const [c, g] = canvas(340, 68); g.font = 'italic 400 42px Lato, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 9; g.lineJoin = 'round'; g.strokeStyle = 'rgba(8,30,42,.75)'; g.fillStyle = CREAM; g.strokeText('somewhere hidden', 170, 34); g.fillText('somewhere hidden', 170, 34); note.material.map = texture(c); note.material.needsUpdate = true; }
 
-  let open = false, k = 0, looked = 0, away = 0, pointed = false, stale = true, mate = null; const eye = new THREE.Vector3(), to = new THREE.Vector3(), aim = new THREE.Vector3(), tilt = new THREE.Vector3(), q = new THREE.Quaternion(), rel = new THREE.Vector3(), ray = new THREE.Ray(), look = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), goal = { p: new THREE.Vector3(), s: SIZE, set: false }; // rel: a place seen from rig
+  let open = false, k = 0, away = 0, pointed = false, stale = true, mate = null, near = null; const was = []; // near: what a fingertip is about to touch. was: how far in front of it each one was
+  const eye = new THREE.Vector3(), to = new THREE.Vector3(), aim = new THREE.Vector3(), tilt = new THREE.Vector3(), q = new THREE.Quaternion(), rel = new THREE.Vector3(), ray = new THREE.Ray(), look = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), goal = { p: new THREE.Vector3(), s: SIZE, set: false }; // rel: a place seen from rig
   function hang(watch) { // up in front of you, over the watch, and nearer if there is a wall
     rel.copy(watch); rig.worldToLocal(rel); eye.copy(camera.position); to.copy(rel).sub(eye).normalize(); tilt.crossVectors(to, UP); if (tilt.lengthSq() < 1e-4) tilt.set(1, 0, 0); to.applyAxisAngle(tilt.normalize(), Math.min(LIFT, Math.max(0, 1.2 - Math.asin(to.y))));
     if (goal.set && aim.copy(goal.p).sub(eye).normalize().angleTo(to) < LAZY && Math.abs(goal.p.distanceTo(eye) - goal.far) < .08) return;
@@ -79,24 +80,33 @@ export function chart({ rig, camera, ready, where, friend, blocked, go, join, st
     mate = friend(); badge.visible = !!mate; note.visible = false; if (!mate) return; const l = letter(initial(mate.name)); if (badge.material.map !== l) { badge.material.map = l; badge.material.needsUpdate = true; }
     const f = of(mate.at); if (f) badge.position.set(f.at[0] + f.r * .85, f.at[1] + f.r * .72, .014); else if (mate.moving) badge.position.set(...ONWAY, .014); else { if (!note.material.map) hint(); badge.position.set(...AWAY, .014); note.position.set(AWAY[0], AWAY[1] - .145, .012); note.visible = true; }
   }
+  function under(x, y) { // what is at this place on it
+    if (badge.visible && Math.hypot(badge.position.x - x, badge.position.y - y) < BADGE * 1.15) return { mate: true }; const s = shown().map((s) => ({ s, d: Math.hypot(s.at[0] - x, s.at[1] - y) / s.r })).sort((a, b) => a.d - b.d)[0]; return s.d < 1.45 ? { spot: s.s } : {};
+  }
   const me = {
+    get near() { return near; },
     group, found, spots: shown, badge, initial,
     get open() { return open; },
     get at() { return Object.fromEntries(shown().map((s) => [s.name, group.localToWorld(new THREE.Vector3(...s.at, 0))])); },
     been(name) { const s = SPOTS.find((q) => q.name === spotOf(name)); if (s?.hidden && !found.has(s.name)) { found.add(s.name); kept.set([...found].join()); stale = true; } if (stale) { stale = false; paint(); ready(map); } }, // you have come into a room. It is dark at that moment, so painting holds nothing up
-    shut(now = false) { open = false; looked = 0; if (now) { k = 0; group.visible = false; goal.set = false; } },
-    // every frame. may: nothing else is going on. reading: you are looking at your watch. watch: where that is
-    tick(dt, { may, reading, watch }) {
-      if (!may) { me.shut(); } else if (!open) { looked = reading ? looked + dt : 0; if (looked > OPEN && k === 0) { open = true; away = 0; goal.set = false; } } else { away = reading || pointed ? 0 : away + dt; if (away > SHUT) me.shut(); }
+    shut(now = false) { open = false; near = null; was.length = 0; if (now) { k = 0; group.visible = false; goal.set = false; } },
+    // every frame. may: nothing else is going on. poked: a finger has just come down on the watch. reading: you are looking at that. watch: where it is
+    tick(dt, { may, poked, reading, watch }) {
+      if (!may) { me.shut(); } else if (poked) { if (open) me.shut(); else { open = true; away = 0; goal.set = false; } } else if (open) { rel.copy(group.position).sub(camera.position); const far = rel.length(), seen = rel.angleTo(to.set(0, 0, -1).applyQuaternion(camera.quaternion)) < SEEN; away = reading || pointed || near || seen ? 0 : away + dt; if (away > SHUT || far > WALKED) me.shut(); }
       pointed = false; const opened = open && !goal.set; if (open && (reading || !goal.set)) { hang(watch); if (opened) { group.position.copy(rel); goal.set = true; } } k = still() ? (open ? 1 : 0) : Math.max(0, Math.min(1, k + (open ? dt : -dt * 1.6) / UNFOLD)); group.visible = k > 0; if (!k) { goal.set = false; lit.visible = false; return false; }
       if (still() && opened) group.position.copy(goal.p); group.position.lerp(goal.p, 1 - Math.exp(-dt * 13)); group.scale.setScalar(Math.max(.001, goal.s * k * (2 - k))); look.lookAt(camera.position, group.position, UP); group.quaternion.slerp(q.setFromRotationMatrix(look), opened ? 1 : 1 - Math.exp(-dt * 13)); group.updateMatrixWorld(true); mark(); return opened;
     },
     // what a pointer is on: a place, your friend, or only the chart
     find(rc) {
-      if (!open || k < .6) return null; const hit = rc.intersectObject(face, false)[0]; if (!hit) return null; pointed = true; const p = group.worldToLocal(to.copy(hit.point)), off = (x, y) => Math.hypot(p.x - x, p.y - y);
-      if (badge.visible && off(badge.position.x, badge.position.y) < BADGE * 1.15) return { kind: 'chart', h: hit, u: { mate: true } }; const s = shown().map((s) => ({ s, d: off(...s.at) / s.r })).sort((a, b) => a.d - b.d)[0]; return { kind: 'chart', h: hit, u: s.d < 1.45 ? { spot: s.s } : {} };
+      if (!open || k < .6) return null; const hit = rc.intersectObject(face, false)[0]; if (!hit) return null; pointed = true; const p = group.worldToLocal(to.copy(hit.point)); return { kind: 'chart', h: hit, u: under(p.x, p.y) };
     },
-    point(u) { const m = u?.mate ? { at: badge.position.toArray(), r: BADGE, z: .018 } : u?.spot; lit.visible = !!m; if (m) { lit.position.set(m.at[0], m.at[1], m.z || .006); lit.scale.setScalar(m.r); } },
+    // every frame: the fingertips of the other hand. One that comes close lights up what is under it, and one that goes through the face from the front presses it
+    touch(tips) {
+      near = null; if (!open || k < 1) { was.length = 0; return; } let best = CLOSE, hit = null;
+      tips.forEach((t, i) => { const p = group.worldToLocal(to.copy(t)), z = p.z * goal.s, on = Math.hypot(p.x, p.y) < 1, before = was[i]; was[i] = on ? z : NaN; if (!on) return; if (before > 0 && z <= 0) hit ||= under(p.x, p.y); if (z > -.03 && z < best) { best = z; near = under(p.x, p.y); } }); was.length = tips.length;
+      if (hit) me.press(hit);
+    },
+    point(u) { u = near || u; const m = u?.mate ? { at: badge.position.toArray(), r: BADGE, z: .018 } : u?.spot; lit.visible = !!m; if (m) { lit.position.set(m.at[0], m.at[1], m.z || .006); lit.scale.setScalar(m.r); } },
     press(u) { if (!u.mate && !u.spot) return; if (u.mate || (mate && u.spot === of(mate.at) && spotOf(where()) !== u.spot.name)) { if (mate?.moving) { say('They are on their way. Try it again in a moment.'); return; } if (spotOf(mate?.at) === spotOf(where())) { say('They are right here.'); return; } me.shut(); join(); return; } if (spotOf(where()) === u.spot.name) { say('You are here.'); return; } me.shut(); go(u.spot.name); },
   };
   return me;

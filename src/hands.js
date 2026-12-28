@@ -13,6 +13,7 @@ const CUP = [1, -1].map((s) => basis(V(0, -.31, .951), V(s, 0, 0))), OTTER = [1,
 
 // The game controller both hands hold while a game is on in the den. Nothing on it follows the real one. It is only there to be seen, and sits in your lap, or between your hands when the headset can see that both are up.
 const LAP = { down: .34, out: .37 }, APART = .5, TILT = .62; // LAP: from your eyes, high enough to be seen while you look at the TV. APART: hands further from each other than this are not on one controller. TILT: how much its face turns up to your eyes
+const TIPS = [[.041, .087], [.013, .098], [-.016, .094]].map(([x, y]) => [1, -1].map((s) => V(s * x, y, .007))); // the ends of the first three fingers of an open hand, right then left
 const flat = (v) => { v.y = 0; return v.normalize(); };
 
 // Puts a thing in a hand, right (0) or left (1): in yours, and in a friend's (src/round.js), where it sits just the same.
@@ -46,6 +47,8 @@ export function myHands() {
     },
     hide() { held.visible = watch.g.visible = false; for (const g of extras) g.visible = false; for (const h of kit?.hands || []) for (const m of h.children) m.visible = false; }, // for a moment, while the room's reflections are taken
     turned: (c) => wristOf(c)?.turn || null, // that hand, kept as upright as what is in it
+    // where the fingertips of a hand are, for poking at things. Nothing for one you don't see, or that is not there
+    tips(h) { const i = wrists.findIndex((w) => w.of === h), w = wrists[i]; if (!w || !h.fist.visible || !kit) return []; w.seat.updateWorldMatrix(true, false); return TIPS.map((t) => w.seat.localToWorld(t[i].clone())); },
     palm(c, v) { const w = wristOf(c); if (!w) return false; w.seat.updateWorldMatrix(true, false); w.seat.localToWorld(v.copy(CURL)); return true; },
     take(c, t) {
       const w = wristOf(c); if (!w) return false; w.turn.quaternion.copy(upright(w)); w.seat.add(t.g); grip(t.g, wrists.indexOf(w), t); return true;
