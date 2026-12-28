@@ -588,7 +588,7 @@ export function frame(t) {
   if (room === bar || beyond === bar || room.roll?.down) { camera.getWorldPosition(head); if (beyond === bar) head.sub(bar.group.position); wall?.tick(t, head); }
   table?.tick(dt);
   if (room.secret?.open) { const q = places[room.def.secret.to], s = room.secret; if (!calm.matches) for (const f of q.tick) f(t / 1000); if (!s.moving && !busy && !room.def.secret.ajar) { camera.getWorldPosition(head); s.left = Math.hypot(head.x - s.way.position.x, head.z - s.way.position.z) > 2.6 ? s.left + dt : 0; if (s.left > 20) shutSecret(room); } } // left open and walked away from, it closes itself
-  if (room.trap?.open) { const t = room.trap; if (!t.moving && !busy) { camera.getWorldPosition(head); t.left = Math.hypot(head.x - t.hole.x, head.z - t.hole.z) > 2.6 ? t.left + dt : 0; if (t.left > 20) shutTrap(room); } } room.trap?.tick(); room.fridge?.tick(); room.rain?.tick(dt);
+  if (room.trap?.open) { const t = room.trap; if (!t.moving && !busy) { camera.getWorldPosition(head); t.left = Math.hypot(head.x - t.hole.x, head.z - t.hole.z) > 2.6 ? t.left + dt : 0; if (t.left > 20) shutTrap(room); } } room.trap?.tick(); beyond?.trap?.tick(); room.fridge?.tick(); room.rain?.tick(dt);
   if (room === places.rec) { tele?.tick(); cab?.tick(dt, tele?.playing); cds?.tick(dt); texts?.tick(t); }
   if (room === places.pit && records) { camera.getWorldPosition(head); records.tick(t, dt, head); }
   if (room === places.office || beyond === places.office) { deck?.tick(dt); piano?.tick(dt); } if (room !== places.office) piano?.away();
