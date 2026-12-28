@@ -11,7 +11,7 @@ import { FILM } from './house.js';
 // While a film plays, its title and the buttons go dark by themselves, so that only the film is left. Move a pointer on the screen and they are back.
 const REST = 4000, OUT = 700, IN = 180, SWAY = .035; // how long they stay after the last thing you did, and how long they take to go and to come back, in ms; and how far a hand that is only resting may sway, in radians
 const NEXT = 10000; // how long the card with the next episode is up before it starts, in ms
-export function wall(place, { say, quietMusic, ask, along }) { // ask, along: for a film a friend has put on (src/matinee.js). It is shown here like any other, but it runs on their side
+export function wall(place, { say, quietMusic, ask, along, cinema }) { // cinema: turns the bar's lights down for a film, and up again after, for whoever sits in front of the screen. The dial is behind the bar. ask, along: for a film a friend has put on (src/matinee.js). It is shown here like any other, but it runs on their side
   let { menu, strip, film } = place, left = 'menu'; const home = { menu, strip, film }, drinks = { map: menu.material.map, rows: menu.userData.rows }, ui = panel(2600, 1800, .75), keys = panel(2600, 191, .8), el = document.createElement('video');
   el.crossOrigin = 'anonymous'; el.playsInline = true; el.preload = 'auto'; const moving = new THREE.VideoTexture(el); moving.colorSpace = THREE.SRGBColorSpace; film.visible = false; let at = home; // at: the one of the two it is on. left: what the wall in the bar was showing when you went
   let on = 'menu', now = null, hls = null, session = '', pieces = false, resume = 0, told = 0, trouble = '', near = 1, muted = false; // now: the film being shown
@@ -49,11 +49,12 @@ export function wall(place, { say, quietMusic, ask, along }) { // ask, along: fo
 
   // ---- drawing
   function drawKeys() {
-    keys.clear(now ? '#000' : INK.deep); if (at.close) keys.button('Roll it up', 30, 22, 400, 147, at.close, { size: 70 }); else keys.button('Menu', 30, 22, 400, 147, () => turnTo('menu'), { on: on === 'menu', size: 76 }); keys.button('Videos', 460, 22, 400, 147, () => { if (now) stop(); turnTo('videos'); }, { on: on === 'videos', size: 76 });
+    const dims = !!cinema && !at.close && on === 'videos'; keys.clear(now ? '#000' : INK.deep); if (at.close) keys.button('Roll it up', 30, 22, 400, 147, at.close, { size: 70 }); else keys.button('Menu', 30, 22, dims ? 260 : 400, 147, () => turnTo('menu'), { on: on === 'menu', size: 76 }); keys.button('Videos', dims ? 310 : 460, 22, dims ? 290 : 400, 147, () => { if (now) stop(); turnTo('videos'); }, { on: on === 'videos', size: 76 });
     if (now) { keys.button('', 1000, 22, 200, 147, toggle, { icon: el.paused ? 'play' : 'pause' }); keys.button('Back 10', 1225, 22, 290, 147, () => skip(-10), { size: 62 }); keys.button('Ahead 30', 1540, 22, 310, 147, () => skip(30), { size: 62 }); if (after) keys.button('Next', 1875, 22, 170, 147, advance, { size: 56 });
       keys.button(muted ? 'Sound off' : 'Sound on', after ? 2065 : 1875, 22, after ? 290 : 330, 147, () => sound(muted), { size: after ? 56 : 62, on: !muted }); keys.text(up ? (up.left ? `in ${up.left}` : '') : clock(el.currentTime), 2560, 118, { size: after ? 56 : 68, align: 'right' }); }
     else if (along?.()) keys.button('Watch along', 1000, 22, 520, 147, along(), { on: true, size: 76 });
     else keys.text(on === 'menu' ? 'Point at a drink to order it' : plex.status === 'in' ? plex.server.name : '', 2560, 118, { size: 60, weight: 400, align: 'right', color: INK.soft, max: 1500 });
+    if (dims) keys.button(cinema.on ? 'Lights up' : 'Lights down', 620, 22, 350, 147, () => { stir(); cinema.press(); }, { size: 54 });
     keys.done();
   }
   function draw() {
