@@ -521,7 +521,7 @@ function dress(h, dt) { // the hand you see. It makes way for your real ones in 
   const full = held === h.c || !!things.of(h.c), away = !full && (gaming || h.doze || (asleep(h) && working()) || (realDesk.open && (h.typing || realDesk.over(h.fist.getWorldPosition(head))))); mine.pose(h, { shut: shut(h), shown: !away, full: !!things.of(h.c), tone: lightOn('mine', camera.getWorldPosition(head).setY(head.y - .35), dt) }, dt);
 }
 // A hand is only a hand until it points at something you can press: then it has a line, with a dot at the end. Where you would go or sit there is a ring, and no line. Everywhere else, nothing.
-const PLAIN = new Set([null, undefined, 'floor', 'wall', 'blocked', 'pane', 'hole', 'stool', 'lie']);
+const PLAIN = new Set([null, undefined, 'floor', 'wall', 'blocked', 'pane', 'hole', 'stool', 'lie', 'stand']);
 const pressable = (f) => !!f && !busy && (!PLAIN.has(f.kind) || ['menu', 'panel'].includes(f.u.kind)); // the gaps between the buttons on a board count too, or the line would flicker as you move over them
 const BEAM = .25; // in seconds: how long a line takes to come up, so that it doesn't flash at everything you wave a hand past
 function glow(h, dt) { h.beam = h.line.visible ? Math.min(1, h.beam + dt / BEAM) : 0; h.line.material.opacity = .7 * THREE.MathUtils.smoothstep(h.beam, .3, 1); }
