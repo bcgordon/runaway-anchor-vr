@@ -5,7 +5,7 @@ import { link, newCode, pretty, memory, gathered, farewell, ICE } from './link.j
 // The screen of the visitor's own Mac, sent from the Mac page (mac.html). It shows on the computer on the office desk, and on the one at the captain's table in the bar (src/tablemac.js), which is the same Mac on another screen.
 // It is only ever drawn here. Nothing about it is told to a friend who is with you (src/together.js).
 const saved = memory('runaway-anchor-mac'), W = 1300, STRIP = 74; // STRIP: the row of buttons under the picture
-// keyboard: the window in the desk or the table onto your real one (desk.js). can: this headset has one.
+// keyboard: the window in the desk or the table onto your real one (desk.js). can: this headset has one. adjusting: the tabs to turn, tilt and size it are out.
 export function computer(place, { say, keyboard = {} }) {
   const video = Object.assign(document.createElement('video'), { muted: true, autoplay: true, playsInline: true }), film = new THREE.VideoTexture(video), glass = new THREE.MeshBasicMaterial({ map: film }), screens = []; film.colorSpace = THREE.SRGBColorSpace;
   let code = saved.get(), status = 'idle', line = null, pc = null, channel = null, timer = 0, room = '', raised = false, note = ''; // status: idle, asking (the code is up), live
@@ -26,7 +26,8 @@ export function computer(place, { say, keyboard = {} }) {
         ui.button('Not now', W / 2 - 330, H - 122, 310, 90, putAway, { size: 44 }); ui.button('New code', W / 2 + 20, H - 122, 310, 90, () => { saved.set(''); code = ''; ask(); }, { size: 44 });
       }
       if (status === 'live') { // a row of buttons, in the middle
-        const row = [[me.big ? 'Smaller' : 'Bigger', 250, () => me.size(!me.big)], keyboard.can && [keyboard.open ? 'Hide my keyboard' : 'See my keyboard', 400, keyboard.press], hide && ['Hide', 200, hide], [hide ? 'Disconnect' : 'Put away', 250, putAway]].filter(Boolean); let x = (W + 20 - row.reduce((n, [, wide]) => n + wide + 20, 0)) / 2; for (const [label, wide, go] of row) { ui.button(label, x, H - STRIP + 8, wide, STRIP - 14, go, { size: 38 }); x += wide + 20; }
+        const row = [['grow', me.big ? 'Smaller' : 'Bigger', 200, () => me.size(!me.big)], keyboard.can && ['keys', keyboard.open ? 'Hide my keyboard' : 'See my keyboard', 360, keyboard.press], keyboard.can && keyboard.open && ['adjust', keyboard.adjusting ? 'Done' : 'Adjust window', 300, keyboard.adjust], hide && ['hide', 'Hide', 130, hide], ['away', hide ? 'Disconnect' : 'Put away', 230, putAway]].filter(Boolean); let x = (W + 16 - row.reduce((n, [, , wide]) => n + wide + 16, 0)) / 2;
+        for (const [name, label, wide, go] of row) { ui.button(label, x, H - STRIP + 8, wide, STRIP - 14, go, { size: 38, on: name === 'adjust' && keyboard.adjusting }); ui.rows.at(-1).name = name; x += wide + 16; }
       }
       ui.done();
     }
