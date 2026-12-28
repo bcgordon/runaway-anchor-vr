@@ -50,6 +50,8 @@ function rocket([color, trim]) { // stick, body, cap and a bit of string for a f
 const c0 = Math.cos(TURN), s0 = Math.sin(TURN), turned = (x, z) => [CRATE[0] + x * c0 + z * s0, CRATE[1] - x * s0 + z * c0];
 export const torchSpots = (place) => [-.05, .05].map((z, i) => { const [x, Z] = turned(.36, z); return { p: [x, (place.ground(...CRATE) ?? .9) + .05, Z], ry: i }; }); // in the box on the end of the crate
 
+export const bucketSpot = (place) => { const [x, z] = turned(-.54, .1); return { p: [x, place.ground(x, z) ?? .9, z], r: .155, high: .34 }; }; // the bucket of sand, at the other end, for putting a stick out
+
 export function rockets(place, me) {
   const { things } = me, y0 = place.ground(...CRATE) ?? .9, g = new THREE.Group(), W = .6, D = .38, H = .3; g.position.set(CRATE[0], y0, CRATE[1]); g.rotation.y = TURN; g.name = 'rockets'; place.group.add(g);
   { // the crate, with straw in it, and a box for the lighting sticks
@@ -58,6 +60,13 @@ export function rockets(place, me) {
     const body = new THREE.Mesh(h.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true })); body.spot = V(CRATE[0], y0 + .5, CRATE[1]); g.add(body); place.tint(body);
     const [c, q] = canvas(1024, 240); q.fillStyle = '#e9d9b4'; q.fillRect(0, 0, 1024, 240); q.fillStyle = '#8f3b1c'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = '400 96px "Diplomata SC"'; q.fillText('Rockets', 512, 88, 960); q.font = '400 42px "Special Elite"'; q.fillText('Stand one in the sand, then light the fuse', 512, 186, 960); const label = new THREE.Mesh(new THREE.PlaneGeometry(.46, .108), new THREE.MeshBasicMaterial({ map: settle(texture(c)) })); label.position.set(0, .15, -D / 2 - .021); label.rotation.y = Math.PI; label.spot = body.spot; const front = label.clone(); front.position.z *= -1; front.rotation.y = 0; front.spot = body.spot; g.add(label, front); place.tint(label); place.tint(front); // one side is towards the fire and the other towards the water
     shade(place, CRATE[0] + .05, CRATE[1], 1.15, .8, TURN, .6); place.solids.push([CRATE[0] - .3, CRATE[1] - .2, CRATE[0] + .34, CRATE[1] + .2]);
+  }
+  { // the bucket, and its sign on a stake
+    const { p: [x, y, z] } = bucketSpot(place), h = heap(), b = new THREE.Group(); b.position.set(x, y, z); b.rotation.y = TURN; b.name = 'bucket'; place.group.add(b);
+    h.add(new THREE.LatheGeometry([[0, .01], [.105, .01], [.112, .02], [.15, .27], [.156, .276], [.156, .286], [.146, .284], [.138, .215], [0, .215]].map(([r, q]) => new THREE.Vector2(r, q)), 30), 0xa8322a, undefined, (q) => .8 + .7 * q.y); for (const q of [.06, .24]) h.add(new THREE.TorusGeometry(.1085 + q * .155, .004, 6, 34).rotateX(Math.PI / 2).translate(0, q, 0), 0xf0e2c0); h.add(new THREE.SphereGeometry(.139, 26, 8, 0, 6.2832, 0, Math.PI / 2).scale(1, .24, 1).translate(0, .214, 0), 0xe2c08a, undefined, (q) => .9 + .14 * Math.sin(q.x * 90) * Math.sin(q.z * 80)); h.add(new THREE.TorusGeometry(.152, .005, 6, 24, Math.PI).rotateX(-1.95).translate(0, .27, 0), 0x6a5a4a);
+    h.add(new THREE.CylinderGeometry(.011, .014, .74, 8).translate(0, .33, -.19), 0x86592f); h.add(new THREE.BoxGeometry(.36, .19, .014).translate(0, .62, -.176), 0x9c6b3c); const body = new THREE.Mesh(h.geometry(), new THREE.MeshBasicMaterial({ vertexColors: true })); body.spot = V(x, y + .5, z); b.add(body); place.tint(body);
+    const [c, q] = canvas(1024, 512); q.fillStyle = '#8f3b1c'; q.fillRect(0, 0, 1024, 512); q.strokeStyle = '#d9a441'; q.lineWidth = 10; q.strokeRect(20, 20, 984, 472); q.fillStyle = '#ffe9bd'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.font = '900 150px Lato'; q.fillText('Put it out', 512, 190, 920); q.font = '400 74px Lato'; q.fillText('Dip a burning stick', 512, 335, 920); q.fillText('in the sand', 512, 420, 920); const front = new THREE.Mesh(new THREE.PlaneGeometry(.34, .17), new THREE.MeshBasicMaterial({ map: settle(texture(c)) })); front.position.set(0, .62, -.168); front.spot = body.spot; const back = front.clone(); back.position.z = -.184; back.rotation.y = Math.PI; back.spot = body.spot; b.add(front, back); place.tint(front); place.tint(back);
+    shade(place, x, z, .5, .5, 0, .6); place.solids.push([x - .1, z - .1, x + .1, z + .1]);
   }
   const homes = [0, 1, 2, 3, 4, 5].map((i) => { const [x, z] = turned((i % 3 - 1) * .17, (i < 3 ? -1 : 1) * .085); return { p: [x, y0 + .07, z], ry: i }; }); let last = -9, now = 0;
 

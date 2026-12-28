@@ -8,7 +8,7 @@ function tone(c, at, dur, loud, from, to, type = 'sine') { const o = c.createOsc
 const HUMP = [0, .4, 1, .7, .3, 0], FADE = [1, .5, .22, .09, .03, 0], play = (f) => (...a) => { const c = awake(); return (c && f(c, ...a)) || (() => {}); };
 
 export const ignite = play((c, near = 1) => { air(c, 0, .5, .22 * near, 'lowpass', [260, 700, 1300, 900, 500], .6, HUMP); });
-export const puff = play((c) => { air(c, 0, .32, .16, 'bandpass', [900, 700, 520, 400], .7, HUMP); });
+export const puff = play((c, near = 1) => { air(c, 0, .32, .2 * near, 'bandpass', [900, 700, 520, 400], .7, HUMP); });
 export const munch = play((c) => { for (const [t, k] of [[0, 1], [.19, .8], [.4, .6]]) { air(c, t, .1, .2 * k, 'lowpass', [900, 420, 260], .8, HUMP); tone(c, t, .06, .08 * k, 170, 95); } });
 export const plip = play((c, n, near = 1) => { const f = 520 * 1.07 ** n; tone(c, 0, .07, .13 * near, f, f * 1.7); air(c, 0, .16, .13 * near, 'bandpass', [2600, 1700, 1100], .8, FADE); }); // each skip a little higher than the last
 export const plop = play((c, near = 1) => { tone(c, .02, .16, .2 * near, 230, 480); air(c, 0, .34, .16 * near, 'lowpass', [1400, 800, 420, 260], .6, FADE); });

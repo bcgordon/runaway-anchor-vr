@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { CLOCK } from './flame.js';
 import { roast } from './roast.js';
 import { stones } from './stones.js';
-import { rockets, torchSpots } from './rockets.js';
+import { rockets, torchSpots, bucketSpot } from './rockets.js';
 import { zipline } from './zip.js';
 
 // What there is to play with on the island: marshmallows (src/roast.js), skipping stones (src/stones.js), fireworks (src/rockets.js) and the zip line (src/zip.js). It is made as the island is put together and nothing of it is baked, so any of it can move without a bake.
@@ -14,7 +14,7 @@ export function pastimes(place, { things, friends, eyes, them, told, say, pulse 
   const head = new THREE.Vector3(), look = new THREE.Vector3(), a = new THREE.Vector3(), mouth = new THREE.Vector3(), other = new THREE.Vector3(); let met = false, gone = true;
   const me = { things, say, pulse, head: () => eyes(head), near: (p) => Math.max(.12, 1 - eyes(head).distanceTo(p) / FAR), friend: () => friends.friend?.name || 'Your friend', send(m) { if (friends.status === 'here' && friends.knows('camp')) friends.send({ type: 'camp', ...m }); },
     plant(t, at) { things.rest(t, place, at); t.theirs = false; told(t, 'set'); }, lightNext() { const s = up.next(); if (s) up.light(s, true); else say('Stand a rocket in the sand first.'); } };
-  const camp = roast(place, me, torchSpots(place)), water = stones(place, me), up = rockets(place, me), line = zipline(place);
+  const camp = roast(place, me, torchSpots(place), bucketSpot(place)), water = stones(place, me), up = rockets(place, me), line = zipline(place);
   return { camp, water, up, line,
     tick(dt, time, { here, riding, seat }) { // here: you are on the island. seat: where a friend's seat is, on the zip line
       const with_ = friends.status === 'here' && friends.knows('camp'); if (!here) { if (!gone) { gone = true; camp.leave(); water.leave(); up.leave(); } met = false; return; } gone = false; CLOCK.value = time;
