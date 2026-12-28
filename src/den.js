@@ -8,20 +8,20 @@ import { paired, fromPad, fromTouch, fullPad, fullTouch, keyboard, small, swappe
 import stillUrl from './tv/still.png?inline';
 
 // The television in the den, and the game consoles on the rug. Press it to play, and it asks for your own game files the first time.
-// The files are read here, kept in this browser (src/tv/shelf.js) and never sent anywhere, to a friend in the room either: nothing in this file is given to src/together.js.
+// The files are read here, kept in this browser (src/tv/shelf.js) and never sent anywhere, to a friend in the room either. A friend who is in the den sees and hears what you play, and that is all they get (src/onlooker.js).
 // While a game is on, the headset's thumbsticks and buttons belong to it, and not to walking about. Squeezing a grip gives them back; the consoles that need the grips for themselves want both held.
-// me: { say, camera, session(), flat(): there is no headset on, quiet(): the music makes way, choose(): asks for files, begun(): a game has the controls }
+// me: { say, camera, session(), flat(): there is no headset on, quiet(): the music makes way, choose(): asks for files, begun(): a game has the controls, wave(sound, rate): what is heard, as it is made }
 const keptSwap = memory('runaway-anchor-swap'), keptLoud = memory('runaway-anchor-tv'), HOLD = 600; // HOLD: how long Select and Start are held together to pause, in ms
 
 export function television(place, me) {
   const { p, w, h, bow } = place.def.tv, shape = new THREE.PlaneGeometry(w, h, 20, 16), P = shape.attributes.position; for (let i = 0; i < P.count; i++) P.setZ(i, bow * (1 - (P.getX(i) / w * 2) ** 2) * (1 - (P.getY(i) / h * 2) ** 2));
   const still = new THREE.TextureLoader().load(stillUrl); still.colorSpace = THREE.SRGBColorSpace; still.magFilter = THREE.NearestFilter; const ui = panel(1000, 772), glass = new THREE.Mesh(shape, new THREE.MeshBasicMaterial({ map: still })); glass.name = 'tv'; glass.position.set(...p); place.group.add(glass); place.hits.push(glass);
-  let mode = 'idle', page = 'shelf', at = 0, sure = null, help = 'nes', games = [], loaded = null, tv = null, out = null, pan = null, busy = false, note = '', swap = keptSwap.get() === '1', loud = Number(keptLoud.get() || 6), hush = false, both = 0, usedPad = -1e9; // page, at: what the menu shows, and how far along the shelf. sure: the game about to be taken off. loaded: the game in the console. hush: nothing counts until every button has been let go
+  let mode = 'idle', page = 'shelf', at = 0, sure = null, help = 'nes', games = [], loaded = null, tv = null, out = null, pan = null, busy = false, note = '', swap = keptSwap.get() === '1', loud = Number(keptLoud.get() || 6), hush = false, both = 0, usedPad = -1e9, guest = null, who = null, worn = null; // guest: the picture of a game your friend is playing, and who() is their name. worn: what the glass shows without it. page, at: what the menu shows, and how far along the shelf. sure: the game about to be taken off. loaded: the game in the console. hush: nothing counts until every button has been let go
   const keys = keyboard(window, () => mode === 'play'), look = () => shelf.list().then((l) => { games = l; }, () => {}), ready = look(), hold = new THREE.Vector3(), side = new THREE.Vector3();
-  const wear = (map, kind, rows) => { glass.material.map = map; Object.assign(glass.userData, { kind, rows, size: kind === 'panel' ? [w, h] : new THREE.Vector3(w + .05, h + .05, .05) }); };
+  const wear = (...a) => { worn = a; dress(); }, dress = () => { const [map, kind, rows] = guest && mode !== 'play' ? [guest, 'tv'] : worn; if (!!map.isVideoTexture !== !!glass.material.map.isVideoTexture) glass.material.needsUpdate = true; /* a video's colors are read another way, or they come out pale */ glass.material.map = map; Object.assign(glass.userData, { kind, rows, size: kind === 'panel' ? [w, h] : new THREE.Vector3(w + .05, h + .05, .05) }); };
 
   async function turnOn() { // the first time only. Without sound it still plays
-    if (tv) return; tv = gameConsole({ onTrouble(t) { loaded = null; note = `That game stopped: ${t}`; menu(); me.say(note); }, onKept(m) { if (loaded && !loaded.house) shelf.keep(loaded, m).catch((e) => console.warn(e)); } }); const c = sound(); if (!c?.audioWorklet) return;
+    if (tv) return; tv = gameConsole({ onTrouble(t) { loaded = null; note = `That game stopped: ${t}`; menu(); me.say(note); }, onKept(m) { if (loaded && !loaded.house) shelf.keep(loaded, m).catch((e) => console.warn(e)); }, onWave: me.wave }); const c = sound(); if (!c?.audioWorklet) return;
     out = c.createGain(); pan = c.createStereoPanner(); out.connect(pan).connect(c.destination); out.gain.value = 0; try { await tv.plug(c, out); } catch (e) { console.warn(e); }
   }
   async function play(game) { // game: one from the shelf, or nothing for our own cartridge
@@ -71,7 +71,8 @@ export function television(place, me) {
   wear(still, 'tv');
   return {
     glass, ui, ready, get mode() { return mode; }, get playing() { return mode === 'play'; }, get game() { return loaded; }, get games() { return games; }, get tv() { return tv; }, get loud() { return loud; }, get gripPauses() { return !big(); }, pause, menu, play, off, resume,
-    async press() { await ready; if (mode === 'play') pause(); else if (mode === 'idle') { if (loaded) resume(); else if (games.length === 1) play(games[0]); else { page = 'shelf'; menu(); } } },
+    watch(map, name) { if (map === guest) return; guest = map; who = name; dress(); }, get watching() { return !!guest && mode !== 'play'; }, // your friend's game, or nothing
+    async press() { await ready; if (mode === 'play') pause(); else if (guest) me.say(`${who()} is playing. It is yours when they pause.`); else if (mode === 'idle') { if (loaded) resume(); else if (games.length === 1) play(games[0]); else { page = 'shelf'; menu(); } } },
     get handsFree() { return performance.now() - usedPad > 4000; }, // nobody is using a Bluetooth controller, so a pinch means something
     async take(files) { // the files the visitor picked. How many games they made
       if (!files?.length) return 0; me.say('Putting them on the shelf…'); let found; try { found = await sort(files); } catch (e) { console.warn(e); found = { games: [], wrong: ['Those files could not be read. Try again.'] }; }
