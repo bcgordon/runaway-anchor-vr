@@ -1,0 +1,19 @@
+import { awake } from './sounds.js';
+
+// The small sounds of what there is to play with on the island, made on the spot like the rest (src/sounds.js): a marshmallow catching fire, a stone on the water, a rocket going up, the zip line. near: how loud, 0 to 1, for something further off.
+const noise = new WeakMap(), hiss = (c) => { if (!noise.has(c)) { const b = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; noise.set(c, b); } return noise.get(c); };
+// air: noise through a filter that moves. f: the filter's pitch along the way, shape: how loud along the way. tone: a note that slides from one pitch to another
+function air(c, at, dur, loud, type, f, q, shape) { const s = c.createBufferSource(), w = c.createBiquadFilter(), g = c.createGain(), t = c.currentTime + .01 + at; s.buffer = hiss(c); s.loop = true; w.type = type; w.Q.value = q; w.frequency.setValueCurveAtTime(Float32Array.from(f), t, dur); g.gain.setValueCurveAtTime(Float32Array.from(shape, (v) => v * loud), t, dur); s.connect(w).connect(g).connect(c.destination); s.start(t, Math.random() * 1.5); s.stop(t + dur + .02); return () => { try { g.gain.cancelScheduledValues(0); g.gain.setTargetAtTime(0, c.currentTime, .05); s.stop(c.currentTime + .3); } catch { /* it is over already */ } }; }
+function tone(c, at, dur, loud, from, to, type = 'sine') { const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + .01 + at; o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + dur); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(loud, t + Math.min(.012, dur / 4)); g.gain.setTargetAtTime(0, t + dur * .3, dur / 4); o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur * 1.6); }
+const HUMP = [0, .4, 1, .7, .3, 0], FADE = [1, .5, .22, .09, .03, 0], play = (f) => (...a) => { const c = awake(); return (c && f(c, ...a)) || (() => {}); };
+
+export const ignite = play((c, near = 1) => { air(c, 0, .5, .22 * near, 'lowpass', [260, 700, 1300, 900, 500], .6, HUMP); });
+export const puff = play((c) => { air(c, 0, .32, .16, 'bandpass', [900, 700, 520, 400], .7, HUMP); });
+export const munch = play((c) => { for (const [t, k] of [[0, 1], [.19, .8], [.4, .6]]) { air(c, t, .1, .2 * k, 'lowpass', [900, 420, 260], .8, HUMP); tone(c, t, .06, .08 * k, 170, 95); } });
+export const plip = play((c, n, near = 1) => { const f = 520 * 1.07 ** n; tone(c, 0, .07, .13 * near, f, f * 1.7); air(c, 0, .16, .13 * near, 'bandpass', [2600, 1700, 1100], .8, FADE); }); // each skip a little higher than the last
+export const plop = play((c, near = 1) => { tone(c, .02, .16, .2 * near, 230, 480); air(c, 0, .34, .16 * near, 'lowpass', [1400, 800, 420, 260], .6, FADE); });
+export const thud = play((c, near = 1) => { tone(c, 0, .08, .16 * near, 130, 60); air(c, 0, .09, .1 * near, 'lowpass', [700, 220], .6, FADE); });
+export const fizz = play((c, long, near = 1) => air(c, 0, long, .09 * near, 'highpass', [2600, 3600, 3000, 4200, 3600], .5, [.2, .8, .7, .9, 1, .8]));
+export const climb = play((c, long, near = 1) => { air(c, 0, long, .2 * near, 'bandpass', [700, 1300, 1700, 1500, 1100], .7, [1, .8, .5, .3, .14, 0]); tone(c, .05, long * .75, .03 * near, 900, 2100); });
+export const boom = play((c, late, near = 1, crackles = 0) => { tone(c, late, .5, .34 * near, 92, 38); air(c, late, 1.1, .34 * near, 'lowpass', [520, 260, 170, 120, 90], .5, FADE); for (let i = 0; i < crackles; i++) air(c, late + .5 + Math.random() * 1.3, .03, (.05 + Math.random() * .06) * near, 'highpass', [2600, 3400], .5, FADE); }); // soft on purpose: a thump across the water, never a bang by your ear
+export const whirr = play((c, long) => air(c, 0, long, .13, 'bandpass', [320, 620, 900, 1000, 880, 560, 300], 2.2, [0, .5, .9, 1, .9, .5, 0]));
