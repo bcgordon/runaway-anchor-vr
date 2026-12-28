@@ -40,6 +40,9 @@ button:focus-visible, canvas:focus-visible { outline: 3px solid #fff; outline-of
 #look input:focus-visible + span { outline: 3px solid #fff; outline-offset: 4px; }
 #look .pair { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 #meet-invite { width: 100%; margin-bottom: 20px; }
+#meet-mates { margin-bottom: 20px; }
+#meet-mates div { display: flex; gap: 10px; margin-top: 10px; }
+#meet-mates div button:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #meet-link { margin-bottom: 10px; }
 #meet-out p { margin-top: 14px; }
 #meet-big { font-size: 26px; letter-spacing: .06em; color: #f0d396; }

@@ -15,18 +15,18 @@ export const routes = (sdp) => [...new Set([...sdp.matchAll(/^a=candidate:.* typ
 const hex = (bits) => [...new Uint8Array(bits)].map((n) => n.toString(16).padStart(2, '0')).join('');
 const OFFICE = { salt: 'the runaway anchor office', sides: ['office', 'mac'] }; // the two ends: the first answers, the second makes the offers
 export const TEXTS = { salt: 'the runaway anchor text lamp', sides: ['mac', 'den'] }; // the lantern in the den, and the helper on the Mac that it asks (textlamp/)
-async function derive(code, { salt, sides: [a, b] }) {
-  const raw = await crypto.subtle.importKey('raw', utf(code), 'PBKDF2', false, ['deriveBits']), bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: utf(salt), iterations: 600000 }, raw, 768)), part = (from, to) => hex(bits.slice(from, to));
+async function derive(code, { salt, sides: [a, b], rounds = 600000 }) {
+  const raw = await crypto.subtle.importKey('raw', utf(code), 'PBKDF2', false, ['deriveBits']), bits = new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: utf(salt), iterations: rounds }, raw, 768)), part = (from, to) => hex(bits.slice(from, to));
   return { key: await crypto.subtle.importKey('raw', bits.slice(0, 32), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']), [a]: `ra${part(32, 48)}`, [b]: `ra${part(48, 64)}`, token: { [a]: part(64, 80), [b]: part(80, 96) } };
 }
-// side: which end this is, such as 'office' or 'mac'. heard(type, payload): an offer or an answer has come. state: called with 'on', 'off' (it keeps trying) or 'taken'.
+// side: which end this is, such as 'office' or 'mac'. heard(payload): an offer or an answer has come. state: called with 'on', 'off' (it keeps trying), 'taken' or, on a line where either end may ring, 'away' (nobody is there to hear it).
 export function link(code, side, { heard, state = () => {}, pair = OFFICE }) {
   const other = pair.sides.find((s) => s !== side), offers = side === pair.sides[1]; let ws = null, keys = null, shut = false, beat = 0, again = 0, wait = 1000;
   async function dial() {
     keys ||= await derive(code, pair); if (shut) return; const mine = ws = new WebSocket(`${HOST}?${new URLSearchParams({ key: 'peerjs', id: keys[side], token: keys.token[side], version: '1.5.5' })}`);
     mine.onmessage = (e) => {
-      let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === 'OPEN') { wait = 1000; clearInterval(beat); beat = setInterval(() => mine.readyState === 1 && mine.send('{"type":"HEARTBEAT"}'), 5000); state('on'); return; } if (m.type === 'ID-TAKEN') { state('taken'); return; }
-      if (m.src === keys[other] && m.type === (offers ? 'ANSWER' : 'OFFER') && typeof m.payload?.sdp?.sdp === 'string') heard(m.payload);
+      let m; try { m = JSON.parse(e.data); } catch { return; } if (m.type === 'OPEN') { wait = 1000; clearInterval(beat); beat = setInterval(() => mine.readyState === 1 && mine.send('{"type":"HEARTBEAT"}'), 5000); state('on'); return; } if (m.type === 'ID-TAKEN') { state('taken'); return; } if (m.type === 'EXPIRE') { if (pair.both) state('away'); return; }
+      if (m.src === keys[other] && (pair.both ? ['ANSWER', 'OFFER'].includes(m.type) : m.type === (offers ? 'ANSWER' : 'OFFER')) && typeof m.payload?.sdp?.sdp === 'string') heard(m.payload);
     };
     mine.onclose = () => { clearInterval(beat); if (shut || ws !== mine) return; state('off'); again = setTimeout(dial, wait); wait = Math.min(30000, wait * 2); };
   }
