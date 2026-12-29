@@ -119,7 +119,7 @@ function glide(fx, fz, dist) { // fx: right, fz: forward
 function find(rc) {
   const all = rc.intersectObjects(room.hits, false).filter((q) => !['tray', 'pane'].includes(q.object.userData.kind) || (realDesk.open && q.object.visible)); let h = all[0]; const next = findNext(rc, h); if (next) return next; if (!h) return null;
   if (seat && h.object.userData.kind === 'wall' && h.distance < .6) h = all.find((q) => q.object.userData.kind !== 'wall' || q.distance >= .6) || h; // pointing out over the arms of the chair you are in
-  if (h.object.userData.kind === 'wall') h = all.find((q) => ['stool', 'dial', 'cheer', 'lie', 'piano'].includes(q.object.userData.kind) && q.distance - h.distance < .5) || h; // a couch is solid, but you can still point at its seats, and at a dial on a curved wall
+  if (h.object.userData.kind === 'wall') h = all.find((q) => ['stool', 'dial', 'cheer', 'lie', 'piano', 'cart'].includes(q.object.userData.kind) && q.distance - h.distance < .5) || h; // a couch is solid, but you can still point at its seats, at a dial on a curved wall, and at the games in the den's bookcase
   if (h.object.userData.kind === 'stool') h = all.find((q) => q.object.userData.kind === 'lie' && q.distance - h.distance < .45) || h; // the pillow or the arm just past a seat
   if (['stool', 'lie'].includes(h.object.userData.kind)) h = all.find((q) => q.object.userData.kind === 'lamp' && !q.object.userData.wire && q.distance - h.distance < .7) || h; // pointing up past the pillows, at the lamp over them
   if (h.object.userData.kind === 'secret') h = all.find((q) => q.object.userData.leaf) || h; // the open door, seen through its doorway
@@ -139,7 +139,7 @@ function findNext(rc, h) {
 }
 function goOver({ kind, h, u, over: q }) { const p = h.point.clone().sub(q.group.position); between.cross(); if (kind === 'stool') takeSeat(u.stool); else jump(p); } // what you pointed at is in the next room
 function show(list) { // highlight whatever is being pointed at
-  mark.visible = glowRow.visible = false; chart.point(list.find((f) => f?.kind === 'chart')?.u); if (room === bar || room.roll?.down) wall?.point(list); if (room === places.pit) records?.point(list.find((f) => f?.kind === 'record')?.u.spot);
+  mark.visible = glowRow.visible = false; chart.point(list.find((f) => f?.kind === 'chart')?.u); if (room === bar || room.roll?.down) wall?.point(list); if (room === places.pit) records?.point(list.find((f) => f?.kind === 'record')?.u.spot); if (room === places.rec) tele?.rack.point(list.filter((f) => f?.kind === 'cart').map((f) => f.h.object));
   for (const f of list) {
     if (f?.kind === 'floor') { mark.visible = true; mark.position.copy(f.h.point).y = (f.over ? 0 : room.ground(f.h.point.x, f.h.point.z, f.h.point.y)) + .03; }
     if (f?.kind === 'stand') { mark.visible = true; mark.position.copy(f.h.object.position).y += .03; }
@@ -172,6 +172,7 @@ export function act(f, hand) {
   if (f.kind === 'cover') room.cover.press();
   if (f.kind === 'tv') tele.press();
   if (f.kind === 'timeboard') tele.board.press();
+  if (f.kind === 'cart') tele.pick(f.u.game);
   if (f.kind === 'stopwatch') tele.stopwatch[f.u.what === 'zero' ? 'zero' : 'press']();
   if (f.kind === 'arcade') cab.press();
   if (f.kind === 'roll') room.roll.press();
@@ -630,7 +631,7 @@ export function frame(t) {
   table?.tick(dt);
   if (room.secret?.open) { const q = places[room.def.secret.to], s = room.secret; if (!calm.matches) for (const f of q.tick) f(t / 1000); if (!s.moving && !busy && !room.def.secret.ajar) { camera.getWorldPosition(head); s.left = Math.hypot(head.x - s.way.position.x, head.z - s.way.position.z) > 2.6 ? s.left + dt : 0; if (s.left > 20) shutSecret(room); } } // left open and walked away from, it closes itself
   if (room.trap?.open) { const t = room.trap; if (!t.moving && !busy) { camera.getWorldPosition(head); t.left = Math.hypot(head.x - t.hole.x, head.z - t.hole.z) > 2.6 ? t.left + dt : 0; if (t.left > 20) shutTrap(room); } } room.trap?.tick(); beyond?.trap?.tick(); room.fridge?.tick(); room.rain?.tick(dt);
-  if (room === places.rec) { tele?.tick(); cab?.tick(dt, tele?.playing); cds?.tick(dt); texts?.tick(t); }
+  if (room === places.rec) { tele?.tick(); tele?.rack.tick(dt); cab?.tick(dt, tele?.playing); cds?.tick(dt); texts?.tick(t); }
   if (room === places.pit && records) { camera.getWorldPosition(head); records.tick(t, dt, head); }
   if (room === places.office || beyond === places.office) { deck?.tick(dt); piano?.tick(dt); } if (room !== places.office) piano?.away();
   wind(fly.on && !fly.swims ? Math.min(1, fly.speed / 14) : 0); dip(room.name === 'dive' && !busy ? Math.min(1, fly.speed / 5) : null); company(dt); draw();
