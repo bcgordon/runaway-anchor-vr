@@ -18,7 +18,7 @@ const bytes = (rows, wide) => { const n = rows.length, b = Buffer.alloc(n * wide
 const words = (rows, wide) => { const n = rows.length, b = Buffer.alloc(n * wide * 2); for (let k = 0; k < wide; k++) for (let i = 0, was = 0; i < n; i++) { const d = rows[i][k] - was, z = (d << 1 ^ d >> 31) & 65535; b[k * n * 2 + i] = z & 255; b[k * n * 2 + n + i] = z >> 8; was = rows[i][k]; } return add(b); };
 const shape = ({ index, rows }) => ({ n: rows.length, index: words([...index].map((k) => [k]), 1), pos: words(rows.map((r) => r.p.map((v) => Math.round(v * 200))), 3), ...(rows.some((r) => r.move.some((v) => v > 0)) && { move: bytes(rows.map((r) => r.move.map((v) => Math.round(clamp(v, 0, 2.5) * 100))), 2) }) });
 const color = ({ rows }) => ({ col: bytes(rows.map((r) => [0, 1, 2].map((k) => Math.round(255 * clamp(r.L[0][k] + r.L[0][3] * [1, .9, .75][k], 0, 1) ** (1 / 2.2)))), 3) });
-const bake = async (T, among) => thin(T, [shine(T, among)]), HANDS = [['right', 1], ['left', -1]].flatMap(([side, s]) => ['open', 'hold', 'pad'].map((how) => [`${side} ${how}`, { side: s, [how]: true }]));
+const bake = async (T, among) => thin(T, [shine(T, among)]), HANDS = [['right', 1], ['left', -1]].flatMap(([side, s]) => ['open', 'hold', 'pad', 'point', 'up', 'loose'].map((how) => [`${side} ${how}`, { side: s, how }]));
 const hands = async (more) => { const o = {}; for (const [k, how] of HANDS) { const F = new Figure(); F.part = k; F.kind = 'hand'; hand(F, { ...how, ...more }); Object.assign(o, await bake(solid(F))); } return o; };
 
 // The slow part, cut into jobs that run side by side.
@@ -34,7 +34,7 @@ if (!isMainThread) { parentPort.on('message', async ([i, j]) => parentPort.postM
 const jobs = [...Object.keys(PEOPLE).map((n) => ['crew', n]), ['hands'], ...['f', 'm'].flatMap((g) => Object.entries(LAYERS).flatMap(([what, of]) => Object.keys(of).map((k) => [what, g, k])))], done = [];
 await new Promise((ok, no) => { let next = 0, left = jobs.length; for (let n = 0; n < Math.min(8, availableParallelism()); n++) { const w = new Worker(new URL(import.meta.url)), go = () => { if (next < jobs.length) w.postMessage([next, jobs[next++]]); else w.terminate(); }; w.on('error', no); w.on('message', ([i, r]) => { done[i] = r; if (!--left) ok(); go(); }); go(); } });
 const got = (...j) => done[jobs.findIndex((q) => q.join() === j.join())], whole = (m) => Object.values(m).reduce((a, g) => a + g.index.length / 3, 0), sizes = {};
-for (const name of Object.keys(PEOPLE)) { const { m, window } = got('crew', name); head[name] = { ...Object.fromEntries(Object.entries(m).map(([k, g]) => [k, { ...shape(g), ...color(g) }])), window }; sizes[name] = whole(Object.fromEntries(Object.entries(m).filter(([k]) => !/hold|pad/.test(k)))); }
+for (const name of Object.keys(PEOPLE)) { const { m, window } = got('crew', name); head[name] = { ...Object.fromEntries(Object.entries(m).map(([k, g]) => [k, { ...shape(g), ...color(g) }])), window }; sizes[name] = whole(Object.fromEntries(Object.entries(m).filter(([k]) => !/hold|pad|point|up|loose/.test(k)))); }
 
 // The parts of a look of your own. Their colors come later (src/friend.js), so what is kept is the light that falls on each, and which color goes there.
 // The face is lit once for every hair style, because hair throws a shadow on it. Everything else is lit once.
@@ -44,6 +44,6 @@ for (const g of ['f', 'm']) {
   const skin = (await thin(base(g).T, Object.keys(HAIR).map((k) => got('hair', g, k).face)))['head base plain']; own.base[g] = { ...shape(skin), slot: slot(skin.rows) }; own.lights[g] = Object.fromEntries(Object.keys(HAIR).map((k, i) => [k, lit(skin.rows, i)])); sizes[`face ${g}`] = skin.index.length / 3;
   for (const [what, of] of Object.entries(LAYERS)) { own[what][g] = {}; if (what === 'hair') own.up[g] = Object.fromEntries(Object.keys(of).map((k) => [k, parts(got(what, g, k).up)])); for (const k of Object.keys(of)) { const { m } = got(what, g, k); own[what][g][k] = parts(m); sizes[`${what} ${g} ${k}`] = whole(m); } }
 }
-Object.assign(own.hands, parts(got('hands').m)); sizes['two hands'] = whole(got('hands').m) / 3;
+Object.assign(own.hands, parts(got('hands').m)); sizes['two hands'] = whole(got('hands').m) / 6;
 console.log(`Triangles: ${Object.entries(sizes).map(([k, n]) => `${k} ${n}`).join(', ')}`);
 const J = Buffer.from(JSON.stringify(head)), len = Buffer.alloc(4); len.writeUInt32LE(J.length); const file = gzipSync(Buffer.concat([len, J, Buffer.alloc((4 - J.length % 4) % 4), ...chunks]), { level: 9 }); writeFileSync(new URL('../src/crew.bin', import.meta.url), file); console.log(`${(file.length / 1024).toFixed(0)} KB`);
