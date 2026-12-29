@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import data from './crew.bin?inline';
-import { canvas, texture } from './paint.js'; import { CREW, EYES, SKINS, TINTS, TOPS, parse } from './looks.js';
+import { canvas, texture } from './paint.js'; import { POSES } from './signs.js'; import { CREW, EYES, SKINS, TINTS, TOPS, parse } from './looks.js';
 
 // Somebody else in the room with you: a head, a chest and two hands that go where theirs go. People of our own, shaped by scripts/crew.mjs.
 let file = null; const read = () => (file ||= new Response(new Blob([Uint8Array.from(atob(data.split(',')[1]), (c) => c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
@@ -33,7 +33,7 @@ const shape = (get, { n, index, pos, col, slot, light }, paints) => {
 
 // Only somebody's hands, right then left: your own, which you see whether or not anyone is with you (src/hands.js).
 export async function pair(look) {
-  const { kit, get, paints } = await open(look), mat = new THREE.MeshBasicMaterial({ vertexColors: true }), hands = ['right', 'left'].map((side) => { const g = new THREE.Group(); g.name = `${side} hand`; for (const how of ['open', 'hold']) { const m = new THREE.Mesh(shape(get, kit[`${side} ${how} plain`], paints), mat); m.name = how; g.add(m); } return g; }), pads = ['right', 'left'].map((side) => new THREE.Mesh(shape(get, kit[`${side} pad plain`], paints), mat)); // pads: closed round a game controller, in its own space (src/gamepad.js)
+  const { kit, get, paints } = await open(look), mat = new THREE.MeshBasicMaterial({ vertexColors: true }), hands = ['right', 'left'].map((side) => { const g = new THREE.Group(); g.name = `${side} hand`; for (const how of POSES) { const m = new THREE.Mesh(shape(get, kit[`${side} ${how} plain`], paints), mat); m.name = how; g.add(m); } return g; }), pads = ['right', 'left'].map((side) => new THREE.Mesh(shape(get, kit[`${side} pad plain`], paints), mat)); // pads: closed round a game controller, in its own space (src/gamepad.js)
   return { hands, pads, mat, dispose() { for (const m of pads) { m.removeFromParent(); m.geometry.dispose(); } for (const g of hands) { g.removeFromParent(); for (const m of g.children) m.geometry.dispose(); } mat.dispose(); } };
 }
 
@@ -51,7 +51,7 @@ export async function person(look, env) {
 
   const now = { p: V(), q: new THREE.Quaternion() }, held = [0, 1].map(() => ({ p: V(), q: new THREE.Quaternion(), on: false })), a = V(), b = V(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), one = V(1, 1, 1), color = new THREE.Color(1, 1, 1); let body = 0, back = 0, fresh = true, mouth = 0, blink = 3, t = 0;
   const facing = (q) => { a.set(0, 0, 1).applyQuaternion(q); b.set(0, 1, 0).applyQuaternion(q); if (Math.hypot(a.x, a.z) < .35) a.copy(b).multiplyScalar(a.y > 0 ? -1 : 1); return Math.atan2(a.x, a.z); }; // still right when they look straight up or down
-  // pose: { h: where the eyes are, r, l: the hands, if there are any (seven numbers each: a place and a turn; then 1 for a closed hand), f: the floor, b: if they are lying down, which way their feet point, c: where their chair is, on the slide }
+  // pose: { h: where the eyes are, r, l: the hands, if there are any (seven numbers each: a place and a turn; then which of POSES in src/signs.js its shape is), f: the floor, b: if they are lying down, which way their feet point, c: where their chair is, on the slide }
   // Somebody who is suddenly somewhere else has jumped, unless they are up in the air: then they are only flying fast.
   function follow(pose, dt, { tone, loud = 0, asleep = false, full = [] }) { // full: whether each hand has something in it
     t += dt; const near = fresh ? 1 : 1 - Math.exp(-dt * 14); a.fromArray(pose.h); q.fromArray(pose.h, 3).normalize().multiply(HALF); if (now.p.distanceTo(a) > (pose.h[1] - pose.f > 2.3 ? 30 : .9)) fresh = true; const k = fresh ? 1 : near; now.q.slerp(q, k); now.p.lerp(a, k);
@@ -59,7 +59,7 @@ export async function person(look, env) {
     const flat = Number.isFinite(pose.b), want = flat ? pose.b + Math.PI : facing(now.q); let off = Math.atan2(Math.sin(want - body), Math.cos(want - body)); if (fresh) body = want; else body += off * Math.min(1, dt * (Math.abs(off) > .6 ? 5 : 1.2)); // the shoulders follow the head, a little late
     back += ((flat ? -1.3 : 0) - back) * (fresh ? 1 : Math.min(1, dt * 8)); chest.rotation.set(back, body, 0, 'YXZ'); chest.position.copy(head.position).add(b.copy(NECK).applyQuaternion(now.q)).sub(b.copy(NECK).applyQuaternion(chest.quaternion)); dark.visible = !flat && !pose.c;
     ['r', 'l'].forEach((k, i) => {
-      const h = hands[i], g = held[i], P = pose[k], shut = !!P?.[7] || !!full[i]; for (const [name, mesh] of Object.entries(made)) if (name.startsWith(i ? 'left' : 'right')) mesh.visible = name.includes(shut ? 'hold' : 'open');
+      const h = hands[i], g = held[i], P = pose[k], how = full[i] ? 'hold' : POSES[P?.[7] || 0] || 'hold'; for (const [name, mesh] of Object.entries(made)) if (name.startsWith(i ? 'left' : 'right')) mesh.visible = name.split(' ')[1] === how;
       if (P) { a.fromArray(P); q.fromArray(P, 3).normalize(); const w = g.on && !fresh ? near : 1; g.p.lerp(a, w); g.q.slerp(q, w); m.compose(g.p, g.q, one).multiply(GRIP[i]).decompose(h.position, h.quaternion, h.scale); }
       else { h.position.copy(REST[i].p); h.position.y += Math.sin(t * 1.3 + i) * .004; h.position.applyQuaternion(chest.quaternion).add(chest.position); h.quaternion.copy(chest.quaternion).multiply(REST[i].q); } g.on = !!P;
     });

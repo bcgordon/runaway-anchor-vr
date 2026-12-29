@@ -59,20 +59,25 @@ const G = [1.2, 5.8], arcPts = (x0, x1, a0, a1, R, n = 4) => Array.from({ length
 const curl = (x0, x1, a0, a1, r, n = 4) => Array.from({ length: n }, (_, i) => { const t = i / (n - 1), a = (a0 + (a1 - a0) * t) * Math.PI / 180; return V(x0 + (x1 - x0) * t, 1 + r * Math.sin(a), 3.2 - r * Math.cos(a)); });
 const S1 = (x, k = x) => new THREE.Matrix4().makeScale(x, k, k), BENT = mul(T(-.5, -1.3, 0), E(0, 0, -.96), T(.3, .9, 0)); // on a game controller the wrist comes away from the heel of the hand, back along the handle
 const KNUCKLES = [-2.95, -1, .95, 2.85], FINGER = [1.02, 1, .9, .62], THUMB = [[2.4, -2.4, .4], [1.35, 1.2, 1.05, .74]];
+const FIST = KNUCKLES.map((x, i) => [[x, 2.9 + [0, .3, .3, .1][i], .2], [x * .97, 2.9 + [0, .3, .3, .1][i], 2.5], [x * .93, 1.5, 3.7], [x * .9, .1, 3.1], [x * .88, .5, 1.9]]);
 const HANDS = { // the four fingers, the thumb, and where the bones of the palm end at the wrist
   open: () => ({ fingers: [[-3, 3, -3.7, 5.4, -4.2, 7.2], [-1.05, 3.4, -1.3, 6.5, -1.6, 8.9], [.95, 3.5, 1.1, 6.8, 1.3, 9.3], [2.9, 3.3, 3.4, 6.1, 3.9, 8.2]].map(([a, b, c, d, e, f]) => [[a, b, 0], [c, d, .1], [e, f, .8]]), thumb: [[4.9, -.6, 1], [6.3, 1.9, 1.4]] }),
   hold: () => ({ fingers: KNUCKLES.map((x, i) => arcPts(x, x, 34, [142, 152, 152, 144][i], 5.15)), thumb: [[3.4, -3.2, 2.4], ...arcPts(3.1, 2.4, -58, -116, 5.2, 2)] }),
   pad: () => ({ fingers: [...KNUCKLES.slice(0, 3).map((x, i) => curl(x, x + .2, 48, [154, 164, 158][i], 2.82)), [[2.85, 3, .2], [4.6, 3.5, 1.7], [6.1, 2.6, 3], [6.6, 1.4, 3.8]]], thumb: [[2.6, -3.4, 2.3], [2.6, -3.2, 4.5], [2.3, -2.5, 6]], bent: true }), // round the handle of a game controller, the first finger on its shoulder and the thumb on top (src/gamepad.js)
+  // The signs you can make (src/signs.js): a fist, but for the fingers that stand out of it
+  point: () => ({ fingers: [...FIST.slice(0, 3), [[2.9, 3.3, 0], [3, 6.4, .1], [3.1, 9.4, .3]]], thumb: [[4.1, -.9, 2.6], [1.7, .5, 4.4]] }),
+  up: () => ({ fingers: FIST, thumb: [[5, -.5, 1.4], [8.9, -.7, 1]] }),
+  loose: () => ({ fingers: [[[-3, 3.2, 0], [-4.3, 5.7, .3], [-5.6, 7.9, .7]], ...FIST.slice(1)], thumb: [[5, -.8, .9], [8.4, .5, .7]] }),
 }, made = {};
 const skinOf = (how) => (made[how] ||= (() => { // one smooth form: bones, melted together. Fingers melt into the palm but not into each other
   const { fingers, thumb, bent } = HANDS[how](), a = (l) => l.map((p) => (p.isVector3 ? p.toArray() : p)), [root, thick] = THUMB, w = (p) => (bent ? V(...p).applyMatrix4(BENT).toArray() : p);
   const palm = join(1.3, ...KNUCKLES.map((x, i) => rope([[x, 2.9 + [0, .4, .4, .1][i], 0], [(bent ? [-3.2, -2.1, -.6, 1.1] : [-2.1, -.8, .7, 1.9])[i], (bent ? [-2.2, -3.2, -3.4, -3] : [-3.3, -3.5, -3.5, -3.2])[i], 0]], [1.06, 1.22])), ball([2.1, -1.5, .55], [1.7, 2.5, 1.25]), ball([-2.4, -1.7, .4], [1.35, 2.3, 1.1]), ...[-.75, .75].map((x) => rope([w([x, -3.4, -.1]), w([x, -9, -.3])], [2.05, 1.95])));
   const each = [...fingers.map((l) => rope(a(l), FINGER, 14)), rope([root, ...a(thumb)], thick, 14)], f = (x, y, z) => { const p = palm(x, y, z); let d = p; for (const g of each) { const q = g(x, y, z); d = Math.min(d, join(.9, () => p, () => q)()); } return d; };
-  const G = new Figure(); grow(G, [{ f, lo: [-7.5, -11.5, -4], hi: [9, 11.5, 12.5] }], 0xffffff, { size: .3 }); return G.t;
+  const G = new Figure(); grow(G, [{ f, lo: [-7.5, -11.5, -4], hi: [10.2, 11.5, 12.5] }], 0xffffff, { size: .3 }); return G.t;
 })());
-export function hand(F, { side, hold, pad, skin, cuff, trim, stripe }) { // pad: already in its place on the controller, so that its light falls from above there
+export function hand(F, { side, how, skin, cuff, trim, stripe }) { const pad = how === 'pad'; // pad: already in its place on the controller, so that its light falls from above there
   const f = (t) => (side < 0 ? flipX(t) : t), M = pad && S1(100).multiply(SEATS[side < 0 ? 1 : 0]).multiply(S1(.01)), C = pad && M.clone().multiply(S1(side, 1)).multiply(BENT).multiply(S1(side, 1)), c = col(skin), over = (p) => V(-p.x, p.y, p.z);
-  F.put(skinOf(pad ? 'pad' : hold ? 'hold' : 'open').map((t) => ({ q: side < 0 ? [t.q[0], t.q[2], t.q[1]].map(over) : t.q, n: side < 0 ? [t.n[0], t.n[2], t.n[1]].map(over) : t.n, c: t.c.map(() => [c.r, c.g, c.b, 0]), slot: c.slot })), { M, gloss: .08 }); F.add(f(lathe([[-6.4, 2.2, 2], [-6.2, 4.1, 3.5], [-8.6, 4.4, 3.8], [-8.7, 3.9, 3.3], [-11.5, 4.1, 3.5], [-14.4, 4.4, 3.8], [-15.2, 2.6, 2.2], [-15.3, .01, .01]], 8, .39, -.3)), (t) => (t[0] < 3 ? trim ?? cuff : stripe && t[0] === 4 ? stripe : cuff), pad ? { M: C } : {});
+  F.put(skinOf(how).map((t) => ({ q: side < 0 ? [t.q[0], t.q[2], t.q[1]].map(over) : t.q, n: side < 0 ? [t.n[0], t.n[2], t.n[1]].map(over) : t.n, c: t.c.map(() => [c.r, c.g, c.b, 0]), slot: c.slot })), { M, gloss: .08 }); F.add(f(lathe([[-6.4, 2.2, 2], [-6.2, 4.1, 3.5], [-8.6, 4.4, 3.8], [-8.7, 3.9, 3.3], [-11.5, 4.1, 3.5], [-14.4, 4.4, 3.8], [-15.2, 2.6, 2.2], [-15.3, .01, .01]], 8, .39, -.3)), (t) => (t[0] < 3 ? trim ?? cuff : stripe && t[0] === 4 ? stripe : cuff), pad ? { M: C } : {});
 }
 const body = (F, P, c, o) => { const n = F.t.length; F.add(both(grid(P)), c, o); let at, seen = 0; return (x, y) => { if (F.t.length !== seen) { seen = F.t.length; at = frontier(F.t.slice(n)); } return at(x, y); }; };
 const DIM = [[-15, 5.4, 5.2, -2.6], [-20.8, 16.4, 6.6, -2.2], [-25, 20, 7.8, -1.6], [-32, 20.4, 9.8, -.8], [-41, 17.8, 11, 0], [-50, 16, 10.2, 0], [-58, 15.4, 9.6, 0], [-63.5, 12.6, 7.6, 0], [-66, 11, 7, 0]], dim = (y) => { const i = DIM.findIndex((q) => q[0] <= y), a = DIM[i - 1], b = DIM[i], t = (y - a[0]) / (b[0] - a[0]); return a.map((q, k) => q + (b[k] - q) * t); };
