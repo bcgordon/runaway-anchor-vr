@@ -171,6 +171,7 @@ export function act(f, hand) {
   if (f.kind === 'dial') light(room.moodAt(f.h.uv));
   if (f.kind === 'cover') room.cover.press();
   if (f.kind === 'tv') tele.press();
+  if (f.kind === 'timeboard') tele.board.press();
   if (f.kind === 'stopwatch') tele.stopwatch[f.u.what === 'zero' ? 'zero' : 'press']();
   if (f.kind === 'arcade') cab.press();
   if (f.kind === 'roll') room.roll.press();
