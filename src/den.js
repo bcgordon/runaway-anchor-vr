@@ -34,7 +34,7 @@ export function television(place, me) {
   const big = () => loaded?.kind === 'super' || loaded?.kind === 'station'; // the consoles that need every button there is
   function resume() {
     mode = 'play'; hush = true; both = 0; watch.ignore(); wear(tv.map, 'tv'); me.quiet(); me.begun?.();
-    me.say(!me.flat() ? `Playing. ${big() ? 'Hold both grips' : 'Squeeze a grip'} to pause. On your own controller, hold Select and Start.${big() ? '' : ' A trigger, or a shoulder button on yours, works the stopwatch.'}` : `Playing. Arrow keys, ${big() ? 'X, Z, S and A for the four buttons, Q and W for the shoulders' : 'X for A, Z for B'}, Enter for Start and the right Shift for Select. T works the stopwatch. Press Escape or click the TV to pause.`);
+    me.say(!me.flat() ? `Playing. ${big() ? 'Hold both grips' : 'Squeeze a grip'} to pause. On your own controller, hold Select and Start.${big() || watch.away ? '' : ' A trigger, or a shoulder button on yours, works the stopwatch.'}` : `Playing. Arrow keys, ${big() ? 'X, Z, S and A for the four buttons, Q and W for the shoulders' : 'X for A, Z for B'}, Enter for Start and the right Shift for Select. ${watch.away ? '' : 'T works the stopwatch. '}Press Escape or click the TV to pause.`);
   }
   function pause() { if (mode !== 'play') return; tv.keep(); page = 'shelf'; menu(); me.say('Paused. Your controllers work the room again.'); }
   function off() { mode = 'idle'; note = ''; wear(still, 'tv'); me.say('The TV is off.'); }
@@ -71,11 +71,13 @@ export function television(place, me) {
   function drawWatch() { // the stopwatch on top of the set, for the consoles that need every button, and to keep a time
     const s = watch.state, b = watch.best, again = (f) => () => { f(); draw(); }, two = board.isFor(watch.id), keepIt = (kind) => { watch.keep(kind); board.show(); note = two ? 'Kept. It is on the board on the wall.' : `Kept, for ${loaded.title}.`; draw(); }, // two: the board on the wall is for this game, and has two lists
       own = loaded && big(); title('Stopwatch'); if (s === 'still') ui.text(watch.text(), 930, 80, { size: 54, weight: 900, align: 'right' });
+    const put = (x, w, name, what) => ui.button(`${what.away ? 'Show' : 'Hide'} the ${name}`, x, 632, w, 80, () => { what.away = !what.away; draw(); }, { size: 36, on: what.away }), ends = (t) => { ui.button('Back', 40, 632, 160, 80, () => turn('shelf'), { size: 40 }); put(216, 392, 'stopwatch', watch); put(624, 336, 'board', board); foot(t); };
+    if (watch.away) { ui.lines('The stopwatch is put away, so you can practice in peace. No button works it in a game. Your best times are kept.', 40, 170, wide, { size: 42, color: INK.soft }); ends('They stay put away until you bring them back.'); return; }
     row(0, { zero: 'Start it', runs: 'Stop it', still: 'Carry on, as if it never stopped' }[s], again(watch.press), { on: s === 'zero' }); row(1, 'Set it to zero', again(watch.zero)); row(2, watch.first ? 'Starts on my first move in the game' : 'Starts when I press', again(watch.flip), { tag: 'Change' });
     if (s === 'still' && loaded) row(3, `Keep ${watch.text()} as my best`, () => keepIt('clean'), { on: b === null || watch.time < b, tag: b === null || two ? '' : `now ${written(b)}`, wide: two ? 600 : wide }); else ui.text(b === null ? 'Stop it at the end of a game to keep the time here.' : `Your best: ${written(b)}`, 40, 478, { size: 34, weight: 400, color: INK.soft, max: wide });
     if (s === 'still' && loaded && two) ui.button('Out of bounds', 656, TOP + 3 * STEP, 304, TALL, () => keepIt('free'), { size: 38 });
     ui.lines(own ? 'This console needs every button there is. With the headset’s controllers, start and stop it here, or start it with your first move.' : 'In a game it is either trigger, a shoulder button on your own controller, or T on a keyboard. Once it is stopped, hold that for zero.', 40, 556, wide, { size: 31, color: INK.soft, gap: 1.2 });
-    ui.button('Back', 40, 632, 200, 80, () => turn('shelf'), { size: 40 }); foot('It runs on while you are paused.');
+    ends('It runs on while you are paused.');
   }
   function drawOff() { title('Take one off'); pages(games, 4).forEach((g, i) => row(i, sure === g.id ? `Sure? Press again: ${tidy(g.name)}` : tidy(g.name), () => takeOff(g), { tag: KINDS[g.kind], on: sure === g.id })); ui.button('Back', 40, 632, 200, 80, () => turn('shelf'), { size: 40 }); foot('What it saved goes with it. Your own file, where you got it, is not touched.'); }
   wear(still, 'tv');

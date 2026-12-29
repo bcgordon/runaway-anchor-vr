@@ -6,8 +6,14 @@ import { memory } from './link.js'; import { press as click } from './sounds.js'
 // It goes by the real time and not by the game's: it runs on while the game is paused, and while you are out of the room. That is how races against the clock are timed.
 // In a game you never let go of the controller for it (src/den.js has the buttons): one press starts it, the next stops it, and once it stands still a long one sets it to zero. **Pressed again after a stop it carries on as if it had never stopped**, so a slip of the finger costs nothing.
 // The best times stay in this browser. A friend in the room has a stopwatch of their own. It is made here and takes the room's light as it goes, so it needs no bake.
-const kept = memory('runaway-anchor-best-times'), how = memory('runaway-anchor-stopwatch'), LONG = 700, MOST = 36e6 - 10; // LONG: how long a press is held for zero, in ms. MOST: the last time it can show
+const kept = memory('runaway-anchor-best-times'), how = memory('runaway-anchor-stopwatch'), away = memory('runaway-anchor-stopwatch-away'), LONG = 700, MOST = 36e6 - 10; // LONG: how long a press is held for zero, in ms. MOST: the last time it can show
 const AMBER = new THREE.Color(0xffb13d), GREEN = new THREE.Color(0x5dffa0), RED = new THREE.Color(0xff5a3a), PALE = new THREE.Color(0xbfd2dc), BLACK = new THREE.Color(0x090d12);
+
+// Something in the room that can be put away, and stays away until it is brought back: out of sight, and nothing to point at. all: what it is made of. hits: what you can press
+export function putAway(room, all, hits, mem) {
+  const show = (on) => { for (const m of all) m.visible = on; for (const h of hits) { const i = room.hits.indexOf(h); if (on && i < 0) room.hits.push(h); if (!on && i >= 0) room.hits.splice(i, 1); } }; show(!mem.get());
+  return { get away() { return !!mem.get(); }, set away(v) { mem.set(v ? 'away' : ''); show(!v); } };
+}
 
 export const parts = (ms) => { const c = Math.floor(Math.min(MOST, Math.max(0, ms)) / 10), two = (n) => String(n).padStart(2, '0'); return { h: Math.floor(c / 360000), m: Math.floor(c / 6000) % 60, s: two(Math.floor(c / 100) % 60), c: two(c % 100) }; };
 export const written = (ms) => { const { h, m, s, c } = parts(ms); return `${h ? `${h}:${String(m).padStart(2, '0')}` : m}:${s}.${c}`; };
@@ -60,12 +66,14 @@ export function stopwatch(place, me) {
   // ---- the best times: one for each game, by the name it has on the shelf
   let bests = {}; try { bests = JSON.parse(kept.get()) || {}; } catch { /* nothing kept yet */ } const id = () => { const g = me.game(); return g ? (g.house ? 'house' : g.id) : null; }, bestOf = (g, kind = 'clean') => { const b = bests[kind === 'free' ? `${g} free` : g]; return Number.isFinite(b) ? b : null; }, best = () => bestOf(id()); // free: a time of the other kind, for the board on the wall (src/timeboard.js)
   let was = '', first = how.get() === 'move', dip = 0, knobs = null; const push = (m) => { dip = performance.now(); knobs = m; click(.25); };
+  const aside = putAway(place, [root, shadow], [body, corner], away);
   const it = {
+    get away() { return aside.away; }, set away(v) { aside.away = v; }, // put away, no button in a game works it either
     works: w, root, body, corner, face, get state() { return w.state; }, get time() { return w.time(performance.now()); }, get best() { return best(); }, bestOf, get id() { return id(); }, get first() { return first; }, text: () => written(it.time), // first: a game's first move starts it
     press() { push(go); const s = w.press(performance.now()); if (!me.playing()) me.say(s === 'still' ? `Stopped at ${it.text()}. Press again to carry on as if it hadn’t, or the pale button for zero.` : 'The stopwatch is running.'); return s; }, zero() { push(nil); w.zero(); if (!me.playing()) me.say('The stopwatch is at zero.'); },
     keep(kind = 'clean') { const g = id(); if (w.state !== 'still' || !g) return false; bests[kind === 'free' ? `${g} free` : g] = Math.floor(it.time / 10) * 10; kept.set(JSON.stringify(bests)); return true; }, forget(g) { delete bests[g]; delete bests[`${g} free`]; kept.set(Object.keys(bests).length ? JSON.stringify(bests) : ''); }, flip() { first = !first; how.set(first ? 'move' : ''); },
     ignore: w.ignore, // when a game takes the controls
-    feel(down, moved, now) { if (moved && first && w.state === 'zero') { push(go); w.press(now); w.ignore(); return; } const s = w.feel(down, now); if (s) push(s === 'zero' ? nil : go); }, // in a game, every frame. moved: the cross is pressed
+    feel(down, moved, now) { if (aside.away) { w.ignore(); return; } if (moved && first && w.state === 'zero') { push(go); w.press(now); w.ignore(); return; } const s = w.feel(down, now); if (s) push(s === 'zero' ? nil : go); }, // in a game, every frame. moved: the cross is pressed
     tick(now) { // every frame in the den
       const t = w.time(now), b = best(), s = w.state, on = me.playing() || s === 'runs', dark = on ? 1 : Math.max(.4, Math.min(1, place.def.arcade.dim(place.mood))), k = now - dip < 130; for (const m of [go, nil]) m.position.z = k && knobs === m ? -.003 : .004;
       const say = `${Math.floor(t / 10)} ${s} ${b} ${dark}`; if (say === was) return; was = say; face.material.color.setScalar(dark); row(0, t, s === 'still' ? GREEN : s === 'runs' && b !== null && t > b ? RED : AMBER); if (b === null) for (let i = nine; i < N; i++) show(i, 'dark', BLACK); else { show(nine, 'BEST', PALE); row(nine + 1, b, PALE, true); } uv.needsUpdate = col.needsUpdate = true;
