@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import { heap } from './cheer.js'; import { canvas, texture } from './paint.js';
 import { memory } from './link.js'; import { press as click } from './sounds.js';
-import { written } from './stopwatch.js';
+import { written, putAway } from './stopwatch.js';
 
 // The board on the den's wall, between the arcade machine and the clock: the times to beat, in white letters pushed into black felt, and your own among them.
 // The times are the ones on speedrun.com for one old game, as they stood in December 2026, written down here by hand; nothing is fetched. To bring them up to date, change RUNS and ALL below.
 // Your own come from the stopwatch (src/stopwatch.js). Which game the board is about is for you to say, once: press it with that game in the television. That, and your times, stay in this browser.
-const kept = memory('runaway-anchor-board'), WHEN = 'December 2026';
+const kept = memory('runaway-anchor-board'), away = memory('runaway-anchor-board-away'), WHEN = 'December 2026';
 const at = (t) => { const [m, s] = t.split(':'); return Math.round((Number(m) * 60 + Number(s)) * 1000); };
 const RUNS = { // the fastest of each kind. clean: without leaving the game's world through its walls. free: any way you like
   clean: [['ThatPunk_', '15:11.08'], ['ProfessorRetro', '15:19.40'], ['McBobX', '15:20.36'], ['CritRocket', '15:23.03'], ['Darkwing_Duck', '15:23.88']],
@@ -43,8 +43,9 @@ export function timeboard(room, me) {
   lit(frame.geometry(), { vertexColors: true }, 1.5); const felt = lit(new THREE.PlaneGeometry(w, h), { map }, 2); felt.position.z = .012;
   const hit = new THREE.Mesh(new THREE.BoxGeometry(w + T * 2, h + T * 2, D), new THREE.MeshBasicMaterial({ visible: false })); hit.position.z = D / 2; hit.userData = { kind: 'timeboard', size: new THREE.Vector3(w + T * 2, h + T * 2, D) }; root.add(hit); room.hits.push(hit);
   let was = ''; const about = () => kept.get(), mine = () => { const id = about(); return { clean: id ? me.best(id, 'clean') : null, free: id ? me.best(id, 'free') : null }; };
+  const aside = putAway(room, [root], [hit], away);
   const it = {
-    root, hit, get about() { return about(); }, get mine() { return mine(); }, isFor: (id) => !!id && about() === id,
+    root, hit, get away() { return aside.away; }, set away(v) { aside.away = v; }, get about() { return about(); }, get mine() { return mine(); }, isFor: (id) => !!id && about() === id,
     show() { const m = mine(), s = `${m.clean} ${m.free}`; if (s === was) return; was = s; draw(g, m); map.needsUpdate = true; },
     press() {
       click(.25); const now = me.game(), id = now && (now.house ? 'house' : now.id); if (now && id !== about()) { kept.set(id); it.show(); me.say(`This board is for ${now.title} now. Keep a time on the stopwatch and you are on it.`); return; }
