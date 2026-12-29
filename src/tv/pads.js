@@ -35,9 +35,15 @@ export function fullTouch(sources, sticks) {
   } return { down, sticks: all };
 }
 
+// The buttons a game has no use for, which work the stopwatch (src/stopwatch.js). A controller's four shoulder buttons, or the lower two if the Super NES has the others; a PS1 game wants them all. Of the headset's own controllers, the triggers.
+export const CROSS = UP | DOWN | LEFT | RIGHT; const wants = (kind) => kind === 'super' || kind === 'station';
+export const idle = (pad, kind) => (kind === 'station' || (kind === 'super' && pad.mapping !== 'standard') ? [] : kind === 'super' || pad.mapping !== 'standard' ? [6, 7] : [4, 5, 6, 7]).some((i) => on(pad, i)); // on a controller of no known kind, only 6 and 7 are sure to be shoulder buttons
+export const idleTouch = (sources, kind) => !wants(kind) && [...sources || []].some((s) => s.gamepad && !s.hand && on(s.gamepad, 0));
+
 const MORE = { KeyX: EAST, KeyZ: LOW, KeyS: NORTH, KeyA: WEST, KeyQ: L1, KeyW: R1, KeyE: L2, KeyR: R2 };
 const KEYS = { ArrowUp: UP, ArrowDown: DOWN, ArrowLeft: LEFT, ArrowRight: RIGHT, KeyX: A, KeyZ: B, Enter: START, ShiftRight: SELECT };
 export function keyboard(target = window, when = () => true) { // when: whether the keys are wanted just now
   // some small controllers pair as a keyboard, so this counts what arrives, too
-  const me = { down: 0, full: 0, last: '', count: 0 }; target.addEventListener('keydown', (e) => { if (!when() || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, button, a, label')) return; if (!e.repeat) { me.last = e.code || e.key; me.count++; } const b = KEYS[e.code], m = MORE[e.code] || b; if (m) { me.down |= b || 0; me.full |= m; e.preventDefault(); } }); target.addEventListener('keyup', (e) => { me.down &= ~(KEYS[e.code] || 0); me.full &= ~(MORE[e.code] || KEYS[e.code] || 0); }); target.addEventListener('blur', () => { me.down = me.full = 0; }); return me;
+  const me = { down: 0, full: 0, clock: false, last: '', count: 0 }; // clock: the T, for the stopwatch
+  target.addEventListener('keydown', (e) => { if (!when() || e.metaKey || e.ctrlKey || e.altKey || e.target.closest?.('input, button, a, label')) return; if (!e.repeat) { me.last = e.code || e.key; me.count++; } const b = KEYS[e.code], m = MORE[e.code] || b; if (m) { me.down |= b || 0; me.full |= m; e.preventDefault(); } if (e.code === 'KeyT') me.clock = true; }); target.addEventListener('keyup', (e) => { me.down &= ~(KEYS[e.code] || 0); me.full &= ~(MORE[e.code] || KEYS[e.code] || 0); if (e.code === 'KeyT') me.clock = false; }); target.addEventListener('blur', () => { me.down = me.full = 0; me.clock = false; }); return me;
 }
