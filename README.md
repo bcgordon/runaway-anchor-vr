@@ -164,6 +164,15 @@ The green lantern on the den's rug lights up when a text message reaches your Ma
 - The NES is [jsnes](https://github.com/bfirsh/jsnes), under the Apache License 2.0 (`public/licenses/jsnes.txt`).
 - The others are three separate programs that the page starts when a game needs one: [Gambatte](https://github.com/libretro/gambatte-libretro), [Supafaust](https://github.com/libretro/supafaust) and [PCSX ReARMed](https://github.com/libretro/pcsx_rearmed), all under the GNU General Public License, version 2 (`public/licenses/gpl-2.0.txt`). That license asks anyone who hands on the programs to hand on their source too, so `cores/` has all of it, with our own few lines (`tv.c`) and `build.sh`, which makes `src/tv/cores/` from it. Keep the two together.
 
+## The dream house
+A second page, `dream.html`, that nothing links to: a plain little house whose doors stand open on somewhere else. A jungle pool, a spring in a cave, a room behind a waterfall, a willow brook, a town of canals behind the linen closet, a garden after rain through a door as high as your knee, and a hatch in the ceiling with a ladder to a porch above the clouds. The front door goes out to a porch with chairs, and a garden.
+
+- Getting around is the same as in the rest of the app: a thumbstick forward to aim and let go to jump, sideways to turn, a hand above your head and any button to fly. You can jump, walk or fly through any open door; the little door and the ladder take you. A or X brings the music, the way back to the house, and the sound of the water. Both thumbsticks pressed at once show the speed.
+- The painting over the sideboard is the big screen for shows and movies, and the small screen next to the record player picks the music. They are the bar's own (`src/wall.js`, `src/music.js`), with the same sign-in. `wide` in `src/wall.js` is the 16 to 9 layout.
+- `src/dream/places/` is the shapes, `npm run bake -- brook` works out the light of one (about five minutes for the house; the result is not in the repository), and `npm run dream -- brook` makes it simpler and packs it for the headset, into `src/dream/packed/`.
+- `src/dream/doors.js`: only the door you are close to shows the place behind it for real, because two places at once is what a headset can draw. The rest show a picture of it that knows how far off everything in it is, taken again when you have moved.
+- `npm run dreamcheck` walks through all of it with a pretend headset and a pretend Plex. While you work on it (`npm run dev`), `dream.html?quick` skips the pictures, and `?at=brook` starts at the brook.
+
 ## Where everything is
 The lobby submarine lies side on, seven metres out from the bar, with a walkway between the two doors. `src/outside.js` lays it out from the lobby's own measurements, so what you see through the bar's portholes is where it should be. Out of the lobby's glass front and its two portholes you look back at the bar and the listening room.
 

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The Dream House VR</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%232f7a80' d='M16 3 1 15h4v14h22V15h4z'/%3E%3Cpath fill='%23f0d396' d='M12 29V18h8v11z'/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="view"></div>
+<div id="bar">
+  <p id="tip">Drag to look. Click the ground to go there, or a doorway, a seat or the ladder. Arrow keys walk. Press F to fly and M for music.</p>
+  <nav id="places" aria-label="Jump to a place">
+    <button data-to="home" disabled>House</button>
+    <button data-to="jungle" disabled>Jungle</button>
+    <button data-to="spring" disabled>Spring</button>
+    <button data-to="canal" disabled>Canal town</button>
+    <button data-to="falls" disabled>Waterfall</button>
+    <button data-to="brook" disabled>Brook</button>
+    <button data-to="small" disabled>Tiny garden</button>
+    <button data-to="attic" disabled>Clouds</button>
+  </nav>
+  <button id="fly" hidden>Fly</button>
+  <button id="tunes" hidden>Music</button>
+  <button id="enter" hidden>Enter VR</button>
+  <span id="novr" hidden>VR needs a headset browser.</span>
+</div>
+<div id="status" role="status"></div>
+<div id="loading"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fbf6ec" d="M16 3 1 15h4v14h22V15h4z"/><path fill="#f0d396" d="M12 29V18h8v11z"/></svg><span>Opening the doors…</span></div>
+<script type="module" src="./src/dream/main.js"></script>
+</body>
+</html>

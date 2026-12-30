@@ -1,0 +1,5 @@
+/* The dream house: the island app's page, with a sky of its own while it opens */
+body { background: #1d4f5c; }
+#loading { background: #1d4f5c; }
+#loading svg { width: 132px; height: auto; }
+#bar { background: #1d4f5c; }
