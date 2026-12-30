@@ -17,7 +17,8 @@ export const SKIES = { // the sky and the haze behind each door
 
 // ---- pictures, all made on the spot
 const once = (f) => { let v; return () => (v ??= f()); };
-export const TEX = { wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), drape: once(paint.velvet), bark: once(() => paint.wood(16, .3)) };
+const sheet = once(() => { const map = new THREE.TextureLoader().load(new URL('./art.webp', import.meta.url).href, () => came(), undefined, () => came()); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8; return map; }); let came; export const pictures = new Promise((ok) => { came = ok; }); // the posters, paintings and rugs of the house, all on one sheet (scripts/dreamart.mjs). pictures: once it is here
+export const TEX = { art: sheet, wood: once(() => paint.wood(7, .22)), floor: once(() => paint.wood(8, .5)), velvet: once(paint.velvet), drape: once(paint.velvet), bark: once(() => paint.wood(16, .3)) };
 export const SHINE = { brass: .4, enamel: .1, gloss: .14, glass: .22 };
 const TWO = ['leaf', 'drape', 'velvet', 'bark']; // seen from both sides
 const tile = (data, n, f) => { const t = new THREE.DataTexture(data, n, n, f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
@@ -35,7 +36,7 @@ const NOISE = 'uniform sampler2D noise, net; uniform float t; float n(vec2 p) { 
 export function own(name, head) {
   const a = SKIES[name], ca = head.caustic, fog = col(a.fog);
   return { inv: { value: new THREE.Matrix4() }, unit: { value: 1 }, clip: { value: new THREE.Vector4(0, 0, 0, 1) }, fog: { value: new THREE.Vector3(Math.sqrt(fog.r), Math.sqrt(fog.g), Math.sqrt(fog.b)) }, dens: { value: a.dens }, sun: { value: new THREE.Vector3(...head.sun.dir) }, env: { value: null },
-    caCol: { value: col(ca?.color || '#fff').multiplyScalar(ca?.amt || 0) }, caAt: { value: new THREE.Vector4(ca?.mid[0] || 0, ca?.mid[1] || 0, ca?.r || 1, ca?.y || 1) } };
+    caCol: { value: col(ca?.color || '#fff').multiplyScalar(ca?.amt || 0) }, caAt: { value: new THREE.Vector4(ca?.mid[0] || 0, ca?.mid[1] || 0, ca?.r || 1, ca?.y || 1) }, caTo: { value: new THREE.Vector2(ca?.y < 0 ? ca.y - .3 : (ca?.y || 1) * .3, ca?.up || 1e3) } }; // caTo: how far down the light is at its strongest, and from what height it dances on a ceiling over the water
 }
 // A material comes in three: for the place you are in (own), for one seen through a door (thru), and that again with everything on this side of the door cut away (clip).
 const STENCIL = { stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stencilRef: 1 };
@@ -81,7 +82,7 @@ vE = vL - (inv * vec4(cameraPosition, 1.)).xyz;
 { vec3 d = vL - spill.xyz; vC *= 1. + spillCol * spill.w / (.35 + dot(d, d)); }
 #endif
 }`,
-    fragmentShader: `varying vec3 vC; varying float vD; varying vec2 vU; varying vec3 vL, vN, vE; uniform sampler2D map; uniform samplerCube env; uniform float shine, dens; uniform vec3 fog, caCol; uniform vec4 clip, caAt; ${NOISE}
+    fragmentShader: `varying vec3 vC; varying float vD; varying vec2 vU; varying vec3 vL, vN, vE; uniform sampler2D map; uniform samplerCube env; uniform float shine, dens; uniform vec3 fog, caCol; uniform vec4 clip, caAt; uniform vec2 caTo; ${NOISE}
 void main() { ${CUT}
 #ifdef BONES // whatever swings or flies past close to your face melts away for that moment
 if (vD < .42) { vec2 g = mod(gl_FragCoord.xy, 4.); if (fract(dot(floor(g), vec2(.5625, .3125)) + .03125) > smoothstep(.14, .42, vD)) discard; }
@@ -91,7 +92,7 @@ vec3 c = vC;
 c *= texture2D(map, vU).rgb;
 #endif
 #ifdef NET
-{ float k = smoothstep(caAt.w, caAt.w * .3, vL.y) * smoothstep(caAt.z, caAt.z * .6, distance(vL.xz, caAt.xy)); if (k > 0.) { vec3 f = cross(dFdx(vL), dFdy(vL)), a = abs(f); vec2 q = a.y > .6 * length(f) ? vL.xz : a.x > a.z ? vL.zy : vL.xy; c += (c * 1.6 + .02) * caCol * k * ridge(q * .85, t) * (a.y > .6 * length(f) ? .62 : 1.); } }
+{ float k = max(smoothstep(caAt.w, caTo.x, vL.y), .55 * step(caTo.y, vL.y)) * smoothstep(caAt.z, caAt.z * .6, distance(vL.xz, caAt.xy)); if (k > 0.) { vec3 f = cross(dFdx(vL), dFdy(vL)), a = abs(f); vec2 q = a.y > .6 * length(f) ? vL.xz : a.x > a.z ? vL.zy : vL.xy; c += (c * 1.6 + .02) * caCol * k * ridge(q * .85, t) * (a.y > .6 * length(f) ? .62 : 1.); } }
 #endif
 #ifdef SHINY
 c = mix(c, textureCube(env, reflect(normalize(vE), normalize(vN))).rgb, shine);
@@ -111,7 +112,7 @@ const AT = 'uniform mat4 inv; varying vec2 vUv; varying vec3 vL, vE; void main()
 const HEAD = `${NOISE} uniform float alpha, flow, speed, seed; uniform vec3 sun, tint, deep, shine, foam, beam, splash; uniform vec2 size; uniform float steps[6]; uniform vec4 clip; varying vec2 vUv; varying vec3 vL, vE; void main() { ${CUT}`;
 const WATER = {
   pool: `vec3 v = normalize(vE); vec2 p = vL.xz - vec2(0., t * flow), q = p * 1.7 + vec2(t * .12, -t * .09); vec3 g1 = slope(q), g2 = slope(q * 2.3 + 4.); float sp = 0.; vec2 b = .06 * (g1.yz + 1.15 * g2.yz); if (splash.z > 0.) { float d = distance(vL.xz, splash.xy); sp = smoothstep(splash.z * 1.5, 0., d); b += sin(d * 9. - t * 5.) * exp(-d * .55) * .05; }
-  vec3 nn = normalize(vec3(-b.x * 1.6, 1., -b.y * 1.6)), r = reflect(v, nn); float f = .05 + .8 * pow(1. - max(0., dot(-v, nn)), 4.); vec3 c = mix(deep, tint, smoothstep(.05, .7, -v.y)); float cs = ridge(p * .55, t), lit = beam.z > 0. ? smoothstep(beam.z * 1.25, beam.z * .55, distance(p, beam.xy)) : .35; c += tint * cs * (.25 + 1.5 * lit); c = mix(c, vec3(.92, 1., .95), lit * step(.01, beam.z) * .25); c = mix(c, mix(tint * .8, shine, smoothstep(.0, .8, r.y)), f * .75); c += shine * pow(max(0., dot(r, sun)), 90.) * .8; float fo = sp > 0. ? sp * smoothstep(.35, .75, n(p * 5. - t * vec2(.5, -1.2)) * .7 + sp * .6) : 0.; c = mix(c, vec3(1.), fo * .9); gl_FragColor = vec4(c, clamp(alpha + f * .5 + fo + cs * .15, 0., 1.));`,
+  vec3 nn = normalize(vec3(-b.x * 1.6, 1., -b.y * 1.6)), r = reflect(v, nn); float f = .05 + .8 * pow(1. - max(0., dot(-v, nn)), 4.); vec3 c = mix(deep, tint, smoothstep(.05, .7, -v.y)); float cs = ridge(p * .55, t), lit = beam.z > 0. ? smoothstep(beam.z * 1.25, beam.z * .55, distance(p, beam.xy)) : .35; c += tint * cs * (.25 + 1.5 * lit); c = mix(c, vec3(.92, 1., .95), lit * step(.01, beam.z) * .25); c = mix(c, mix(tint * .8, shine, smoothstep(.0, .8, r.y)), f * .75); c += shine * pow(max(0., dot(r, sun)), 90.) * .8; float fo = sp > 0. ? sp * smoothstep(.35, .75, n(p * 5. - t * vec2(.5, -1.2)) * .7 + sp * .6) : 0.; if (splash.z < 0.) fo = .5 * smoothstep(-splash.z, splash.z * -.35, distance(vL.xz, splash.xy)) * smoothstep(.5, .78, .6 * n(p * 7. + vec2(t * .8, -t * .6)) + .4 * n(p * 15. - vec2(t * 1.1, t * .7))); c = mix(c, vec3(1.), fo * .9); gl_FragColor = vec4(c, clamp(alpha + f * .5 + fo + cs * .15, 0., 1.));`,
   stream: `vec3 v = normalize(vE); float s = vUv.y - t * speed, x = vUv.x * 2. - 1., edge = abs(x); vec2 q = vec2(x * 2.6 + .6 * n(vec2(s * .7, x * 2.)), s * .9); float a = n(q * 1.5) * .6 + n(q * vec2(5., 1.7) + 3.) * .4, line = smoothstep(.62, .8, n(vec2(x * 7. + a * 1.6, s * .75))), cs = ridge(vec2(x * 1.4, vUv.y * .8 - t * speed * .35), t * .8), rush = 0.; for (int i = 0; i < 6; i++) { float d = vUv.y - steps[i]; rush = max(rush, smoothstep(-.35, .05, d) * exp(-max(0., d) * 1.1)); }
   float f = .06 + .7 * pow(1. - max(0., -v.y), 4.); vec3 c = tint * (.6 + .45 * a) + tint * cs * .7 + vec3(.9, 1., .8) * cs * .12; c = mix(c, vec3(.75, .88, .62), f * .5); float fo = clamp(line * .22 + rush * smoothstep(.3, .62, a + rush * .22) + smoothstep(.78, .92, edge + (a - .5) * .3) * smoothstep(.4, .7, n(vec2(x * 6., s * 2.4))) * .7, 0., 1.); c = mix(c, foam * .92, fo * .8); gl_FragColor = vec4(c, clamp(alpha + f * .4 + fo * .5 + cs * .1, 0., 1.) * smoothstep(1., .9, edge));`,
   curtain: 'float y = pow(vUv.y, .62), x = vUv.x * 5. + seed; float a = n(vec2(x * 5., y * 3.2 - t * 1.5)), b = n(vec2(x * 13. + a, y * 5. - t * 2.3)), k = n(vec2(x * 31., y * 8. - t * 3.1)), body = a * .5 + b * .32 + k * .18, thick = n(vec2(x * 1.15 + 2.7, seed + y * .35)); float open = smoothstep(.12, .36, thick + (b - .5) * .22); vec3 c = mix(vec3(.23, .62, .60), vec3(.93, 1., .95), smoothstep(.34, .72, body)); c += vec3(1., 1., .85) * smoothstep(.72, .86, body) * .35; gl_FragColor = vec4(c, open * alpha * mix(.5, 1.25, smoothstep(.3, .7, body)));',
