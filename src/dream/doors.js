@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DOORS, FRONT, LID, DW, DH } from './doorways.js'; import { door as doorSound } from '../sounds.js';
+import { DOORS, PLAIN, LID, DW, DH } from './doorways.js'; import { door as doorSound } from '../sounds.js';
 
 // The magic doors. They are shut until you open one: point at it and pull the trigger, reach for its handle, or walk up to it. Nothing loads when you go through: you see the place behind it, and walk in.
 // Only one stands open at a time, because two places at once is as much as a headset can draw. While one swings shut behind the next, it shows a picture of its place, which knows how far away everything in it is, so it shifts as you move the way a real view does.
@@ -21,7 +21,7 @@ export function through(l, a, b, slack = .04) { p0.copy(a).applyMatrix4(l.Fi); p
 export const inFrame = (l, p, v = q) => v.copy(p).applyMatrix4(l.Fi);
 
 // ---- the leaves. Everything about them is in the measures of the house. a: how far one has swung, from 0 to 1. want: where it is going
-const LONG = .95, ease = (a) => a * a * (3 - 2 * a), LIGHT = { spring: [.5, 1.1, 1.2], jungle: [.75, 1.0, .35], small: [1.1, .95, .5], brook: [.95, 1.05, .5], falls: [.55, 1.1, 1.0], canal: [1.2, 1.0, .6], attic: [.6, .85, 1.2] };
+const LONG = .95, ease = (a) => a * a * (3 - 2 * a), LIGHT = { spring: [.5, 1.1, 1.2], jungle: [.75, 1.0, .35], brook: [.95, 1.05, .5], falls: [.55, 1.1, 1.0], canal: [1.2, 1.0, .6], attic: [.6, .85, 1.2] };
 function hang(k, d) {
   const H = new M4().compose(V(...d.p), new THREE.Quaternion().setFromAxisAngle(Y, d.ry), V(d.s, d.s, d.s)), w = DW - .015, pin = d.flat ? V(0, LID.y, .445) : V(d.hinge * w / 2, 0, .08), l = { k, d, H, Hi: H.clone().invert(), a: 0, want: 0, inv: new M4(), knob: d.flat ? V(0, LID.y - .03, -.34) : V(d.hinge * (.07 - w / 2), .98, .08), center: V(0, d.flat ? 0 : DH / 2, 0).applyMatrix4(H), swing: new M4(), near: false, quiet: 0 };
   l.pose = () => { const e = ease(l.a); l.swing.makeTranslation(pin.x, pin.y, pin.z).multiply(d.flat ? turn.makeRotationX(-LID.open * e) : turn.makeRotationY(d.hinge * d.open * e)).multiply(turn.makeTranslation(-pin.x, -pin.y, -pin.z)).premultiply(H).multiply(l.Hi); l.inv.copy(l.swing).invert().premultiply(l.Hi); if (l.rig) l.rig.bones[0].copy(l.swing); }; return l;
@@ -29,7 +29,7 @@ function hang(k, d) {
 const turn = new M4();
 
 export function doorways({ renderer, scene, places }) {
-  const leaves = Object.fromEntries([...Object.entries(DOORS), ['front', FRONT]].map(([k, d]) => [k, hang(k, d)])), every = Object.values(leaves), leafOf = (l) => leaves[l.from === 'home' ? l.to : l.from], hung = (name) => (name === 'home' ? every : name in leaves ? [leaves[name]] : []); for (const l of every) l.pose();
+  const leaves = Object.fromEntries(Object.entries({ ...DOORS, ...PLAIN }).map(([k, d]) => [k, hang(k, d)])), every = Object.values(leaves), leafOf = (l) => leaves[l.from === 'home' ? l.to : l.from], hung = (name) => (name === 'home' ? every : name in leaves ? [leaves[name]] : []); for (const l of every) l.pose();
   const toHouse = (p, name, out) => (name === 'home' ? out.copy(p) : out.copy(p).applyMatrix4(leaves[name].H)); // from the place behind a door to the house
   const s0 = V(), s1 = V(), s2 = V();
   function swing(k, yes = !leaves[k].want, { quiet = false, now = false } = {}) { const l = leaves[k]; if (!!l.want === yes && !now) return; if (yes && !l.d.plain) for (const o of every) if (o !== l && !o.d.plain && o.want) swing(o.k, false, { quiet: true }); l.want = yes ? 1 : 0; l.near = false; if (now) { l.a = l.want; l.pose(); } else if (!quiet) doorSound(yes ? 'open' : 'shut', .32, LONG * .85); }
@@ -38,7 +38,7 @@ export function doorways({ renderer, scene, places }) {
   function meets(name, from, to) { let best = null, least = 2; for (const l of hung(name)) { toHouse(from, name, s0).applyMatrix4(l.inv); toHouse(to, name, s1).applyMatrix4(l.inv); const f = l.d.flat ? 'y' : 'z', at = l.d.flat ? LID.y : .08, a = s0[f] - at, b = s1[f] - at; if (a * b > 0 && Math.abs(b) > .03) continue; const t = a === b ? 0 : Math.max(0, Math.min(1, a / (a - b))); s2.lerpVectors(s0, s1, t); if (Math.abs(s2.x) < .47 && (l.d.flat ? Math.abs(s2.z) < .47 : s2.y > 0 && s2.y < DH) && t < least) { least = t; best = l; } } return best; }
   const inWay = (name, p, deep = .24) => hung(name).find((l) => { if (l.a > .55) return false; toHouse(p, name, s0).applyMatrix4(l.Hi); return l.d.flat ? Math.abs(s0.x) < .46 && Math.abs(s0.z) < .46 && Math.abs(s0.y) < deep : Math.abs(s0.x) < .47 && Math.abs(s0.z) * l.d.s < deep && s0.y > -.1 && s0.y < DH; }) || null; // shut, and you would walk into it
   const depth = (l, name, p) => Math.abs(toHouse(p, name, s0).applyMatrix4(l.Hi).z);
-  function bar(name, x, z) { for (const l of hung(name)) { if (l.d.flat || l.d.s !== 1) continue; toHouse(s0.set(x, 1, z), name, s0); if (l.want) s0.applyMatrix4(l.a > .98 ? l.inv : wideOpen(l)); else s0.applyMatrix4(l.Hi); if (Math.abs(s0.x) < .6 && Math.abs(s0.z - (l.want ? .08 : 0)) < .26 && s0.y < DH) return true; } return false; } // nowhere to stand: where a door is, or will be in a moment
+  function bar(name, x, z, y = 0) { for (const l of hung(name)) { if (l.d.flat || l.d.s !== 1) continue; toHouse(s0.set(x, y + 1, z), name, s0); if (l.want) s0.applyMatrix4(l.a > .98 ? l.inv : wideOpen(l)); else s0.applyMatrix4(l.Hi); if (Math.abs(s0.x) < .6 && Math.abs(s0.z - (l.want ? .08 : 0)) < .26 && s0.y > -.1 && s0.y < DH) return true; } return false; } // nowhere to stand: where a door is, or will be in a moment
   const wideOpen = (l) => { if (!l.wide) { const a = l.a; l.a = 1; l.pose(); l.wide = l.inv.clone(); l.a = a; l.pose(); } return l.wide; };
   const toHere = (M) => (here && here.name !== 'home' ? M.premultiply(leaves[here.name].Hi) : M), handle = (l, out, side = 1) => out.copy(l.knob).add(s2.set(0, 0, l.d.flat ? 0 : side * .062)).applyMatrix4(l.H).applyMatrix4(l.swing).applyMatrix4(here.name === 'home' ? one : leaves[here.name].Hi), outline = (l, out) => { out.copy(l.swing).multiply(l.H).multiply(turn.makeTranslation(0, l.d.flat ? LID.y - .01 : DH / 2, l.d.flat ? 0 : .08)); if (l.d.flat) out.multiply(turn.makeRotationX(Math.PI / 2)); return toHere(out).multiply(turn.makeScale(l.d.flat ? .89 : DW, l.d.flat ? .89 : DH, 1)); };
   function hangUp(home) { for (const l of every) { l.rig = home.life.get(l.k); if (l.rig) { const r = 1.35 * l.d.s; l.rig.center.copy(l.center); l.rig.r = r; for (const p of l.rig.pieces || []) p.r = r; } l.pose(); } scene.add(home.leaves); }
@@ -69,12 +69,26 @@ void main() { float w = .45; for (int i = 0; i < 9; i++) w = mix(w, textureLod(m
   function warm(l) { const to = places[l.to]; alone(to, () => { to.stand(l.M); to.dress('thru', l.cut, l.s); renderer.setRenderTarget(dot); renderer.render(scene, over); }); } // drawn once where nobody sees it, so that nothing catches the first time its door opens
   shots.renderOrder = 0;
 
+  // ---- which rooms of the house to draw: those that can be seen from here. eye: where you are, in its measures. from: the magic door it is seen through, from somewhere else
+  const rooms = new Set(), ajar = (k) => leaves[k].a > 0, STREET = ['yard', 'roof'];
+  function seen(eye, from = null) {
+    const { x, y, z } = eye, add = (...r) => { for (const q of r) rooms.add(q); }, at = from ? from.d.rooms[0] : y < -.5 ? 'low' : x < -4.6 || x > 4.6 || z < -3 || z > (x < -1.1 && y < 2.8 ? 6.9 : 4.1) || y > 5.8 ? 'out' : y < 2.9 ? 'main' : z < -.6 && x < 1.5 ? 'hall' : x > 1.5 && z < 1.2 ? 'bath' : 'bed'; rooms.clear();
+    if (at === 'low') { add('low', 'shaft'); if (from || (z < -1.7 + .28 * x && (x > -.3 || z < -1.9))) add('main', 'hall', ...STREET); } // from the foot of the stairs, and from the door across from it, you see up them
+    else if (at === 'main') { add('main', 'hall', 'shaft', ...STREET); if (!from && x < -3 && z < -1.2) add('low'); if (!from && ajar('bed') && z < -1.8) add('bed'); }
+    else if (at === 'hall') { add('hall', 'main', 'shaft', ...STREET); if (ajar('bed')) add('bed'); if (ajar('bed') && ajar('bath')) add('bath'); }
+    else if (at === 'bed') { add('bed', ...STREET); if (ajar('bed')) add('hall', 'main', 'shaft'); if (ajar('bath')) add('bath'); }
+    else if (at === 'bath') { add('bath', ...STREET); if (ajar('bath')) add('bed'); if (ajar('bath') && ajar('bed')) add('hall', 'main', 'shaft'); }
+    else add('main', 'hall', 'bed', 'bath', ...STREET);
+    return rooms;
+  }
+  const within = (p) => !p.rooms || p.rooms.some((r) => rooms.has(r));
+
   // ---- every frame
   let here = null, live = null; const eye = V(), gaze = new THREE.Frustum(), pv = new M4(), ball = new THREE.Sphere(), edges = Array.from({ length: 4 }, () => new THREE.Plane()), corners = Array.from({ length: 4 }, () => V());
   const only = (k) => { const home = places.home; home.root.visible = false; home.dress('own'); order(home, 'own'); for (const l of every) for (const p of l.rig?.pieces || []) p.m.visible = l.k === k; }; // from anywhere but the house, a shut door is all you see of it
   function enter(place) { // this is where you are now
     const home = places.home, was = live; live = null; if (here && here !== place) here.root.visible = false; here = place; for (const l of all) { l.pic.visible = false; l.shot = false; } if (was && was.to !== place.name) places[was.to].root.visible = false; if (place !== home) { home.stand(LINKS[place.name][0].M); only(place.name); } place.stand(one); place.dress('own'); order(place, 'own'); place.root.visible = home.leaves.visible = true;
-    for (const p of Object.values(places)) p.bar = p === place ? (x, z) => bar(p.name, x, z) : null; if (was && was.to === place.name) open(was.other); return was;
+    for (const p of Object.values(places)) p.bar = p === place ? (x, z, y) => bar(p.name, x, z, y) : null; if (was && was.to === place.name) open(was.other); return was;
   }
   function open(l) { live = l; const to = places[l.to]; to.stand(l.M); to.dress('thru', l.cut, l.s); order(to, 'thru'); mask.geometry = empty.geometry = lid.geometry = quads.get(l); }
   function shut() { if (!live) return; places[live.to].root.visible = false; if (here.name !== 'home') only(here.name); live = null; }
@@ -85,12 +99,13 @@ void main() { float w = .45; for (int i = 0; i < 9; i++) w = mix(w, textureLod(m
     if (best !== live) { if (live && live.seen && leafOf(live).a > 0 && here.name === 'home') { inFrame(live, eye, p1); p1.z = Math.max(p1.z, .4); shoot(live, p1.clone()); live.shot = true; } shut(); if (best) { open(best); best.shot = false; } }
     for (const l of LINKS[here.name]) { if (leafOf(l).a === 0) l.shot = false; l.pic.visible = !!l.shot && l.seen && l !== live; }
     { const u = places.home.u, l = every.reduce((m, q) => (!q.d.plain && q.a > m.a ? q : m), leaves.spring), c = LIGHT[l.k]; u.spillCol.value.set(...c); u.spill.value.set(l.center.x, l.center.y, l.center.z, 1.5 * ease(l.a) * l.d.s ** 1.5); }
+    if (here.name === 'home') { seen(eye); for (const p of here.pieces) p.m.visible = !p.hide && within(p); }
     hole.visible = seal.visible = !!live?.seen; if (!live) return; const to = places[live.to]; to.root.visible = live.seen; if (!live.seen) return;
     // Close up, the doorway is put a little further off than it is, so that neither eye ever looks past it; and it is drawn over everything, so that nothing gets cut off by being too near.
     inFrame(live, eye, p0); const z = leafOf(live).a > .85 && p0.z * live.size < .5 ? Math.min(0, p0.z - .09 / live.size) : 0; near.value = leafOf(live).a > .85 && p0.z * live.size < .5 && Math.abs(p0.x) < 1 / live.size && p0.y > -.6 && p0.y < 2.9 / live.size ? 1 : 0; for (const m of [mask, empty, lid]) { m.matrix.copy(live.F).multiply(pv.makeTranslation(0, 0, z)); m.matrixWorldNeedsUpdate = true; }
     // What of that place can't be seen through the doorway isn't drawn.
     const narrow = p0.z * live.size > .35, [x0, y0, x1, y1] = live.rect; if (narrow) { [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach(([x, y], i) => corners[i].set(x, y, z).applyMatrix4(live.F)); for (let i = 0; i < 4; i++) { edges[i].setFromCoplanarPoints(eye, corners[i], corners[(i + 1) % 4]); if (edges[i].distanceToPoint(live.center) < 0) edges[i].negate(); } }
-    for (const p of to.pieces) { if (p.hide) continue; let on = true; if (narrow && p.mid) { q.copy(p.mid).applyMatrix4(live.M); const r = p.r * live.s + .07; for (const e of edges) if (e.distanceToPoint(q) < -r) { on = false; break; } } p.m.visible = on; }
+    const house = to.name === 'home'; if (house) seen(eye, leafOf(live)); for (const p of to.pieces) { if (p.hide) continue; let on = !house || within(p); if (on && narrow && p.mid) { q.copy(p.mid).applyMatrix4(live.M); const r = p.r * live.s + .07; for (const e of edges) if (e.distanceToPoint(q) < -r) { on = false; break; } } p.m.visible = on; }
   }
-  return { shoot, warm, alone, enter, tick, swing, shutAll, meets, inWay, depth, handle, outline, hangUp, leaves, of: leafOf, hung: () => hung(here.name), get live() { return live; }, get here() { return here; }, links: all, near };
+  return { rooms, shoot, warm, alone, enter, tick, swing, shutAll, meets, inWay, depth, handle, outline, hangUp, leaves, of: leafOf, hung: () => hung(here.name), get live() { return live; }, get here() { return here; }, links: all, near };
 }

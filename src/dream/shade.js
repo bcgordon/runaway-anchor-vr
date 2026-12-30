@@ -13,7 +13,6 @@ export const SKIES = { // the sky and the haze behind each door
   brook: { top: '#8cc8ea', mid: '#d3ecd8', low: '#eef5c8', glow: '#fff8d0', cloud: .5, fog: '#d3e6a8', dens: .013 },
   canal: { top: '#4fa3e0', mid: '#a9dbf0', low: '#f6f0d8', glow: '#fff6d4', cloud: .8, fog: '#f0e6c8', dens: .006 },
   attic: { top: '#4a9be4', mid: '#a8d6f2', low: '#fde6dc', glow: '#fff0d0', cloud: .9, fog: '#fbeae4', dens: .0055 },
-  small: { top: '#5fb0e8', mid: '#b8e2f2', low: '#f6f6d8', glow: '#fffbe0', cloud: .9, fog: '#d8ecc8', dens: .016 },
 };
 
 // ---- pictures, all made on the spot

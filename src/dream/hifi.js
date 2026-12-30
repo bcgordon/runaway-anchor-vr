@@ -4,7 +4,7 @@ import { wake } from '../plex.js';
 
 // myStereo in the dream house: the record player and its little screen on the sideboard, the big screen over them for shows and movies, and the same music on a board that goes with you through every door.
 // It is the player of the bar and its wall, with the same sign-in, so whoever has signed in there is signed in here.
-const TV = { p: [.35, 1.75, 4.016], w: 2.24, h: 1.26 }, KEYS = TV.w * 191 / 2600, TALL = TV.h - KEYS, PAD = [.32, .2176], BOARD = [.94, .6392], LOW = .1065, V = (...a) => new THREE.Vector3(...a);
+const TV = { p: [.35, 1.75, 4.016], w: 2.24, h: 1.26 }, KEYS = TV.w * 191 / 2600, TALL = TV.h - KEYS, PAD = [.32, .2176], BOARD = [.94, .6392], LOW = .1065, DEN = [-.7, -2.95, -.7], V = (...a) => new THREE.Vector3(...a);
 export function hifi({ rig, camera, strip, say, places, here, home, fly, flying, renderer }) {
   const plate = (w, h, o = {}) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0xffffff, ...o })); m.userData = { kind: 'panel', size: [w, h], rows: [] }; return m; };
   // ---- in the living room
@@ -23,6 +23,7 @@ export function hifi({ rig, camera, strip, say, places, here, home, fly, flying,
   function toggle(yes = !board.visible) { board.visible = yes; if (yes) { wake(); board.position.copy(spot()); look(); chase = false; drawStrip(); say('The music.'); } else music.deaf(); }
 
   function power(yes) { on = yes; if (yes) { wall.turnTo('videos'); say('The screen is on.'); } else { wall.stop(); say('The screen is off.'); } }
+  let down = false; // there is one like it in the basement. What moves and lights up is wherever you are
   let dressed = false, sleeve = null, spin = 0, angle = 0, wasAt = '';
   function wear() { const m = music.song, url = music.coverOf(m); label.clear('#c4703a'); label.g.fillStyle = '#e8b25a'; label.g.beginPath(); label.g.arc(128, 128, 84, 0, 7); label.g.fill(); const img = url && picture(url, () => { if (music.song === m) wear(); }); if (img) square(label.g, img, 0, 0, 256); label.g.fillStyle = '#17120f'; label.g.beginPath(); label.g.arc(128, 128, 9, 0, 7); label.g.fill(); label.done(); }
   wear();
@@ -37,6 +38,7 @@ export function hifi({ rig, camera, strip, say, places, here, home, fly, flying,
       if (dressed === seen && !seen) return; dressed = seen; room.traverse((m) => { if (m.material) Object.assign(m.material, { stencilWrite: seen, stencilFunc: seen ? THREE.EqualStencilFunc : THREE.AlwaysStencilFunc, stencilRef: 1 }); });
     },
     tick(t, dt, head) {
+      const below = here().name === 'falls' || (here().name === 'home' && head.y < -.8); if (below !== down) { down = below; room.position.set(...(down ? DEN : [0, 0, 0])); room.updateMatrixWorld(true); }
       menu.visible = keys.visible = on; off.visible = !on; if (!on) film.visible = false; if (wall && on) wall.tick(t, head); if (music.song !== sleeve) { sleeve = music.song; wear(); } spin += ((music.playing ? 1 : 0) - spin) * Math.min(1, dt * 1.6); angle -= spin * 3.49 * dt; disc.rotation.y = angle;
       if (!board.visible) return; spot(); away.copy(board.position).sub(eye).setY(0); const off2 = away.angleTo(way), d = Math.hypot(away.x, away.z); if (off2 > 1.05 || d > 1.7 || d < .45 || Math.abs(board.position.y - to.y) > .5) chase = true; if (chase) { board.position.lerp(to, 1 - Math.exp(-dt * 6)); look(); if (board.position.distanceTo(to) < .04) chase = false; }
     },

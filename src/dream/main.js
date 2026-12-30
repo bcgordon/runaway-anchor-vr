@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import '@fontsource/lato/latin-400.css'; import '@fontsource/lato/latin-700.css'; import '@fontsource/lato/latin-900.css'; import '@fontsource/lato/latin-ext-900.css';
 import '../style.css'; import './dream.css';
-import { fetchPlace, unpack } from './unpack.js'; import { doorways, LINKS, through, inFrame } from './doors.js'; import { clock } from './shade.js'; import { NAMES, START, SEATS } from './spots.js'; import { hifi } from './hifi.js';
+import { fetchPlace, unpack } from './unpack.js'; import { doorways, LINKS, through, inFrame } from './doors.js'; import { clock } from './shade.js'; import { NAMES, START, SEATS } from './spots.js'; import { hifi } from './hifi.js'; import { DOORS } from './doorways.js';
 import { myHands } from '../hands.js'; import { signs } from '../signs.js'; import { memory } from '../link.js'; import { known } from '../looks.js'; import { speedometer } from '../speed.js'; import { wakeSound } from '../sounds.js'; import { panel, INK } from '../panel.js';
 
 // The dream house: a plain house with magic doors. Behind each is somewhere else, and you walk straight through. See README.md, "The dream house".
@@ -18,41 +18,42 @@ const head = V(), a = V(), b = V(), c = V(), quat = new THREE.Quaternion(), ray 
 const eyes = () => camera.getWorldPosition(head), facing = () => { camera.getWorldDirection(a); if (Math.hypot(a.x, a.z) < .15) { a.set(0, a.y > 0 ? -1 : 1, 0).applyQuaternion(camera.getWorldQuaternion(quat)); } return Math.atan2(-a.x, -a.z); };
 const settle = () => { rig.updateMatrixWorld(true); };
 function turn(by) { eyes(); a.copy(rig.position).sub(head).applyAxisAngle(UP, by); rig.position.set(head.x + a.x, rig.position.y, head.z + a.z); rig.rotation.y += by; settle(); }
-const ground = (p, x, z, y = null) => { const f = p.floor(x, z); if (f !== null && (y === null || Math.abs(f - y) < 2.2 || p.top(x, z) === null)) return f; return p.top(x, z) ?? f; };
+const ground = (p, x, z, y = null) => { const f = p.floor(x, z, y ?? p.foot); if (f !== null && (y === null || Math.abs(f - y) < 2.2 || p.top(x, z) === null)) return f; return p.top(x, z) ?? f; };
 function goTo(x, z, y, face) { // puts your eyes over x, z, wherever you are in your own room, with your feet at y
   seat = null; eye = EYE; if (face !== undefined) turn(face - facing()); if (!renderer.xr.isPresenting) camera.position.y = EYE; settle(); eyes(); rig.position.x += x - head.x; rig.position.z += z - head.z; rig.position.y = y; settle(); last = null;
 }
-function sit(s) { fly.stop(); goTo(s.x, s.z, s.y - .45, s.face); seat = s; pitch = s.look; if (renderer.xr.isPresenting) { eyes(); rig.position.y += s.y + SEATED - head.y; } else { rig.position.y = 0; eye = camera.position.y = s.y + SEATED; } settle(); }
+function sit(s) { fly.stop(); goTo(s.x, s.z, s.y - .45, s.face); seat = s; pitch = s.look; if (renderer.xr.isPresenting) { eyes(); rig.position.y += s.y + SEATED - head.y; } else { rig.position.y = s.floor; eye = camera.position.y = s.y + SEATED - s.floor; } settle(); }
 function arrive(place) { // you are in that place from now on
   here = place; touching.clear(); doors.enter(place); last = null; sound.entered(place.name); if (renderer.xr.isPresenting) renderer.xr.setFoveation(place.name === 'home' ? .6 : 1); for (const b of document.querySelectorAll('#places button')) b.toggleAttribute('aria-current', b.dataset.to === place.name); say(NAMES[place.name]);
 }
 function pass(l) { // through a doorway, without anything changing about where you are looking
   const p = rig.position.clone().applyMatrix4(l.Mi), way = a.set(0, 0, -1).transformDirection(l.Mi); rig.position.copy(p); rig.rotation.y += Math.atan2(-way.x, -way.z); settle(); arrive(places[l.to]);
 }
-function spot(name) { const [x, z, face] = START[name], p = places[name], n = p.stands(x, z) ? [x, z] : p.near(x, z, 1) || [x, z]; return [n[0], n[1], ground(p, n[0], n[1]) ?? 0, face]; }
+function spot(name) { const [x, z, face] = START[name], p = places[name], n = p.stands(x, z, 0) ? [x, z] : p.near(x, z, 1, null, 0) || [x, z]; return [n[0], n[1], ground(p, n[0], n[1], 0) ?? 0, face]; }
 function visit(name, keep = false) { fly.stop(); const f = facing(); doors.shutAll(); arrive(places[name]); const [x, z, y, face] = spot(name); goTo(x, z, y, keep ? f : face); if (!keep) pitch = -.04; }
-// what is too small to walk through, or up a ladder: you are taken, behind a blink
-function squeeze(l) { const small = l.from === 'small', f = facing(); fly.stop(); arrive(places[l.to]); if (small) { const n = here.near(-.3, -1.9, .8) || [-.3, -1.7]; goTo(n[0], n[1], 0, f); } else if (l.from === 'attic') { const n = here.near(1.5, 1.0, 1.1, 0) || [1.5, 1.6]; goTo(n[0], n[1], 0, f); } else { const [x, z, y] = spot(l.to); goTo(x, z, y, l.flat ? 0 : f); } }
+// up a ladder, or down it: you are taken, behind a blink
+const [HX, HY, HZ] = DOORS.attic.p, HALL = 3;
+function squeeze(l) { const f = facing(); fly.stop(); arrive(places[l.to]); if (l.from === 'attic') { const n = here.near(HX - .9, HZ, 1.1, HALL) || [HX - .9, HZ]; goTo(n[0], n[1], HALL, f); } else { const [x, z, y] = spot(l.to); goTo(x, z, y, l.flat ? 0 : f); } }
 
 const dark = new THREE.Mesh(new THREE.SphereGeometry(.3, 12, 8), new THREE.MeshBasicMaterial({ color: 0x05080a, side: THREE.BackSide, transparent: true, opacity: 0, depthTest: false, depthWrite: false })); dark.renderOrder = 200; dark.visible = false; dark.frustumCulled = false; camera.add(dark); const jobs = new Set();
 const ease = (ms, f) => new Promise((ok) => { jobs.add({ t: 0, ms, f, ok }); });
 async function blink(f) { if (busy) return; busy = true; dark.visible = true; await ease(90, (k) => { dark.material.opacity = k; }); f(); await ease(140, (k) => { dark.material.opacity = 1 - k; }); dark.visible = false; busy = false; }
 
 // Follows a line, or the way a ball would go if you tossed it, until it meets a seat, the ground or something solid. It goes through open doors, and stops at a shut one.
-const LADDER = { place: 'home', min: [1.12, .1, -.55], max: [1.88, 2.7, .75] }, inside = (p, { min, max }) => p.x > min[0] && p.x < max[0] && p.y > min[1] && p.y < max[1] && p.z > min[2] && p.z < max[2];
+const LADDER = { place: 'home', min: [HX - .38, HALL + .1, HZ - 1.5], max: [HX + .38, HY, HZ - .2] }, inside = (p, { min, max }) => p.x > min[0] && p.x < max[0] && p.y > min[1] && p.y < max[1] && p.z > min[2] && p.z < max[2] && Math.abs(p.z - (HZ - 1.4 + 1.02 * (p.y - HALL) / (HY - HALL))) < .3; // it leans
 const nx = V(), step = V();
 function trace(from, way, drop, reach) {
   const p = from.clone(), v = way.clone(), path = [], fine = drop ? .012 : .1 / v.length(); let at = here, link = null, gone = 0, last = -1;
-  const ajar = (l, p) => { const m = l.d.flat ? V(1.5, .04, -.3) : V(0, .03, .45).applyMatrix4(l.H); if (at.name !== 'home') m.copy(l.center).applyMatrix4(l.Hi).setY(.03).setZ(-.45); if (link) m.applyMatrix4(link.M); return { path, to: { door: l, place: at, mark: l.d.flat && at.name !== 'home' ? p.clone() : m } }; };
+  const ajar = (l, p) => { const m = l.d.flat ? V(HX, HALL + .04, HZ - 1.25) : V(0, .03, .45).applyMatrix4(l.H); if (at.name !== 'home') m.copy(l.center).applyMatrix4(l.Hi).setY(.03).setZ(-.45); if (link) m.applyMatrix4(link.M); return { path, to: { door: l, place: at, mark: l.d.flat && at.name !== 'home' ? p.clone() : m } }; };
   const done = (to) => { if (to) { to.place = at; to.link = link; to.mark = V(to.x, to.y + .03, to.z); if (link) to.mark.applyMatrix4(link.M); } return { path, to }; };
   while (gone < reach) {
     v.y -= drop * fine; step.copy(v).multiplyScalar(fine); nx.copy(p).add(step); gone += step.length(); if (Math.floor(gone / .22) !== last) { last = Math.floor(gone / .22); path.push(link ? p.clone().applyMatrix4(link.M) : p.clone()); }
     { const l = doors.meets(at.name, p, nx); if (l && (!drop || !l.want)) return ajar(l, nx); }
-    if (!link) for (const l of LINKS[here.name]) { if (through(l, p, nx, .01) === null) continue; if (l.s !== 1 || l.flat) { const m = l.flat && l.from === 'home' ? V(1.5, .03, -.75) : l.center.clone(); return { path, to: { squeeze: l, place: here, mark: m } }; } link = l; at = places[l.to]; nx.applyMatrix4(l.Mi); v.transformDirection(l.Mi).multiplyScalar(step.length() / fine); break; }
-    if (at.name === 'home' && !link && inside(nx, LADDER)) { const l = LINKS.home.find((k) => k.flat); if (!doors.of(l).want) return ajar(doors.of(l)); return { path, to: { squeeze: l, place: here, mark: V(1.5, .04, -.3) } }; }
+    if (!link) for (const l of LINKS[here.name]) { if (through(l, p, nx, .01) === null) continue; if (l.s !== 1 || l.flat) { const m = l.flat && l.from === 'home' ? V(HX, HALL + .03, HZ - 1.25) : l.center.clone(); return { path, to: { squeeze: l, place: here, mark: m } }; } link = l; at = places[l.to]; nx.applyMatrix4(l.Mi); v.transformDirection(l.Mi).multiplyScalar(step.length() / fine); break; }
+    if (at.name === 'home' && !link && inside(nx, LADDER)) { const l = LINKS.home.find((k) => k.flat); if (!doors.of(l).want) return ajar(doors.of(l)); return { path, to: { squeeze: l, place: here, mark: V(HX, HALL + .04, HZ - 1.25) } }; }
     for (const s of SEATS[at.name]) if (Math.hypot(nx.x - s.x, nx.z - s.z) < .3 && Math.abs(nx.y - s.y) < .3) return done({ x: s.x, y: s.y, z: s.z, seat: s });
-    const f = at.floor(nx.x, nx.z), g = f === null && (fly.on || at.name === 'attic') ? at.top(nx.x, nx.z) : f; if (g !== null && nx.y <= g + .02 && p.y > g - .4) { if (f === null) return done({ x: nx.x, y: g, z: nx.z }); const q = at.stands(nx.x, nx.z) ? [nx.x, nx.z] : at.near(nx.x, nx.z, .5, g); return q ? done({ x: q[0], y: at.floor(...q), z: q[1] }) : { path, to: null }; }
-    if (at.full(nx.x, nx.y, nx.z) && gone > .35 && !passing(at, nx)) { const q = at.near(nx.x, nx.z, .45); if (q) { const y = at.floor(...q); if (nx.y - y < 1.9 && nx.y > y - .3) return done({ x: q[0], y, z: q[1] }); } return { path, to: null, solid: gone }; }
+    const f = at.floor(nx.x, nx.z, nx.y), g = f === null && (fly.on || at.name === 'attic') ? at.top(nx.x, nx.z) : f; if (g !== null && nx.y <= g + .02 && p.y > g - .4) { if (f === null) return done({ x: nx.x, y: g, z: nx.z }); const q = at.stands(nx.x, nx.z, g) ? [nx.x, nx.z] : at.near(nx.x, nx.z, .5, g); return q ? done({ x: q[0], y: at.floor(...q, g), z: q[1] }) : { path, to: null }; }
+    if (at.full(nx.x, nx.y, nx.z) && gone > .35 && !passing(at, nx)) { const l = doors.meets(at.name, p, c.copy(step).setLength(.32).add(nx)); if (l && (!drop || !l.want)) return ajar(l, nx); /* the frame round a door counts as the door */ const q = at.near(nx.x, nx.z, .45, null, nx.y); if (q) { const y = at.floor(...q, nx.y); if (nx.y - y < 1.9 && nx.y > y - .3) return done({ x: q[0], y, z: q[1] }); } return { path, to: null, solid: gone }; }
     p.copy(nx); if (p.y < at.lo[1] - 2) break;
   } return { path, to: null };
 }
@@ -62,13 +63,13 @@ function follow(to) { // goes where a line or a toss ended
 }
 
 // ---- flying, just as on the island: a hand above your head and any button takes you off, and the same again lands you
-const PACE = { home: (p) => (indoors(p) ? 2.4 : 5), jungle: () => 3.4, spring: () => 3, falls: () => 2.4, brook: () => 4, small: () => 4, canal: () => 4, attic: (p) => Math.min(13, 4 + .22 * Math.hypot(p.x, p.y, p.z)) }, indoors = (p) => p.x > -4.6 && p.x < 4.6 && p.z > -3 && p.z < 4.1 && p.y < 2.85;
+const PACE = { home: (p) => (indoors(p) ? 2.4 : 5), jungle: () => 3.4, spring: () => 3, falls: () => 2.4, brook: () => 4, canal: () => 4, attic: (p) => Math.min(13, 4 + .22 * Math.hypot(p.x, p.y, p.z)) }, indoors = (p) => p.x > -4.6 && p.x < 4.6 && p.z > -3 && ((p.z < 4.1 && p.y < 5.85) || (p.x < -1.1 && p.z < 6.9 && p.y < 2.85));
 const R = .17, FEEL = [[0, 0, 0], [R, 0, 0], [-R, 0, 0], [0, R, 0], [0, -R * 1.6, 0], [0, 0, R], [0, 0, -R]], blocked = (p) => { if (doors.inWay(here.name, p)) return true; if (passing(here, p, .42, .55)) return false; for (const [x, y, z] of FEEL) if (here.full(p.x + x, p.y + y, p.z + z)) return true; const m = .4; return p.x < here.lo[0] + m || p.y < here.lo[1] + m || p.z < here.lo[2] + m || p.x > here.hi[0] - m || p.y > here.hi[1] - m || p.z > here.hi[2] - m; };
 const fly = {
   on: false, v: V(), stop() { fly.on = false; fly.v.set(0, 0, 0); },
   takeOff() { if (busy || fly.on) return; const was = eyes().y; seat = null; if (!renderer.xr.isPresenting && eye !== EYE) { rig.position.y += camera.position.y - EYE; camera.position.y = eye = EYE; } fly.on = true; settle(); let up = 0; ease(420, (k) => { if (!fly.on) return; const y = .4 * k * k * (3 - 2 * k); b.copy(eyes()); b.y += y - up; if (!blocked(b)) { rig.position.y += y - up; settle(); } up = y; }); say('You are flying. Look where you want to go.'); return was; },
   land() { // down onto whatever is below you, or right beside you
-    const p = eyes().clone(); let to = null; for (let r = 0; r <= 3.2 && !to; r += .2) for (let i = 0, n = r ? Math.ceil(r * 14) : 1; i < n; i++) { const x = p.x + Math.sin(i / n * 6.283) * r, z = p.z + Math.cos(i / n * 6.283) * r, f = here.stands(x, z) ? here.floor(x, z) : null, t = here.top(x, z), y = t !== null && t < p.y - .3 && (f === null || t > f) && r < 1.2 && !(here.name === 'home' && indoors(p)) ? t : f; if (y !== null && y < p.y - .2) { to = [x, z, y]; break; } }
+    const p = eyes().clone(); let to = null; for (let r = 0; r <= 3.2 && !to; r += .2) for (let i = 0, n = r ? Math.ceil(r * 14) : 1; i < n; i++) { const x = p.x + Math.sin(i / n * 6.283) * r, z = p.z + Math.cos(i / n * 6.283) * r, f = here.stands(x, z, p.y - .7) ? here.floor(x, z, p.y - .7) : null, t = here.top(x, z), y = t !== null && t < p.y - .3 && (f === null || t > f) && r < 1.2 && !(here.name === 'home' && indoors(p)) ? t : f; if (y !== null && y < p.y - .2) { to = [x, z, y]; break; } }
     if (!to) { const back = here.name; blink(() => visit(back, true)); toast('Nothing to land on out there, so you are back where you came in.'); return; } const from = rig.position.clone(), dx = to[0] - p.x, dz = to[1] - p.z, far = from.y - to[2]; busy = true; fly.v.set(0, 0, 0); ease(Math.min(1100, 260 + 120 * Math.abs(far)), (k) => { const q = k * k * (3 - 2 * k); rig.position.set(from.x + dx * q, from.y - far * q, from.z + dz * q); settle(); last = null; }).then(() => { fly.stop(); eye = EYE; busy = false; say('Landed.'); });
   },
   tick(dt, { ahead, side }) { if (!fly.on || busy) return; const most = PACE[here.name](eyes()); camera.getWorldDirection(a); if (Math.abs(a.y) < .1) a.y *= .4; a.normalize().multiplyScalar(ahead); b.set(1, 0, 0).applyQuaternion(camera.getWorldQuaternion(quat)); b.y = 0; b.normalize(); a.addScaledVector(b, side); if (a.length() > 1) a.normalize(); a.multiplyScalar(most); fly.v.lerp(a, 1 - Math.exp(-dt * (a.lengthSq() ? 5 : 8))); if (fly.v.lengthSq() < 1e-5) return; const stuck = blocked(head); for (const k of ['x', 'y', 'z']) { b.copy(eyes()); b[k] += fly.v[k] * dt; if (!stuck && blocked(b)) { fly.v[k] = 0; continue; } rig.position[k] += fly.v[k] * dt; settle(); } },
@@ -82,7 +83,7 @@ function attend() {
   for (const l of doors.hung()) {
     b.copy(head); if (!house) b.applyMatrix4(l.H); c.copy(b).sub(l.center); const far = Math.hypot(c.x, c.z), up = Math.abs(c.y); b.applyMatrix4(l.Hi); if (!met.has(l)) met.set(l, {}); const was = met.get(l); // by: you have been close to it since it opened. quiet: you shut it yourself, so it waits until you have been away
     if (!l.want) { was.by = false; if (l.d.s === 1 && !l.d.flat) { const front = Math.abs(b.x) < .5 && Math.abs(b.z) < UPTO && b.y > .3 && b.y < 2.2; if (Math.abs(b.x) > .8 || Math.abs(b.z) > UPTO + .2) was.quiet = false; doors.handle(l, step).sub(head).setY(0).normalize(); if (front && !was.quiet && !seat && a.x * step.x + a.z * step.z > .35 * Math.hypot(a.x, a.z)) doors.swing(l.k, true); } }
-    else { if (far < 2 && up < 3) was.by = true; was.quiet = true; if (was.by && !l.d.plain && far > (house ? 3.6 : 4.2)) doors.swing(l.k, false); }
+    else { if (far < 2 && up < 3) was.by = true; was.quiet = true; if (was.by && !l.d.plain && (far > (house ? 3.6 : 4.2) || (house && up > 2.4))) doors.swing(l.k, false); }
     hands.forEach((h, i) => { const k = `${l.k}${i}`; if (!h.src || !h.c.visible) { touching.delete(k); return; } h.c.getWorldPosition(nx); const by = Math.min(doors.handle(l, step, 1).distanceTo(nx), doors.handle(l, step, -1).distanceTo(nx)) < .13; if (!by) touching.delete(k); else if (!touching.has(k)) { touching.add(k); if (!l.want) { doors.swing(l.k, true); buzz(h, .4, 40); } } });
   }
 }
@@ -137,15 +138,15 @@ const KEY = { ArrowUp: 'f', KeyW: 'f', ArrowDown: 'b', KeyS: 'b', KeyA: 'l', Key
 addEventListener('keydown', (e) => { if (!ready || e.metaKey || e.ctrlKey || e.altKey || /BUTTON|INPUT/.test(e.target.tagName)) return; if (sound.music.typed(e.key)) { e.preventDefault(); return; } if (KEY[e.code]) { keys.add(KEY[e.code]); e.preventDefault(); } else if (!e.repeat && e.code === 'KeyF') { wakeSound(); wing(); } else if (!e.repeat && e.code === 'KeyM') { wakeSound(); sound.toggle(); } else if (!e.repeat && e.code === 'KeyP') speed.toggle(); }); addEventListener('keyup', (e) => keys.delete(KEY[e.code])); addEventListener('blur', () => keys.clear());
 addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 function walk(dt, side, ahead) { // step by step, not through the furniture
-  if (!side && !ahead) return; if (seat) { const n = here.near(seat.x, seat.z, 1.6) || [seat.x, seat.z]; goTo(n[0], n[1], ground(here, ...n) ?? 0); } const f = facing(), k = (here.name === 'home' && indoors(eyes()) ? 2.1 : 3) * dt / Math.max(1, Math.hypot(side, ahead)), dx = (-Math.sin(f) * ahead + Math.cos(f) * side) * k, dz = (-Math.cos(f) * ahead - Math.sin(f) * side) * k; eyes(); const y = rig.position.y;
-  const free = (x, z) => { b.set(x, y + 1, z); if (LINKS[here.name].some((l) => { if (l.flat || (l.from === 'home' && l.s !== 1)) return false; inFrame(l, b, c); return Math.abs(c.x) * l.size < .3 && Math.abs(c.z) * l.size < .75; })) return true; if (!here.stands(x, z)) return false; return Math.abs(here.floor(x, z) - y) < .5; }; const stuck = !free(head.x, head.z);
+  if (!side && !ahead) return; if (seat) { const s = seat.floor, n = here.near(seat.x, seat.z, 1.6, null, s) || [seat.x, seat.z]; goTo(n[0], n[1], ground(here, ...n, s) ?? s); } const f = facing(), k = (here.name === 'home' && indoors(eyes()) ? 2.1 : 3) * dt / Math.max(1, Math.hypot(side, ahead)), dx = (-Math.sin(f) * ahead + Math.cos(f) * side) * k, dz = (-Math.cos(f) * ahead - Math.sin(f) * side) * k; eyes(); const y = rig.position.y;
+  const free = (x, z) => { b.set(x, y + 1, z); if (LINKS[here.name].some((l) => { if (l.flat || (l.from === 'home' && l.s !== 1)) return false; inFrame(l, b, c); return Math.abs(c.x) * l.size < .3 && Math.abs(c.z) * l.size < .75 && c.y > -.2 && c.y < 2.2; })) return true; if (!here.stands(x, z, y)) return false; return Math.abs(here.floor(x, z, y) - y) < .5; }; const stuck = !free(head.x, head.z);
   { const l = doors.inWay(here.name, b.set(head.x + dx, y + 1, head.z + dz), .42); if (l && doors.depth(l, here.name, b) < doors.depth(l, here.name, c.set(head.x, y + 1, head.z))) { if (!l.want) doors.swing(l.k, true); return; } } if (stuck || free(head.x + dx, head.z)) { rig.position.x += dx; settle(); eyes(); } if (stuck || free(head.x, head.z + dz)) { rig.position.z += dz; settle(); }
 }
 
 // ---- every frame
 const speed = speedometer({ renderer, camera, where: () => here?.name || '', session: () => renderer.xr.getSession() }); let then = 0, beat = 0;
 function frame(t) {
-  const t0 = performance.now(), dt = Math.max(0, Math.min(.05, (t - then) / 1000)); then = t; if (!here) return; clock.value += dt; const xr = renderer.xr.isPresenting;
+  const t0 = performance.now(), dt = Math.max(0, Math.min(.05, (t - then) / 1000)); then = t; if (!here) return; here.foot = seat ? seat.floor : fly.on ? eyes().y - 1.3 : rig.position.y; clock.value += dt; const xr = renderer.xr.isPresenting;
   for (const j of jobs) { j.t = Math.min(1, j.t + dt * 1000 / j.ms); j.f(j.t); if (j.t === 1) { jobs.delete(j); j.ok(); } }
   if (xr) { settle(); renderer.xr.updateCamera(camera); if (fresh && camera.position.y > .3) { fresh = false; if (seat) sit(seat); } sticks(dt); for (const h of hands) { aim(h); signOf(h, false); const pad = h.src?.gamepad, shut = h.pinch || pad?.buttons.some((q, i) => i < 2 && q.pressed); mine.pose(h, { how: h.sign || (shut ? 'hold' : 'open'), shown: !!h.src, full: false, tone: white }, dt); } }
   else { const k = (q) => (keys.has(q) ? 1 : 0); if (k('tl') - k('tr')) turn((k('tl') - k('tr')) * 1.6 * dt); if (!busy) { if (fly.on) fly.tick(dt, { ahead: k('f') - k('b'), side: k('r') - k('l') }); else walk(dt, k('r') - k('l'), k('f') - k('b')); } camera.position.set(0, camera.position.y + (eye - camera.position.y) * Math.min(1, dt * 7), 0); camera.rotation.copy(TURN.set(pitch, 0, 0)); settle(); }
