@@ -25,10 +25,13 @@ export function spring() {
   for (let i = 0; i < 44; i++) { const a = rnd() * TAU, r = 6.8 + rnd() * 1.9, x = CX + Math.sin(a) * r, z = CZ + Math.cos(a) * r; if (ledge(x, z) < .3 || (Math.abs(x) < 1.6 && z > -4)) continue; const s = .5 + rnd() * .5; for (let k = 0; k < 10; k++) leaf(x, H(x, z), z, k * .63 + a, .75 * s, .08 * s, .6 * s, 1, pick([0x5fa044, 0x77b04a, 0x4f8a3a]), { n: 6 }); }
   // lily pads
   for (const [x, z, s] of [[-2.6, -6.2, .4], [-3.1, -6.8, .3], [-2.3, -7.0, .26], [3.6, -8.7, .42], [4.1, -8.1, .28], [-1.6, -10.6, .36]]) { const g = new THREE.CylinderGeometry(s, s * .96, .025, 26, 1, false, .2, TAU - .4); b.add(g, 0x6aa84a, { mat: 'leaf', at: [x, WATER + .02, z, 0, rnd() * 6, 0] }); if (s > .35) for (let k = 0; k < 9; k++) leaf(x, WATER + .05, z, k * .7, .19, .055, .16, .1, 0xf6c0d4, { n: 4 }); }
+  for (const e of [-1, 1]) b.box(e * .78, 1.2, .07, .5, 2.5, .08, 0x9a8a70, { step: .12 }); b.box(0, 2.42, .07, 1.2, .5, .08, 0x9a8a70, { step: .12 }); // the rock closes round the door
   frame(kit(0, 0, 0, 0), 0xfbf6ea, .22); b.lamp(0, 1.9, -.7, 0xffd9a0, .7, { spread: .2 });
   // the sun in the pool lights the cave from below
   b.lamp(.2, -.35, -7.4, 0x7fe8e0, 17, { spread: 1.1 });
   const pool = new THREE.CircleGeometry(9.2, 90).rotateX(-PI / 2).translate(CX, WATER, CZ);
+  // stones stacked up both sides of the door and over it, so it sits in the rock
+  for (const [x, y, w, h, i] of [[-1.0, .22, .52, .5, 0], [-.98, .78, .44, .44, 1], [-1.02, 1.3, .5, .46, 2], [-.97, 1.82, .42, .46, 0], [-.92, 2.3, .5, .4, 1], [1.0, .2, .5, .46, 2], [1.0, .74, .46, .5, 0], [.97, 1.28, .44, .46, 1], [1.02, 1.8, .5, .46, 2], [.92, 2.3, .52, .4, 0], [-.36, 2.5, .6, .36, 2], [.3, 2.52, .62, .38, 1]]) lump(x, y, .06, w * 1.05, h * 1.15, .3, [0xb9a88c, 0xa39478, 0xc4b392][i], { rough: .16 });
   return { b, glows, water: [{ kind: 'pool', geo: pool, tint: '#19b0b8', deep: '#0b6f8c', shine: '#e8fff4', alpha: .5, beam: [OCULUS[0] - .3, OCULUS[1] + .2, 2.6] }], caustic: { y: 8.5, amt: .75, color: '#b8fff2', mid: [CX, CZ], r: 13 }, shafts: { at: [[-.6, -8.2, 1.5], [.5, -7.2, 1.9], [1.5, -7.9, 1.3], [.1, -6.5, 1.1], [1.1, -8.8, 1.2]], dir: [.12, 1, -.08], len: 8.6, y: WATER, k: .36, color: '#fff2c8' }, drips: [[-1.2, -9.4, 7.2], [2.3, -9.5, 7.2], [3.05, -7.0, 7.2]], mist: [[-1.2, WATER, -9.3], [2.3, WATER, -9.4], [3.05, WATER, -6.9]],
     sun: { dir: V(.12, 1, -.08).normalize().toArray(), color: [7.5, 6.9, 5.2], soft: .02 }, sky: { low: [.5, .8, .9], high: [1.5, 1.9, 2.1], sea: [.1, .3, .3] }, exposure: 1.45, fill: [.03, .055, .06], bake: { SHADOW: 8, RAYS: 90, CUT: .004, CELL: .16 }, eye: [.3, 1.6, -5] };
 }

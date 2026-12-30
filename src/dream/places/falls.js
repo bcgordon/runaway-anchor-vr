@@ -23,6 +23,7 @@ export function falls() {
   for (const [x, z, s] of [[4.7, -5.8, 1.3], [-5.0, -5.8, 1.3], [-4.6, -.5, 1], [1.45, -6.0, .8], [3.4, -6.0, .8]]) for (let k = 0; k < 13; k++) leaf(x, .0, z, k * .52, (.7 + rnd() * .4) * s, .11 * s, .75 * s, .9, pick([0x5fa044, 0x77b04a, 0x4f8a3a]), { n: 7 });
   // the valley beyond, mostly seen through the water
   const far = { mat: 'yard:leaf' }; ground((x, z) => -6 + 3.5 * wob(x * .11, z * .11) + sm(hyp(x, z), 30, 80) * 14, (x, y, z) => mix(C(0x5f9440), C(0x8fb850), .5 + .5 * wob(x * .3, z * .3)), { r0: 12, r1: 95, rings: 30, spokes: 90, cz: -40, o: { mat: 'yard:plain' } }); for (let i = 0; i < 130; i++) { const x = (rnd() - .5) * 80, z = -20 - rnd() * 55, s = 2 + rnd() * 2.5; lump(x, -5 + rnd() * 2 + sm(-z, 30, 75) * 11, z, s * 1.1, s * 1.3, s, pick([0x5f9440, 0x74a548, 0x4f8438, 0x8fb850]), { rough: .18, mat: 'yard:plain' }); }
+  for (const [x0, x1] of [[-5.3, 1.93], [2.77, 5.3]]) b.box((x0 + x1) / 2, -.085, -2.95, x1 - x0, .03, 6.3, 0x3a2a1c, { step: .5 }); b.box(2.35, -.2, .1, .9, .5, .08, 0x5a5046, { step: .1 }); // nothing shows between the boards, or where the water comes in
   frame(kit(0, 0, 0, 0), 0xfbf6ea, .22);
   // the light the falling water lets through
   b.add(new THREE.PlaneGeometry(WIDE * 2, 4.2, 12, 8), 0xd2efe6, { mat: 'ghost', emit: .8, at: [0, 2.1, LIP - .1] }); for (const x of [-3.6, -1.2, 1.2, 3.6]) b.lamp(x, 2.3, LIP + .1, 0xb4e4de, 1.35, { spread: 1.1 });
