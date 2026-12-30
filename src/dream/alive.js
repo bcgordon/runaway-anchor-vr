@@ -91,6 +91,7 @@ const KINDS = {
   // hangs from something above it. It keeps still while you sit in it (held)
   hang(r, a) { const o = a.at[0] * 2.3 + a.at[2]; r.r = a.r || 1; let k = 1; return (t, dt) => { k = toward(k, r.held ? 0 : 1, 2, dt); r.pitch = k * a.much * Math.sin(t * a.rate + o); r.roll = k * a.much * .7 * Math.sin(t * a.rate * .83 + o * 1.7); r.pos.copy(r.at); r.joint(a.parts[0], null); r.done(); r.center.y = r.pos.y - r.r * .8; }; },
   still(r) { return () => {}; }, // moved by something else: a door
+  arm(r) { return () => {}; }, // the record player's: hifi.js
 };
 
 export function living(alive, place) { // everything that moves by itself in one place
