@@ -70,15 +70,15 @@ void main() { float w = .45; for (int i = 0; i < 9; i++) w = mix(w, textureLod(m
   shots.renderOrder = 0;
 
   // ---- which rooms of the house to draw: those that can be seen from here. eye: where you are, in its measures. from: the magic door it is seen through, from somewhere else
-  const rooms = new Set(), ajar = (k) => leaves[k].a > 0, STREET = ['yard', 'roof'];
+  const rooms = new Set(), ajar = (k) => leaves[k].a > 0, STREET = ['yard', 'roof'], BACK = 'pool';
   function seen(eye, from = null) {
-    const { x, y, z } = eye, add = (...r) => { for (const q of r) rooms.add(q); }, at = from ? from.d.rooms[0] : y < -.5 ? 'low' : x < -4.6 || x > 4.6 || z < -3 || z > (x < -1.1 && y < 2.8 ? 6.9 : 4.1) || y > 5.8 ? 'out' : y < 2.9 ? 'main' : z < -.6 && x < 1.5 ? 'hall' : x > 1.5 && z < 1.2 ? 'bath' : 'bed'; rooms.clear();
-    if (at === 'low') { add('low', 'shaft'); if (from || (z < -1.7 + .28 * x && (x > -.3 || z < -1.9))) add('main', 'hall', ...STREET); } // from the foot of the stairs, and from the door across from it, you see up them
-    else if (at === 'main') { add('main', 'hall', 'shaft', ...STREET); if (!from && x < -3 && z < -1.2) add('low'); if (!from && ajar('bed') && z < -1.8) add('bed'); }
-    else if (at === 'hall') { add('hall', 'main', 'shaft', ...STREET); if (ajar('bed')) add('bed'); if (ajar('bed') && ajar('bath')) add('bath'); }
-    else if (at === 'bed') { add('bed', ...STREET); if (ajar('bed')) add('hall', 'main', 'shaft'); if (ajar('bath')) add('bath'); }
-    else if (at === 'bath') { add('bath', ...STREET); if (ajar('bath')) add('bed'); if (ajar('bath') && ajar('bed')) add('hall', 'main', 'shaft'); }
-    else add('main', 'hall', 'bed', 'bath', ...STREET);
+    const { x, y, z } = eye, add = (...r) => { for (const q of r) rooms.add(q); }, at = from ? from.d.rooms[0] : y < -.5 ? 'low' : x < -4.6 || x > 4.6 || z < -3 || z > (x < -1.1 && y < 2.8 ? 6.9 : 4.1) || y > 5.8 ? 'out' : y < 2.9 ? 'main' : z < 0 && x < 1.5 ? 'hall' : x > 1.5 && z < 1.35 ? 'bath' : 'bed'; rooms.clear();
+    if (at === 'low') { add('low', 'shaft'); if (from || (z < -1.7 + .28 * x && (x > -.3 || z < -1.9))) add('main', 'hall', BACK, ...STREET); } // from the foot of the stairs, and from the door across from it, you see up them
+    else if (at === 'main') { add('main', 'hall', 'shaft', BACK, ...STREET); if (!from && x < -3 && z < -1.2) add('low'); if (!from && ajar('bed') && z < -1.8) add('bed'); }
+    else if (at === 'hall') { add('hall', 'main', 'shaft', BACK, ...STREET); if (ajar('bed')) add('bed'); if (ajar('bed') && ajar('bath')) add('bath'); }
+    else if (at === 'bed') { add('bed', ...STREET); if (ajar('bed')) add('hall', 'main', 'shaft', BACK); if (ajar('bath')) add('bath', BACK); }
+    else if (at === 'bath') { add('bath', BACK, ...STREET); if (ajar('bath')) add('bed'); if (ajar('bath') && ajar('bed')) add('hall', 'main', 'shaft'); }
+    else { add('main', 'hall', 'bed', 'bath', ...STREET); if (z < 4.1 || Math.abs(x) > 4.6 || y > 4) add(BACK); } // from in front of the house, it hides what is behind it
     return rooms;
   }
   const within = (p) => !p.rooms || p.rooms.some((r) => rooms.has(r));
