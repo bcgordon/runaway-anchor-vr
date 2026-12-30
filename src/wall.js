@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import Hls from 'hls.js/light';
 import { panel, picture, clock, INK } from './panel.js';
-import { plex, onPlex, signIn, cancel, signOut, wake, art, plain, fits, fileUrl, piecesUrl, stopPieces, stayPieces, report, seen } from './plex.js';
+import { plex, onPlex, signIn, cancel, signOut, wake, art, plain, fits, fileUrl, askPieces, stopPieces, stayPieces, report, seen } from './plex.js';
 import { library, mark, follows, name, under, done, code, spelled } from './library.js';
 import { FILM } from './house.js';
 
@@ -38,10 +38,10 @@ export function wall(place, { say, quietMusic, ask, along, cinema }) { // cinema
   // ---- playing it
   // now.meta: a friend's film, which your own Plex has as well
   // There are two ways to get one from Plex: the file itself, and pieces that Plex makes of it. `tried` is which of them wouldn't go, and `refused` the error that Plex gave, if it gave one.
-  const tried = new Set(); let refused = 0, since = 0, pinged = 0; const fresh = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`, whole = (m) => plain(m) && fits(m), other = (m) => { tried.add(pieces ? 'pieces' : 'file'); if (!tried.has('pieces')) return pieces = true; if (!tried.has('file') && plain(m)) { pieces = false; return true; } return false; };
-  const source = () => { hls?.destroy(); hls = null; begun = false; since = performance.now(); if (now.guest && !now.house && !now.meta) { el.removeAttribute('src'); hls = now.reel(el, fail); return; } const m = now.meta || now; if (now.house) { el.src = now.url; return; } if (!pieces) { el.src = fileUrl(m); return; } const url = piecesUrl(m, session); if (Hls.isSupported()) { hls = new Hls({ maxBufferLength: 40, ...(now.meta && { startPosition: now.when() + 2 }) }); hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) { refused = d.response?.code || refused; fail(); } }); hls.loadSource(url); hls.attachMedia(el); } else el.src = url; };
+  const tried = new Set(); let refused = 0, since = 0, pinged = 0, broke = false; const fresh = () => crypto.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`, whole = (m) => plain(m) && fits(m), other = (m) => { tried.add(pieces ? 'pieces' : 'file'); if (!tried.has('pieces')) return pieces = true; if (!tried.has('file') && plain(m)) { pieces = false; return true; } return false; };
+  const source = () => { hls?.destroy(); hls = null; begun = false; since = performance.now(); if (now.guest && !now.house && !now.meta) { el.removeAttribute('src'); hls = now.reel(el, fail); return; } const m = now.meta || now; if (now.house) { el.src = now.url; return; } if (!pieces) { el.src = fileUrl(m); return; } const f = now, s = session; el.removeAttribute('src'); askPieces(m, s).then((url) => { if (now !== f || session !== s) { stopPieces(s, m); return; } if (Hls.isSupported()) { hls = new Hls({ maxBufferLength: 40, ...(now.meta && { startPosition: now.when() + 2 }) }); hls.on(Hls.Events.ERROR, (_, d) => { if (d.fatal) { refused = d.response?.code || refused; fail(); } }); hls.loadSource(url); hls.attachMedia(el); } else el.src = url; go(); }, (e) => { if (now === f && session === s) { refused = e.status || refused; fail(); } }); };
   function play(m, still = false) { // still: the next episode, which stays silent if the one before it was
-    if (now) stop(false); now = m; trouble = ''; tried.clear(); refused = 0; pieces = !m.house && (m.meta ? !whole(m.meta) : !m.guest && !whole(m)); session = fresh(); resume = (m.viewOffset || 0) / 1000; told = 0; muted = still && muted; el.playbackRate = 1; if (!m.guest && !muted) quietMusic(); fit(); source(); film.visible = at.out !== false; go(); if (!m.guest) say(`Now showing: ${m.type === 'episode' ? `${m.grandparentTitle}: ` : ''}${m.title}.`); draw();
+    if (now) stop(false); now = m; trouble = ''; tried.clear(); refused = 0; broke = false; pieces = !m.house && (m.meta ? !whole(m.meta) : !m.guest && !whole(m)); session = fresh(); resume = (m.viewOffset || 0) / 1000; told = 0; muted = still && muted; el.playbackRate = 1; if (!m.guest && !muted) quietMusic(); fit(); source(); film.visible = at.out !== false; go(); if (!m.guest) say(`Now showing: ${m.type === 'episode' ? `${m.grandparentTitle}: ` : ''}${m.title}.`); draw();
     if (own() && m.type === 'episode') follows(m).then((n) => { if (now !== m) return; after = n; if (!bare) drawKeys(); tellIt(); }).catch(() => {});
   }
   const advance = () => { stir(); if (after) play(after, true); }, hold = () => { if (up) { up.at = Infinity; up.left = 0; drawKeys(); } }; // hold: the next episode waits until you press play
@@ -51,10 +51,14 @@ export function wall(place, { say, quietMusic, ask, along, cinema }) { // cinema
     if (!now) return; const m = now, again = (ms) => setTimeout(() => { if (now === m) { source(); go(); } }, ms);
     if (now.meta || own()) { const it = now.meta || now; if (pieces) stopPieces(session, it); if (own()) resume = el.currentTime || resume; if (other(it)) { session = fresh(); again(300); return; } if (now.meta) { now.meta = null; now.tries = 0; pieces = false; again(300); return; } } // after both ways, a friend's may still come from the friend
     else if (now.guest && !now.house && ++now.tries < 4) { again(1500); return; }
-    const why = now.why || refused; if (now.guest) now.no = why; trouble = now.house ? 'The sample can’t play in this window.' : !why ? 'This one won’t play here.' : now.guest ? `Plex wouldn’t play this for you as well (error ${why}). It may be set to only so many at once.` : `Plex wouldn’t play this one (error ${why}).`; film.visible = false; draw();
+    const why = now.why || refused; if (now.guest) now.no = why; broke = true; trouble = 'This one won’t play here.'; wording(why); film.visible = false; draw();
+  }
+  let why = 0; function wording(w = why) { // what to say about it. For a friend's that may change, once you have signed in
+    why = w; if (!broke) return; const who = now.who === 'Your friend' ? 'your friend' : now.who; trouble = now.house ? 'The sample can’t play in this window.' : !now.guest ? (w ? `Plex wouldn’t play this one (error ${w}).` : 'This one won’t play here.')
+      : plex.status !== 'in' ? `Sign in to Plex to watch this with ${who}.` : now.at === 'none' ? `This is on ${who === 'your friend' ? 'your friend’s' : `${who}’s`} Plex, and your sign-in can’t get to it. Ask them to share it with you.` : !now.at ? 'Looking for it on Plex…' : w ? `Plex wouldn’t play this for you as well (error ${w}).` : 'This one won’t play here.';
   }
   const skip = (s) => { stir(); if (now?.guest) { ask(s < 0 ? 'back' : 'ahead'); return; } if (up && s > 0) { advance(); return; } if (isFinite(el.duration)) { el.currentTime = Math.max(0, Math.min(el.duration - 1, el.currentTime + s)); if (up) { up = null; go(); draw(); } else drawKeys(); } };
-  const toggle = () => { stir(); if (now?.guest && !trouble) { ask(el.paused ? 'play' : 'pause'); return; } if (up) { advance(); return; } trouble = ''; if (el.paused) go(); else el.pause(); };
+  const toggle = () => { stir(); if (now?.guest && !trouble) { ask(el.paused ? 'play' : 'pause'); return; } if (up) { advance(); return; } if (broke) { const m = now; m.why = 0; m.tries = 0; delete m.no; play(m, true); return; } trouble = ''; if (el.paused) go(); else el.pause(); };
   function sound(yes) { stir(); muted = !yes; if (yes) quietMusic(); drawKeys(); tellIt(); }
   el.addEventListener('loadedmetadata', () => { if (resume > 30 && resume < el.duration - 30) el.currentTime = resume; resume = 0; fit(); drawKeys(); });
   el.addEventListener('error', () => { if (now && el.getAttribute('src')) fail(); });
@@ -72,11 +76,11 @@ export function wall(place, { say, quietMusic, ask, along, cinema }) { // cinema
     keys.done();
   }
   function draw() {
-    tellIt(); drawKeys(); if (on === 'menu') { menu.material.map = drinks.map; menu.userData.kind = 'menu'; menu.userData.rows = drinks.rows; film.visible = false; return; }
-    if (menu.material.map !== ui.map) { menu.material.map = ui.map; menu.material.needsUpdate = true; } menu.userData.kind = 'panel'; menu.userData.rows = ui.rows; film.visible = !!now && !up && !trouble.includes('play ') && at.out !== false; const { W, H } = ui;
+    if (now) wording(); tellIt(); drawKeys(); if (on === 'menu') { menu.material.map = drinks.map; menu.userData.kind = 'menu'; menu.userData.rows = drinks.rows; film.visible = false; return; }
+    if (menu.material.map !== ui.map) { menu.material.map = ui.map; menu.material.needsUpdate = true; } menu.userData.kind = 'panel'; menu.userData.rows = ui.rows; film.visible = !!now && !up && !trouble && at.out !== false; const { W, H } = ui;
     if (up) { ui.clear('#000'); fitted(drawNext); ui.done(); return; }
     if (now) {
-      ui.clear('#000'); ui.zone(0, 0, W, H, toggle, { plain: true }); if (trouble) ui.text(trouble, W / 2, H * .567, { size: 90, align: 'center' }); // the film is in the middle, with the title over it and the buttons under it
+      const door = broke && now.guest && !now.house && plex.status !== 'in'; ui.clear('#000'); if (door) fitted(drawJoin); else ui.zone(0, 0, W, H, toggle, { plain: true }); if (trouble && !door) ui.lines(trouble, W / 2, H * .5, 2200, { size: 90, align: 'center' }); // the film is in the middle, with the title over it and the buttons under it
       ui.text(now.type === 'episode' ? `${now.grandparentTitle}: ${now.title}` : now.title, 60, 130, { size: 92, weight: 900, max: W - 120 }); ui.text(now.guest ? `From ${now.who === 'Your friend' ? 'your friend' : now.who}` : now.house ? 'A sample made for this screen' : [now.type === 'episode' ? spelled(now) : now.year, now.duration && `${Math.round(now.duration / 60000)} min`].filter(Boolean).join(', '), 60, 215, { size: 60, weight: 400, color: INK.soft });
       ui.done(); return;
     }
@@ -113,6 +117,12 @@ export function wall(place, { say, quietMusic, ask, along, cinema }) { // cinema
     const { W } = ui, m = after; ui.text('Next episode', W / 2, 250, { size: 80, weight: 900, align: 'center', color: INK.gold }); poster(m, m.thumb || m.grandparentThumb, W / 2 - 530, 330, 1060, 600, () => { if (up) draw(); });
     ui.text(`${m.grandparentTitle}: ${m.title}`, W / 2, 1070, { size: 92, weight: 900, align: 'center', max: W - 200 }); ui.text(spelled(m), W / 2, 1160, { size: 60, weight: 400, align: 'center', color: INK.soft }); ui.button('Play it now', W / 2 - 630, 1270, 610, 190, advance, { size: 84, on: true }); ui.button('Stop here', W / 2 + 20, 1270, 610, 190, () => stop(), { size: 84 });
   }
+  function drawJoin() { // a friend's film that can't come from them. Signed in, you get it from the Plex itself, and it begins by itself
+    const { W } = ui; ui.lines(trouble, W / 2, 560, 2300, { size: 96, weight: 700, align: 'center' });
+    if (plex.status === 'code') { ui.lines('On your phone or computer, go to plex.tv/link and type:', W / 2, 740, 2400, { size: 76, align: 'center' }); ui.box(650, 830, 1300, 400, INK.lift, 40); ui.text(plex.code.toUpperCase().split('').join(' '), W / 2, 1125, { size: 260, weight: 900, color: INK.gold, align: 'center' }); ui.button('Cancel', W / 2 - 230, 1300, 460, 150, cancel, { size: 72 }); return; }
+    if (plex.status !== 'out') { ui.text(plex.status === 'asking' ? 'Asking Plex for a code…' : 'Finding your Plex server…', W / 2, 900, { size: 84, align: 'center', color: INK.soft }); return; }
+    ui.button('Sign in to Plex', W / 2 - 590, 760, 1180, 260, signIn, { size: 110, on: true }); ui.lines(plex.note || 'You get a short code to type on your phone. The sign-in stays on this device.', W / 2, 1160, 2300, { size: 64, align: 'center', color: plex.note ? INK.gold : INK.soft });
+  }
   function drawDoor() { // before signing in
     const { W } = ui; ui.text('Videos', 90, 190, { size: 130, weight: 900, color: INK.gold });
     ui.lines('Your own movies and shows, from the same Plex that myStereo uses.', 90, 300, 2400, { size: 74 });
@@ -135,7 +145,7 @@ export function wall(place, { say, quietMusic, ask, along, cinema }) { // cinema
 
   let then = 0; draw();
   return {
-    el, turnTo, play, wear, begin, follow, cue, go, stop: () => stop(), redraw: drawKeys, get blocked() { return !!trouble; }, get film() { return film; }, get showing() { return now; }, get list() { return lib.list; }, get tabs() { return lib.tabs; }, get next() { return up && after; }, choose: lib.choose, get on() { return on; }, get muted() { return muted; }, get bare() { return bare && dusk === 1; },
+    el, turnTo, play, wear, begin, follow, cue, go, stop: () => stop(), redraw: drawKeys, refresh: draw, get blocked() { return !!trouble; }, get film() { return film; }, get showing() { return now; }, get list() { return lib.list; }, get tabs() { return lib.tabs; }, get next() { return up && after; }, choose: lib.choose, get on() { return on; }, get muted() { return muted; }, get bare() { return bare && dusk === 1; },
     hush() { hold(); if (now && !muted) { muted = true; drawKeys(); tellIt(); } },
     // for the bartender's screen
     toggle, skip, advance, sound, put(m) { if (on !== 'videos') { on = 'videos'; begin(); } play(m); }, get after() { return after; }, get trouble() { return trouble; }, onChange(f) { heard = f; }, // the music was turned on, so the picture carries on without sound

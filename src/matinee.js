@@ -1,5 +1,5 @@
 import Hls from 'hls.js/light';
-import { one, plex, sharedUrl, stopShared } from './plex.js'; import { FILM } from './house.js';
+import { one, plex, askShared, stopShared } from './plex.js'; import { FILM } from './house.js';
 
 // One film for the two of you. What either of you puts on the big screen, both see there, at the same moment. Whoever pressed play last has it.
 // If they can get to the Plex it is on as well (src/kin.js), the friend's own player gets it from there by itself, and only where you are in it goes along. Otherwise it comes from you.
@@ -16,7 +16,7 @@ export function matinee({ friends, wall, near, say, parcel, kin }) { // near: wh
   const number = (url) => { pages.set(++next, url); return `${HERE}${next}`; };
   const renumber = (text, base) => text.split(/\r?\n/).filter((l) => l && (!l.startsWith('#') || l.startsWith('#EXT'))).map((l) => (l.startsWith('#') ? l.replace(/URI="([^"]*)"/g, (_, u) => `URI="${number(new URL(u, base).href)}"`) : number(new URL(l, base).href))).join('\n'); // a playlist, with every address in it changed for a number
   async function fetchPiece(n) {
-    if (!mine || mine.m.house || !plex.server) throw new Error('no film'); let url = pages.get(n); if (n === 0) { if (mine.session) stopShared(mine.session); mine.session = `${Date.now()}-${mine.m.ratingKey}-friend`; url = sharedUrl(mine.m, mine.session); } if (!url) throw new Error('no such piece');
+    if (!mine || mine.m.house || !plex.server) throw new Error('no film'); let url = pages.get(n); if (n === 0) { if (mine.session) stopShared(mine.session); mine.session = `${Date.now()}-${mine.m.ratingKey}-friend`; url = await askShared(mine.m, mine.session); } if (!url) throw new Error('no such piece');
     const r = await fetch(url); if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status }); const b = await r.arrayBuffer(); if (b.byteLength > 7 && new TextDecoder().decode(b.slice(0, 7)) === '#EXTM3U') return new TextEncoder().encode(renumber(new TextDecoder().decode(b), r.url || url)).buffer; return b;
   }
   class Loader { // what the player gets its pieces with
@@ -43,7 +43,7 @@ export function matinee({ friends, wall, near, say, parcel, kin }) { // near: wh
     ask(what) { friends.send({ type: 'cue', do: what }); },
     heard(m) {
       if (m.type === 'piece') { if (parcel.open && Number.isInteger(m.n) && Number.isInteger(m.id)) parcel.hand(m.id, fetchPiece(m.n)); return; }
-      if (m.type === 'cue') { if (!mine) return; if (m.do === 'own') { if (mine.session) stopShared(mine.session); mine.session = ''; } else if (m.do === 'no') say(`${who()} can’t see it${num(m.why) ? `: Plex wouldn’t play it for them as well (error ${num(m.why)})` : ''}.`); else if (near()) wall.cue(m.do); return; } // own: they have it from the Plex itself now, and need no copy
+      if (m.type === 'cue') { if (!mine) return; if (m.do === 'own') { if (mine.session) stopShared(mine.session); mine.session = ''; } else if (m.do === 'no') say(kin.out ? `${who()} can’t see it yet. They have to sign in to Plex.` : `${who()} can’t see it${num(m.why) ? `: Plex wouldn’t play it for them as well (error ${num(m.why)})` : ''}.`); else if (near()) wall.cue(m.do); return; } // own: they have it from the Plex itself now, and need no copy
       const c = num(m.c), k = num(m.k); if (!k) { if (theirs && c >= turn) { if (shown) say(`${who()} stopped the film.`); theirs = null; if (left) { left = 0; wall.redraw(); } } return; } if (mine && (c < turn || (c === turn && friends.role === 'host'))) return; turn = Math.max(turn, c); const fresh = theirs?.k !== k; if (mine) { drop(); wall.stop(); }
       const house = m.house === true; theirs = { k, on: m.on === true, t: num(m.t, 1e5), d: num(m.d, 1e5), at: performance.now(), r: typeof m.r === 'string' && /^\d{1,12}$/.test(m.r) ? m.r : '', film: fresh ? { guest: true, when, house, url: house ? FILM.url : '', reel, tries: 0, tv: m.tv === true, who: who(), title: words(m.title) || 'A film', year: num(m.year, 3000) || '', duration: num(m.d, 1e5) * 1000 } : theirs.film };
     },
@@ -54,7 +54,8 @@ export function matinee({ friends, wall, near, say, parcel, kin }) { // near: wh
       if (mine && !own) { drop(); if (!theirs) friends.send({ type: 'film', c: turn, k: 0 }); }
       if (mine) { const s = { on: !el.paused, t: Math.round(el.currentTime * 100) / 100, d: Math.round(num(el.duration, 1e5)), r: kin.gives && !own.house, at: performance.now() }, was = mine.sent; if (!s.d || (was && was.on === s.on && was.d === s.d && was.r === s.r && Math.abs(was.t + (was.on ? (s.at - was.at) / 1000 : 0) - s.t) < DRIFT)) return; mine.sent = s; friends.send({ type: 'film', c: turn, k: mine.k, on: s.on, t: s.t, d: s.d, title: words(own.type === 'episode' ? `${own.grandparentTitle}: ${own.title}` : own.title), year: num(own.year, 3000), house: !!own.house, ...(own.type === 'episode' && { tv: true }), ...(s.r && { r: String(own.ratingKey) }) }); return; }
       const want = theirs && near() && left !== theirs.k ? theirs.k : 0; if (shown && shown === want && !now) { left = shown; shown = 0; wall.redraw(); return; } // you turned to something else
-      const f = theirs?.film; if (want && theirs.r && kin.gets && !f.house && !f.asking) { f.asking = true; one(kin.gets, theirs.r).then((m) => { f.meta = m?.Media ? m : null; if (f.meta && theirs?.film === f && shown === theirs.k) { friends.send({ type: 'cue', do: 'own' }); moved = 0; wall.follow(f); } }, () => { f.meta = null; }); } // you can get to the Plex it is on. If that turns out only while it is on, you change over
+      const f = theirs?.film; if (want && theirs.r && kin.gets && !f.house && !f.asking) { f.asking = true; one(kin.gets, theirs.r).then((m) => { f.meta = m?.Media ? m : null; f.absent = !f.meta; if (f.meta && theirs?.film === f && shown === theirs.k) { friends.send({ type: 'cue', do: 'own' }); moved = 0; wall.follow(f); } }, () => { f.meta = null; f.absent = true; }); } // you can get to the Plex it is on. If that turns out only while it is on, you change over
+      if (f) { const at = f.absent ? 'none' : kin.gets ? 'here' : kin.sure ? 'none' : ''; if (f.at !== at) { f.at = at; if (shown && wall.blocked) wall.refresh(); } } // at: whether it is on a Plex you can get to, once that is known
       if (want && want !== shown && f.asking && f.meta === undefined) return; if (want && f.no !== undefined && !f.told) { f.told = true; friends.send({ type: 'cue', do: 'no', why: f.no }); } // it won't play here at all, and they should know
       if (want !== shown) { shown = want; if (want) { left = 0; moved = 0; lead = .3; say(`${who()} put on ${theirs.film.title}.`); theirs.film.tries = 0; wall.follow(theirs.film); } else wall.follow(null); } if (!shown) return;
       if (el.readyState < 1) return; const to = when(), off = to - el.currentTime, t = performance.now(); // and then you keep in step
