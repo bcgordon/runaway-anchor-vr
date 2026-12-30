@@ -6,7 +6,7 @@ const R = 600, LOW = 4, HIGH = 62, W = 2048, H = 768, MILKY = new THREE.Vector3(
 const hues = ['#ffffff', '#dbe7ff', '#fff0dc', '#eef3ff', '#cddcff', '#ffe4c4'];
 
 // The clouds at sunset, each a heap of soft round puffs with a flat foot. Red: how thick. Green: how much of the light it gets, which is less underneath. over(x, y, z): whether there is one in that direction.
-function clouds(rnd) {
+export function clouds(rnd) {
   const [c, g] = canvas(W, H), all = []; g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
   const puff = (x, y, w, h, a, col) => { for (const dx of [-W, 0, W]) { if (x + dx + w < 0 || x + dx - w > W) continue; g.save(); g.translate(x + dx, y); g.scale(w, h); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, `rgba(${col},${a})`); q.addColorStop(.5, `rgba(${col},${a * .72})`); q.addColorStop(.8, `rgba(${col},${a * .2})`); q.addColorStop(1, `rgba(${col},0)`); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); } };
   const px = W / 360, py = H / (HIGH - LOW), heap = (az, el, long, tall) => { // all in degrees

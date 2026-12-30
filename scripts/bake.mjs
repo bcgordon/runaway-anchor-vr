@@ -12,7 +12,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import * as THREE from 'three';
 import { MeshBVH, SAH } from 'three-mesh-bvh';
 import { HONEY } from '../src/moods.js';
-import { PLACES } from '../src/places/index.js';
+import { PLACES as ISLAND } from '../src/places/index.js'; import { DREAM } from '../src/dream/places/index.js'; const PLACES = { ...ISLAND, ...DREAM }; // the dream house's places (src/dream) have their light worked out here too: then npm run dream -- <place> packs them
 const SCENE = process.argv[2];
 if (isMainThread && !PLACES[SCENE]) { console.log(`Which place? npm run bake -- ${Object.keys(PLACES).join(' | ')}`); process.exit(1); }
 const MOODS = Object.keys(PLACES[SCENE]().moods || {}), [MOOD, HOW] = MOODS.length ? process.argv.slice(3) : [undefined, process.argv[3]]; if (MOODS.length && !MOODS.includes(MOOD)) { console.log(`Which lighting? npm run bake -- ${SCENE} ${MOODS.join(' | ')}`); process.exit(1); }
@@ -44,7 +44,7 @@ if (isMainThread) {
   if (PLACE.sill && parts.floor) { const [x0, z0, x1, z1] = PLACE.sill, s = start.floor, e = s + parts.floor.pos.length / 3, at = (v, k) => pos[v * 3 + k]; for (let v = s; v < e; v++) if (at(v, 0) >= x0 && at(v, 0) <= x1 && at(v, 2) >= z0 && at(v, 2) <= z1) { let near = v, best = 9; for (let q = s; q < e; q++) { const d = Math.hypot(at(q, 0) - x0, at(q, 1) - at(v, 1), at(q, 2) - at(v, 2)); if (at(q, 0) < x0 && nor[q * 3 + 1] === nor[v * 3 + 1] && d < best) { best = d; near = q; } } for (let k = 0; k < K; k++) { lit[v * K + k] = lit[near * K + k]; c[v * K + k] = c[near * K + k]; } } }
   if (LAMPS) { saveLamps(lit, c); console.log(`${SCENE} ${MOOD || ''} lamps: ${WIRES.join(', ')}, ${((Date.now() - t0) / 1000).toFixed(0)}s`); process.exit(0); }
   const out = []; for (const name of names) { if (name === 'ghost') continue; const s = start[name], m = parts[name].pos.length / 3, u = new Uint8Array(m * 3); if (!gone(name)) for (let i = 0; i < m; i++) for (let k = 0; k < 3; k++) { const v = s + i, base = AVG[name.split(':').at(-1)] ? 1 : mix[v * 4 + k], e = mix[v * 4 + 3], L = lit[v * 3 + k] + c[v * 3 + k] + FILL[k]; u[i * 3 + k] = Math.round(255 * Math.pow(1 - Math.exp(-EXPOSURE * base * (L + e)), DEEP / 2.2)); } out.push(u); }
-  const file = (end) => new URL(`../src/light/${SCENE}${end}.bin`, import.meta.url); let all = Buffer.concat(out), end = `${PLAN === PLANS[0] ? '' : '-' + PLAN}${MOOD ? '@' + MOOD : ''}`;
+  const file = (end) => new URL(`${DREAM[SCENE] ? '../src/dream/light/' : '../src/light/'}${SCENE}${end}.bin`, import.meta.url); let all = Buffer.concat(out), end = `${PLAN === PLANS[0] ? '' : '-' + PLAN}${MOOD ? '@' + MOOD : ''}`;
   if (PLACE.near && PLAN !== PLANS[0]) { const only = MOOD ? '@' + MOOD : '', first = gunzipSync(readFileSync(file(only))); if (first.length !== all.length) throw new Error(`Bake ${PLANS[0]} first.`); all = all.map((v, i) => v - first[i]); end = '-near' + only; } // the two are the same but for a few metres, so only the difference is kept
   writeFileSync(file(end), gzipSync(all, { level: 9 })); console.log(`${SCENE} ${MOOD || ''} ${PLAN || ''}: ${NV} points, ${idxs.length / 3} triangles, ${((Date.now() - t0) / 1000).toFixed(0)}s`);
   // How much each lamp adds at each corner, before exposure, for src/lamps.js. A corner it hardly reaches is left out
