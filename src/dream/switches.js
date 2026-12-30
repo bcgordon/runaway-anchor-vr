@@ -32,10 +32,11 @@ export const PLATES = [
   { kind: 'pool', p: [1.57, 1.3, -3.2], ry: PI, rooms: ['pool'] },
 ];
 export const PLATE = { house: [.36, .27], pool: [.36, .36] };
+export const MAC = { x: -2.85, y: 1.115, z: 6.64, w: .74, h: .505 }; // the screen on the office desk
 export const SUN = [-.8, .52, .14], MOON = [.32, .82, -.47];
 // How much of each sort of light there is by morning and by night. All of it is worked out once at full strength (scripts/bake.mjs) and mixed when the house is packed (scripts/dream.mjs), so this can be changed without working it out again. self: what glows and isn't a lamp. fill: a little everywhere
 // INSIDE: what is in the rooms gets this much more of it, the way your eyes open up when you come in from the garden.
-export const INSIDE = { morning: 2.5, night: 1.25 };
+export const INSIDE = { morning: 2.5, night: 1.1 };
 export const MIXES = {
   morning: { sun: [1.08, 1, .84], sky: [1.12, 1.06, 1], self: [1, 1, 1], fill: [.085, .08, .07] },
   night: { moon: [.15, .2, .31], sky: [.024, .036, .064], self: [.62, .62, .66], fill: [.010, .012, .018] },

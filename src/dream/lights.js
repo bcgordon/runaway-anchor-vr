@@ -32,5 +32,5 @@ export function lighting({ home, say, reflect }) {
   function show(l) { halo.visible = !!l; if (l) { halo.position.copy(l.at); halo.scale.setScalar(l.r * 3.4); } }
   function tick() { if (!todo.size) return; const l = list(); let n = 0; for (const p of todo) { relight(p, l); todo.delete(p); if ((n += p.m.geometry.attributes.tint.count) > PER_FRAME) break; } }
   mood = kept.get() === 'night' ? 'night' : 'morning'; plan();
-  return { on, wires, all, any, toggle, to, tick, pointed, show, halo, group, tone, start: () => redo(null, true), get mood() { return mood; }, get busy() { return todo.size > 0; }, get changes() { return since; }, set night(f) { night = f; }, switches: (rooms) => boards.filter((q) => q.rooms.some((r) => rooms.has(r))).map((q) => q.m) };
+  return { on, wires, all, any, toggle, to, tick, pointed, show, halo, group, tone, start: () => redo(null, true), get mood() { return mood; }, get busy() { return todo.size > 0; }, get changes() { return since; }, set night(f) { night = f; }, go: (m) => night(m), switches: (rooms) => boards.filter((q) => q.rooms.some((r) => rooms.has(r))).map((q) => q.m) };
 }
