@@ -6,6 +6,7 @@ export const sm = THREE.MathUtils.smoothstep, lerp = THREE.MathUtils.lerp, PI = 
 // a smooth, cheap wobble for ground and rock
 export const wob = (x, z) => Math.sin(x * 1.3 + Math.sin(z * .9) * 1.2) * .5 + Math.sin(z * 1.7 + Math.sin(x * 1.1 + 2) * 1.4) * .35 + Math.sin(x * 3.1 + z * 2.3) * .15;
 import { DOORS, DW, DH } from '../doorways.js'; export { DOORS, DW, DH };
+import { critters } from './critters.js';
 export function kitbag() {
   const t = tools(), { b, rnd, pick, kit, RB, limb } = t;
   const mesh = (pos, idx, c, o = {}, up = 0, tone) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); if (up) { const N = g.attributes.normal, n = new THREE.Vector3(); for (let i = 0; i < N.count; i++) { n.fromBufferAttribute(N, i); if (n.y < 0) n.negate(); n.lerp(new THREE.Vector3(0, 1, 0), up).normalize(); N.setXYZ(i, n.x, n.y, n.z); } } if (tone) g.setAttribute('tone', new THREE.Float32BufferAttribute(tone, 1)); b.add(g, c, o); };
@@ -23,5 +24,6 @@ export function kitbag() {
   const bulbs = (A, B, sag, n, glows, { color = 0xffd79a, r = .035, power = .1 } = {}) => { const pt = (u) => A.clone().lerp(B, u).add(V(0, -sag * 4 * u * (1 - u), 0)); limb(Array.from({ length: 9 }, (_, i) => pt(i / 8)), .008, .008, 0x2b2624, {}, 24, 4); for (let i = 0; i < n; i++) { const q = pt((i + .5) / n); b.add(new THREE.SphereGeometry(r, 9, 7), color, { emit: 1.7, at: [q.x, q.y - r - .02, q.z] }); glows?.push([q.x, q.y - r - .02, q.z, r * 9, color]); if (power) b.lamp(q.x, q.y - .06, q.z, color, power, { spread: .05 }); } };
   // a stream: a ribbon along a line, for the water, with how far along it is in its texture
   const ribbon = (pts, wide, n = 80, m = 8) => { const cv = new THREE.CatmullRomCurve3(pts), pos = [], uv = [], idx = [], L = cv.getLength(); for (let i = 0; i <= n; i++) { const u = i / n, q = cv.getPointAt(u), d = cv.getTangentAt(u), S = V(d.z, 0, -d.x).normalize(), w = typeof wide === 'function' ? wide(u) : wide; for (let j = 0; j <= m; j++) { const v = j / m * 2 - 1; pos.push(q.x + S.x * v * w, q.y, q.z + S.z * v * w); uv.push(j / m, u * L); if (i < n && j < m) { const A = i * (m + 1) + j; idx.push(A, A + 1, A + m + 1, A + 1, A + m + 2, A + m + 1); } } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g; };
-  return { ...t, ribbon, mesh, leaf, blob, ground, frame, doorLeaf, lantern, bulbs };
+  const life = critters(b), sways = (name, at, ry, more, f) => { life.alive[name] = { kind: 'bob', at, ry, s: 1, parts: ['all'], pivots: [[0, 0, 0]], ...more }; b.within(`m_${name}.all`, f); }; // sways: what f puts in moves as one thing, about `at`
+  return { ...t, ...life, sways, ribbon, mesh, leaf, blob, ground, frame, doorLeaf, lantern, bulbs };
 }

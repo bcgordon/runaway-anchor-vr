@@ -43,23 +43,51 @@ const STENCIL = { stencilWrite: true, stencilFunc: THREE.EqualStencilFunc, stenc
 function three(o, defines = {}, extra = {}) { const make = (more, props) => Object.assign(new THREE.ShaderMaterial({ ...o, defines: { ...defines, ...more } }), extra, props); let a, b, c; return { get own() { return (a ??= make({}, {})); }, get thru() { return (b ??= make({}, STENCIL)); }, get clip() { return (c ??= make({ CLIP: 1, LOCAL: 1 }, STENCIL)); } }; }
 const CUT = '\n#ifdef CLIP\nif (dot(vL, clip.xyz) + clip.w < 0.) discard;\n#endif\n';
 
-export function surface(u, sur, net) {
-  const map = TEX[sur]?.(), k = SHINE[sur], defines = {}; if (map) defines.MAPPED = 1; if (net) Object.assign(defines, { NET: 1, LOCAL: 1 }); if (k) Object.assign(defines, { SHINY: 1, LOCAL: 1 });
-  return three({ side: TWO.includes(sur) ? THREE.DoubleSide : THREE.FrontSide, uniforms: { ...u, t: clock, map: { value: map || null }, noise: { value: noiseTex() }, net: { value: netTex() }, shine: { value: k || 0 } },
+export function surface(u, sur, net, bones = null) { // bones: for what moves by itself, a matrix for each of its parts. Leaves stir a little in the air
+  const map = TEX[sur]?.(), k = SHINE[sur], defines = {}; if (map) defines.MAPPED = 1; if (net) Object.assign(defines, { NET: 1, LOCAL: 1 }); if (k) Object.assign(defines, { SHINY: 1, LOCAL: 1 }); if (bones) defines.BONES = bones.length; else if (sur === 'leaf') defines.WIND = 1; if (u.spill) Object.assign(defines, { SPILL: 1, LOCAL: 1 });
+  return three({ side: TWO.includes(sur) ? THREE.DoubleSide : THREE.FrontSide, uniforms: { ...u, t: clock, map: { value: map || null }, noise: { value: noiseTex() }, net: { value: netTex() }, shine: { value: k || 0 }, ...(bones ? { bones: { value: bones } } : {}) },
     vertexShader: `attribute vec3 tint; varying vec3 vC; varying float vD; uniform float unit; uniform mat4 inv; varying vec2 vU; varying vec3 vL, vN, vE;
-void main() { vec4 p = modelViewMatrix * vec4(position, 1.); vC = pow(tint, vec3(2.2)); vD = length(p.xyz) / unit; gl_Position = projectionMatrix * p;
+#ifdef BONES
+attribute float bone; uniform mat4 bones[BONES];
+#endif
+#ifdef WIND
+uniform float t;
+#endif
+#ifdef SPILL
+uniform vec4 spill; uniform vec3 spillCol;
+#endif
+void main() { vec4 at = vec4(position, 1.);
+#ifdef BONES
+mat4 bent = bones[int(bone + .5)]; at = bent * at;
+#endif
+vec4 w = modelMatrix * at;
+#ifdef WIND
+{ vec3 q = (inv * w).xyz, d = vec3(sin(t * 1.1 + q.x * .9 + q.z * .6), .5 * sin(t * 1.7 + q.x * 1.7 + q.y), sin(t * .9 + q.z * 1.1 + q.y * .7)) * .014 * (.6 + .4 * sin(t * .37 + q.x * .21)); w.xyz += unit * unit * (d * mat3(inv)); }
+#endif
+vec4 p = viewMatrix * w; vC = pow(tint, vec3(2.2)); vD = length(p.xyz) / unit; gl_Position = projectionMatrix * p;
 #ifdef MAPPED
 vU = uv / 4096.;
 #endif
 #ifdef LOCAL
-vL = (inv * (modelMatrix * vec4(position, 1.))).xyz;
+vL = (inv * w).xyz;
 #endif
 #ifdef SHINY
-vN = normal; vE = vL - (inv * vec4(cameraPosition, 1.)).xyz;
+vN = normal;
+#ifdef BONES
+vN = mat3(bent) * vN;
+#endif
+vE = vL - (inv * vec4(cameraPosition, 1.)).xyz;
+#endif
+#ifdef SPILL
+{ vec3 d = vL - spill.xyz; vC *= 1. + spillCol * spill.w / (.35 + dot(d, d)); }
 #endif
 }`,
     fragmentShader: `varying vec3 vC; varying float vD; varying vec2 vU; varying vec3 vL, vN, vE; uniform sampler2D map; uniform samplerCube env; uniform float shine, dens; uniform vec3 fog, caCol; uniform vec4 clip, caAt; ${NOISE}
-void main() { ${CUT} vec3 c = vC;
+void main() { ${CUT}
+#ifdef BONES // whatever swings or flies past close to your face melts away for that moment
+if (vD < .42) { vec2 g = mod(gl_FragCoord.xy, 4.); if (fract(dot(floor(g), vec2(.5625, .3125)) + .03125) > smoothstep(.14, .42, vD)) discard; }
+#endif
+vec3 c = vC;
 #ifdef MAPPED
 c *= texture2D(map, vU).rgb;
 #endif
@@ -119,6 +147,8 @@ export function clouds(u, list) {
     fragmentShader: `${CLOUD} varying vec3 vE, vO, vS, vA; void main() { vec3 d = normalize(vE / vS); float b = -dot(vO, d); vec3 c = vO + d * b; float m = 1. - dot(c, c); if (m < .004) discard; vec3 h = vO + d * (b - sqrt(m)); float near = smoothstep(1.02, 1.6, length(vO)); vec4 k = cloud(vA + h * vS, h, normalize(vE), length(vE), sqrt(m)); gl_FragColor = vec4(k.rgb, k.a * near);${END}` });
   return { solid, soft };
 }
+// the soft shadow under an animal that walks about
+export function shadow(u) { return three({ ...SOFT, side: THREE.FrontSide, uniforms: { ...u, map: { value: glowTex() } }, vertexShader: 'uniform mat4 inv; varying vec2 vUv; varying vec3 vL; void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.); vL = (inv * w).xyz; gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: `uniform sampler2D map; uniform vec4 clip; varying vec2 vUv; varying vec3 vL; void main() { ${CUT} float d = length(vUv - .5) * 2.; gl_FragColor = vec4(.03, .025, .03, .42 * smoothstep(1., .15, d)); }` }); }
 export function rainbow(u, { p, r, ry }) { const m = new THREE.Mesh(new THREE.RingGeometry(r * .9, r * 1.06, 96, 1, 0, Math.PI)); m.position.set(...p); m.rotation.y = ry; m.renderOrder = 5; m.userData.of = three({ ...SOFT, blending: THREE.AdditiveBlending, uniforms: { ...u, r: { value: r } }, vertexShader: 'varying vec2 q; void main() { q = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float r; varying vec2 q; void main() { float u = (length(q) / r - .9) / .16; vec3 c = clamp(abs(fract(vec3(0., .667, .333) + (1. - u) * .78) * 6. - 3.) - 1., 0., 1.); gl_FragColor = vec4(c * sin(u * 3.1416) * .26 * smoothstep(0., r * .5, q.y), 1.); }' }); return m; }
 // ---- the drops hanging in the garden after rain, each a little lens
 export function drops(u, list) {

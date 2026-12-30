@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import * as shade from './shade.js';
+import * as shade from './shade.js'; import { living } from './alive.js';
 
 // One place of the dream house, out of its packed file (scripts/dream.mjs): what there is to see, cut into blocks, and what there is to stand on or bump into.
 const FILES = import.meta.glob('./packed/*.bin', { eager: true, query: '?url', import: 'default' });
@@ -7,7 +7,7 @@ export async function fetchPlace(name) { const r = await fetch(FILES[`./packed/$
 
 const box = new THREE.Box3(), a = new THREE.Vector3();
 export function unpack(name, file) {
-  const n = new DataView(file).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, n))), from = 4 + n + (4 - n % 4) % 4, get = (T, o, l) => new T(file, from + o, l), u = shade.own(name, head);
+  const n = new DataView(file).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(file, 4, n))), from = 4 + n + (4 - n % 4) % 4, get = (T, o, l) => new T(file, from + o, l), u = shade.own(name, head); if (name === 'home') Object.assign(u, { spill: { value: new THREE.Vector4(0, 0, 0, 0) }, spillCol: { value: new THREE.Vector3() } }); // spill: the light of another place, falling in through an open door (doors.js)
   const root = new THREE.Group(), solid = new THREE.Group(), clear = new THREE.Group(), pieces = []; root.name = name; root.matrixAutoUpdate = false; solid.matrixAutoUpdate = clear.matrixAutoUpdate = false; root.add(solid, clear); // solid: drawn first. clear: water, mist and light, drawn over it
   const mats = new Map(), mat = (sur, net) => { const k = `${sur}${net ? '~' : ''}`; if (!mats.has(k)) mats.set(k, shade.surface(u, sur, net)); return mats.get(k); };
   const add = (m, into, of, b = null) => { m.matrixAutoUpdate = false; m.updateMatrix(); into.add(m); const p = { m, of, box: b, mid: b?.getCenter(new THREE.Vector3()), r: b ? b.getSize(a).length() / 2 : Infinity, hide: false }; m.material = of.own; pieces.push(p); return p; };
@@ -22,6 +22,14 @@ export function unpack(name, file) {
     if (uvs !== undefined) { if (uf) { const U = get(Float32Array, uvs, v * 2), out = new Float32Array(v * 2); for (let q = 0; q < 2; q++) for (let j = 0; j < v; j++) out[j * 2 + q] = U[q * v + j]; g.setAttribute('uv', new THREE.BufferAttribute(out, 2)); } else { const U = get(Uint16Array, uvs, v * 2), out = new Uint16Array(v * 2); for (let q = 0; q < 2; q++) for (let j = 0, s = 0; j < v; j++) out[j * 2 + q] = s = (s + U[q * v + j]) & 65535; g.setAttribute('uv', new THREE.BufferAttribute(out, 2)); } }
     m.name = k; add(m, solid, mat(sur, pre !== 'yard' && reached(b)), b);
   }
+  // what moves by itself, or is moved: see alive.js. The leaves of the doors are kept apart, because they are there even when the house isn't drawn
+  const life = living(head.alive), leaves = new THREE.Group(); leaves.name = `${name}, doors`; leaves.matrixAutoUpdate = false; leaves.visible = false;
+  for (const { rig, sur, v, i, p, c, b, x, u: uvs, n: ns } of head.loose || []) {
+    const r = life.get(rig), g = new THREE.BufferGeometry(), C = get(Uint8Array, c, v * 3), tint = new Uint8Array(v * 4); for (let j = 0; j < v; j++) for (let q = 0; q < 3; q++) tint[j * 4 + q] = C[j * 3 + q]; g.setAttribute('position', new THREE.BufferAttribute(get(Float32Array, p, v * 3).slice(), 3)); g.setAttribute('tint', new THREE.BufferAttribute(tint, 4, true)); g.setAttribute('bone', new THREE.BufferAttribute(get(Uint8Array, b, v).slice(), 1)); g.setIndex(new THREE.BufferAttribute(get(Uint16Array, x, i).slice(), 1));
+    if (uvs !== undefined) g.setAttribute('uv', new THREE.BufferAttribute(get(Float32Array, uvs, v * 2).slice(), 2)); if (ns !== undefined) { const N = get(Int8Array, ns, v * 3), nor = new Int8Array(v * 4); for (let j = 0; j < v; j++) for (let q = 0; q < 3; q++) nor[j * 4 + q] = N[j * 3 + q]; g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); }
+    g.boundingSphere = new THREE.Sphere(r.center, r.r); const m = new THREE.Mesh(g); m.name = `${rig}:${sur}`; const q = add(m, r.moves ? solid : leaves, shade.surface(u, sur, false, r.bones)); q.rig = r; q.mid = r.center; q.r = r.r; (r.pieces ||= []).push(q);
+  }
+  for (const r of life.list) if (r.a.shade) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)); m.name = `${r.name}, shadow`; m.renderOrder = -1; const p = add(m, clear, shade.shadow(u)); p.rig = r; p.mid = r.center; p.r = r.r; r.dark = m; }
   { const s = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24)); s.name = 'sky'; s.renderOrder = 10; s.frustumCulled = false; add(s, solid, shade.sky(name, u)); }
   for (const w of head.water) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(get(Float32Array, w.p, w.v * 3).slice(), 3)); g.setAttribute('uv', new THREE.BufferAttribute(get(Float32Array, w.u, w.v * 2).slice(), 2)); g.setIndex(new THREE.BufferAttribute(get(Uint16Array, w.x, w.i).slice(), 1)); g.computeBoundingBox(); g.computeBoundingSphere(); const m = new THREE.Mesh(g); m.name = w.kind; m.renderOrder = w.kind === 'curtain' ? 4 - (w.seed ? 1 : 0) : 2; add(m, clear, shade.water(u, w), g.boundingBox.clone()); }
   if (head.drips) for (const [x, z, y] of head.drips) { const g = new THREE.PlaneGeometry(.3, y + .5).translate(x, (y - .5) / 2, z); g.computeBoundingBox(); const m = new THREE.Mesh(g); m.renderOrder = 3; add(m, clear, shade.water(u, { kind: 'fall' }), g.boundingBox.clone()); }
@@ -35,15 +43,16 @@ export function unpack(name, file) {
 
   // ---- what is underfoot, and what is in the way (feel in scripts/dream.mjs)
   const { min: [x0, y0, z0], n: [nx, ny, nz], cell, m: [mx, mz], H } = head.air, bits = get(Uint8Array, head.air.bits, Math.ceil(nx * ny * nz / 8)), floor = get(Int16Array, head.air.floor, mx * mz), ok = get(Uint8Array, head.air.ok, mx * mz), top = get(Int16Array, head.air.top, mx * mz), at = (x, z) => { const i = Math.floor((x - x0) / H), k = Math.floor((z - z0) / H); return i < 0 || k < 0 || i >= mx || k >= mz ? -1 : i * mz + k; };
+
   const place = {
     name, head, root, solid, clear, pieces, u, tris: head.tris, lo: head.air.min, hi: [x0 + nx * cell, y0 + ny * cell, z0 + nz * cell],
-    floor: (x, z) => { const q = at(x, z), v = q < 0 ? -32768 : floor[q]; return v === -32768 ? null : v / 100; }, stands: (x, z) => { const q = at(x, z); return q >= 0 && ok[q] === 1; }, top: (x, z) => { const q = at(x, z), v = q < 0 ? -32768 : top[q]; return v === -32768 ? null : v / 100; },
+    floor: (x, z) => { const q = at(x, z), v = q < 0 ? -32768 : floor[q]; return v === -32768 ? null : v / 100; }, bar: null, stands: (x, z) => { const q = at(x, z); return q >= 0 && ok[q] === 1 && !place.bar?.(x, z); }, top: (x, z) => { const q = at(x, z), v = q < 0 ? -32768 : top[q]; return v === -32768 ? null : v / 100; },
     full: (x, y, z) => { const i = Math.floor((x - x0) / cell), j = Math.floor((y - y0) / cell), k = Math.floor((z - z0) / cell); if (i < 0 || j < 0 || k < 0 || i >= nx || j >= ny || k >= nz) return false; const q = (i * nz + k) * ny + j; return ((bits[q >> 3] >> (q & 7)) & 1) === 1; },
     near(x, z, far = .5, y = null) { let best = null, d = far; for (let i = -Math.ceil(far / H); i <= far / H; i++) for (let k = -Math.ceil(far / H); k <= far / H; k++) { const e = Math.hypot(i, k) * H; if (e < d && place.stands(x + i * H, z + k * H) && (y === null || Math.abs(place.floor(x + i * H, z + k * H) - y) < .7)) { d = e; best = [x + i * H, z + k * H]; } } return best; }, // the nearest spot to stand on
-    tick(t) { if (wheel) { wheel.rotation.x = -t * .5; wheel.updateMatrix(); wheel.matrixWorldNeedsUpdate = true; } },
+    life, leaves, tick(t, dt = 0, eye = a.set(0, 1.6, 0)) { life.tick(t, dt, eye); for (const r of life.list) if (r.dark) { r.dark.matrix.makeRotationY(r.ry).scale(a.set(r.a.shade[0], 1, r.a.shade[1])).setPosition(r.pos.x, r.floor ?? r.pos.y + .008, r.pos.z); r.dark.matrixWorldNeedsUpdate = true; } if (wheel) { wheel.rotation.x = -t * .5; wheel.updateMatrix(); wheel.matrixWorldNeedsUpdate = true; } },
     // how it is drawn: the place you are in ('own'), or one you see through a door ('thru'), with all that is on this side of the door cut away. cut: [x, y, z, w] in its own measures
-    role: null, dress(role, cut, unit = 1) { place.role = role; u.unit.value = unit; if (cut) u.clip.value.set(...cut); for (const p of pieces) { p.hide = false; let v = role === 'own' ? 'own' : 'thru'; if (cut && p.box) { const s = p.mid.x * cut[0] + p.mid.y * cut[1] + p.mid.z * cut[2] + cut[3], b = p.box.getSize(a), e = (Math.abs(b.x * cut[0]) + Math.abs(b.y * cut[1]) + Math.abs(b.z * cut[2])) / 2; if (s < -e) p.hide = true; else if (s < e) v = 'clip'; } p.m.material = p.of[v]; p.m.visible = !p.hide; } },
-    stand(matrix) { root.matrix.copy(matrix); root.matrixWorldNeedsUpdate = true; u.inv.value.copy(matrix).invert(); },
+    role: null, dress(role, cut, unit = 1) { place.role = role; u.unit.value = unit; if (cut) u.clip.value.set(...cut); for (const p of pieces) { p.hide = false; let v = role === 'own' ? 'own' : 'thru'; if (cut && p.box) { const s = p.mid.x * cut[0] + p.mid.y * cut[1] + p.mid.z * cut[2] + cut[3], b = p.box.getSize(a), e = (Math.abs(b.x * cut[0]) + Math.abs(b.y * cut[1]) + Math.abs(b.z * cut[2])) / 2; if (s < -e) p.hide = true; else if (s < e) v = 'clip'; } if (cut && p.rig) v = 'clip'; p.m.material = p.of[v]; p.m.visible = !p.hide; } },
+    stand(matrix) { for (const g of [root, leaves]) { g.matrix.copy(matrix); g.matrixWorldNeedsUpdate = true; } u.inv.value.copy(matrix).invert(); },
   }; return place;
 }
 function millWheel(r) { // it turns, so it is made apart
