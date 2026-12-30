@@ -65,22 +65,6 @@ export function critters(b, alive = {}) {
     [[-.2, .235, -.32, .25, .02, .017], [-.31, .25, -.42, .25, .0175, .0155], [-.41, .25, -.52, .25, .0155, .012]].forEach(([z0, y0, z1, y1, r0, r1], i) => p(`tail${i + 1}`, loft([[0, y0, z0 + .012, r0 * .8, r0 * .8], [0, y0 * .7 + y1 * .3, z0 + (z1 - z0) * .3, r0, r0], [0, y1, z1, r1, r1], [0, y1, z1 - .012, r1 * .6, r1 * .6]], { n: 10, m: 8 }), (x, y, z) => (i === 2 && z < -.48 ? W : stripe(z, 0, 95))));
   }
 
-  // ---- a snail, as big as a dog to somebody the size of a mouse
-  function snail(name, at, ry, s, more) {
-    const p = make(name, 'snail', at, ry, s, { foot: [0, 0, 0], head: [0, .1, .3], hornL: [-.045, .42, .66], hornR: [.045, .42, .66], shell: [0, .16, -.08] }, more), SK = C(0xcdb088), LO = C(0xb09068), speck = (x, y, z) => mix(SK, LO, .5 + .5 * Math.sin(x * 60 + Math.sin(z * 44) * 2) * Math.sin(z * 52 + y * 30));
-    p('foot', loft([[0, .03, -.82, .01, .006], [0, .045, -.7, .07, .035], [0, .06, -.45, .135, .06], [0, .08, -.1, .17, .085], [0, .09, .2, .155, .092], [0, .12, .4, .1, .09], [0, .15, .5, .03, .04]], { n: 18, m: 28 }), speck); p('head', loft([[0, .09, .26, .11, .08], [0, .15, .45, .105, .1], [0, .27, .59, .09, .09], [0, .37, .68, .088, .086], [0, .385, .76, .05, .055], [0, .38, .785, .01, .012]], { n: 16, m: 22 }), speck); pair(p, 'head', loft([[.045, .34, .74, .02, .02], [.075, .31, .82, .014, .014], [.08, .305, .835, .004, .004]], { n: 8, m: 6 }), SK);
-    for (const e of [-1, 1]) { const q = loft([[e * .045, .4, .66, .026, .026], [e * .075, .55, .7, .018, .018], [e * .1, .69, .745, .015, .015], [e * .104, .705, .75, .01, .01]], { n: 9, m: 12 }); p(e < 0 ? 'hornL' : 'hornR', q, SK); p(e < 0 ? 'hornL' : 'hornR', ball(.034, e * .105, .72, .755), 0x231d1a); p(e < 0 ? 'hornL' : 'hornR', ball(.009, e * .115, .735, .782, 1, 1, 1, 6), 0xffffff); }
-    const pts = [], n = 90; for (let i = 0; i <= n; i++) { const a = i / n * TAU * 2.4, r = .36 * (1 - i / n) ** .92 + .012; pts.push([.02 + .15 * (i / n), .5 + Math.sin(a - 1.4) * r, -.1 + Math.cos(a - 1.4) * r]); } for (const e of [1, -1]) { const g = loft(pts.map(([x, y, z], i) => { const r = .235 * (1 - i / n) ** .85 + .02; return [x * e, y, z, r * .8, r]; }), { n: 16, m: 120, side: X }); p('shell', g, (x, y, z) => { const a = Math.atan2(y - .5, z + .1), r = Math.hypot(y - .5, z + .1); return mix(C(0xe09a52), C(0x9a4e30), sm(Math.sin(a * 11 + r * 9), .1, .8) * .75 + .12 * Math.sin(r * 60)); }, 'plain'); }
-  }
-
-  // ---- a ladybird the size of a loaf
-  function ladybird(name, at, ry, s, more) {
-    const p = make(name, 'ladybird', at, ry, s, { body: [0, .05, 0], wingL: [-.012, .24, .15], wingR: [.012, .24, .15], fanL: [-.03, .2, .13], fanR: [.03, .2, .13], legsA: [0, .07, 0], legsB: [0, .07, 0] }, more), K = C(0x1c1716), R = C(0xd6382a);
-    p('body', ball(.2, 0, .1, -.02, .95, .52, 1.12, 20), K); p('body', ball(.13, 0, .12, .19, 1.05, .72, .75), K); p('body', ball(.075, 0, .1, .28, 1.05, .8, .8), K); pair(p, 'body', ball(.04, .085, .165, .225, .8, .7, .8), 0xf6efe2); pair(p, 'body', ball(.019, .052, .125, .325), 0xf6efe2); pair(p, 'body', loft([[.03, .13, .33, .007, .007], [.07, .19, .39, .006, .006], [.105, .19, .43, .011, .011], [.11, .19, .435, .003, .003]], { n: 6, m: 8 }), K);
-    for (const e of [-1, 1]) { const g = new THREE.SphereGeometry(.235, 36, 26, 0, PI, 0, PI * .56).rotateY(e > 0 ? PI / 2 : -PI / 2).scale(.94, .86, 1.12).translate(e * .003, .07, -.03); p(e < 0 ? 'wingL' : 'wingR', g, (x, y, z) => { let q = 0; for (const [a, c, r] of [[.0, .14, .042], [.12, .07, .036], [.075, -.05, .044], [.17, -.09, .036], [.07, -.18, .034]]) q = Math.max(q, 1 - sm(Math.hypot(Math.abs(x) - a, z + .03 - c), r - .006, r + .006)); return mix(R, K, q); }, 'leaf'); const f = loft([[0, 0, 0, .012, .003], [e * .16, 0, -.03, .075, .003], [e * .36, 0, -.07, .1, .003], [e * .5, 0, -.1, .06, .002], [e * .54, 0, -.11, .008, .001]], { side: Z, n: 8, m: 10 }).scale(.42, 1, 1).translate(e * .03, .2, .1); p(e < 0 ? 'fanL' : 'fanR', f, 0xcfc6b4); }
-    [[.13, 1], [0, -1], [-.13, 1]].forEach(([z, k]) => { for (const e of [-1, 1]) p(k * e > 0 ? 'legsA' : 'legsB', loft([[e * .12, .08, z, .017, .017], [e * .24, .1, z * 1.35, .014, .014], [e * .29, .015, z * 1.6, .011, .011], [e * .33, .008, z * 1.7, .006, .006]], { side: Z, n: 6, m: 9 }), K); });
-  }
-
   // ---- a kite, its tail and its line, which is tied to a rail at `tie`
   function kite(name, at, ry, tie) {
     const T = 6, parts = { kite: [0, 0, 0] }; for (let i = 1; i <= T; i++) parts[`tail${i}`] = [Math.sin(i - 1) * .02, -.62 - (i - 1) * .21, 0]; parts.line = [0, 0, 0]; const p = make(name, 'kite', at, ry, 1, parts, { tie, tails: T }), cols = [0xe8604a, 0xf0c060, 0x6fb0c4]; const lean = (g) => g.rotateX(-.4), tri = (q, c) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(q.flat(), 3)); g.setIndex([0, 1, 2]); lean(g).computeVertexNormals(); p('kite', g, c, 'leaf'); };
@@ -88,5 +72,5 @@ export function critters(b, alive = {}) {
     for (let i = 1; i <= T; i++) { const [x, y] = parts[`tail${i}`]; p(`tail${i}`, new THREE.CylinderGeometry(.006, .006, .215, 4).translate(x, y - .105, .02), 0xfaf4e6); for (const e of [-1, 1]) p(`tail${i}`, new THREE.ConeGeometry(.045, .1, 4).scale(1, 1, .25).rotateZ(e * PI / 2).translate(x + e * .05, y - .19, .02), cols[i % 3]); }
     const M = new THREE.Matrix4().compose(V(...at), new THREE.Quaternion().setFromAxisAngle(UP, ry), V(1, 1, 1)).invert(), A = V(...at), B = V(...tie), q = [0, .25, .5, .75, 1].map((u) => { const v = A.clone().lerp(B, u).add(V(0, -.5 * u * (1 - u) * 2, 0)).applyMatrix4(M); return [v.x, v.y, v.z, .004, .004]; }); p('line', loft(q, { n: 4, m: 16 }), 0xfaf4e6);
   }
-  return { alive, make, loft, ball, paint, toucan, macaw, gull, duck, cat, snail, ladybird, kite };
+  return { alive, make, loft, ball, paint, toucan, macaw, gull, duck, cat, kite };
 }
