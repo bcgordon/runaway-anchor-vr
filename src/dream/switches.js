@@ -19,9 +19,9 @@ export const LAMPS = {
   shelf: { label: 'The lamp on the shelf', at: [[-3.05, LOW + 1.67, -1.77, .24]], rooms: ['low'], day: true },
   chess: { label: 'The lamp over the chess table', at: [[1.55, LOW + 1.84, 1.3, .32]], rooms: ['low'], day: true },
   denwall: { label: 'The wall lamps', at: [[.9, LOW + 1.78, -2.89, .2], [2.49, LOW + 1.78, -.2, .2], [1.35, LOW + 1.78, 3.29, .2], [-2.75, LOW + 1.78, 3.29, .2]], rooms: ['low'], day: true },
-  porch: { label: 'The porch lantern', at: [[3.56, 1.88, 4.42, .25]], rooms: ['yard'] },
-  path: { label: 'The lanterns along the path', at: [], rooms: ['yard'] },
-  backporch: { label: 'The lantern at the back', at: [[1.57, 1.88, -3.3, .25]], rooms: ['pool'] },
+  porch: { gain: 5, label: 'The porch lantern', at: [[3.56, 1.88, 4.42, .25]], rooms: ['yard'] },
+  path: { gain: 2.2, label: 'The lanterns along the path', at: [], rooms: ['yard'] },
+  backporch: { gain: 5, label: 'The lantern at the back', at: [[1.57, 1.88, -3.3, .25]], rooms: ['pool'] },
   patio: { label: 'The patio lights', at: [], rooms: ['pool'] },
   pool: { label: 'The pool lights', at: [], rooms: ['pool'] },
   tub: { label: 'The hot tub', at: [[4.75, .1, -8.7, .17]], rooms: ['pool'], tub: true }, // its light goes with the bubbles
@@ -36,7 +36,7 @@ export const MAC = { x: -2.85, y: 1.115, z: 6.64, w: .74, h: .505 }; // the scre
 export const SUN = [-.8, .52, .14], MOON = [.32, .82, -.47];
 // How much of each sort of light there is by morning and by night. All of it is worked out once at full strength (scripts/bake.mjs) and mixed when the house is packed (scripts/dream.mjs), so this can be changed without working it out again. self: what glows and isn't a lamp. fill: a little everywhere
 // INSIDE: what is in the rooms gets this much more of it, the way your eyes open up when you come in from the garden.
-export const INSIDE = { morning: 2.5, night: 1.1 };
+export const INSIDE = { morning: 3.4, night: 1.1 };
 export const MIXES = {
   morning: { sun: [1.08, 1, .84], sky: [1.12, 1.06, 1], self: [1, 1, 1], fill: [.085, .08, .07] },
   night: { moon: [.15, .2, .31], sky: [.024, .036, .064], self: [.62, .62, .66], fill: [.010, .012, .018] },
