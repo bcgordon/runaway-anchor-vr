@@ -1,5 +1,5 @@
 import { THREE, V, C, K, PI, TAU, mix, hyp } from './parts.js';
-import { LOW } from './yard.js'; import { OUT } from './shell.js'; import { SUN } from '../switches.js';
+import { LOW } from './yard.js'; import { OUT } from './shell.js'; import { SCREEN, SUN } from '../switches.js';
 // Behind the house: a covered porch off the kitchen, a pool you can wade into by its steps, and a round jacuzzi that spills over into it. None of it makes a sound.
 export const DECK = { x0: -2.6, x1: 4.7, z0: -3.2, z1: -5.9 }, PAVE = { x0: -4.4, x1: 6.0, z0: -5.9, z1: -13.7, y: -.33 };
 export const POOL = { x0: -3.6, x1: 3.0, z0: -11.4, z1: -8, y: -.47, floor: -1.41 }, SPA = { x: 4.2, z: -9.7, r: 1, y: -.04, bench: -.42 };
@@ -47,7 +47,10 @@ export function back(t, { door, glows, chair, pot }) {
     for (const s of [-1, 1]) b.wire('tub', () => { b.add(new THREE.CircleGeometry(.06, 18).rotateY(-s * PI / 2), 0xdcfbff, { emit: 2, at: [SPA.x + s * .545, -.68, SPA.z] }); b.lamp(SPA.x + s * .3, -.62, SPA.z, 0x9cecff, .55, { spread: .1 }); });
     { const [x, , z] = [4.75, 0, -8.7]; b.add(new THREE.CylinderGeometry(.062, .066, .014, 22), K.brass, { mat: 'brass', at: [x, .06, z] }); b.add(new THREE.CylinderGeometry(.04, .046, .04, 18), K.brass, { mat: 'brass', at: [x, .085, z] }); b.add(new THREE.BoxGeometry(.012, .008, .05), 0x2f6a72, { at: [x, .107, z + .012] }); }
     // palms in tubs at the corners, and low green between
-    for (const [x, z, s] of [[-3.95, -6.6, 1.5], [5.5, -6.7, 1.35], [-3.9, -13.2, 1.6], [2.0, -13.2, 1.3], [5.5, -13.1, 1.6]]) { plant(x, P.y, z, s, { pot: pick([0x5f6f68, 0x8c5a42]) }); } for (const [x, z, c] of [[-3.35, -13.3, 0xc09a48], [2.75, -13.3, 0xb06a78], [5.6, -7.4, 0xd8d0be], [4.9, -13.3, 0x7f6a96]]) pot(x, P.y, z, .85, c, false, 'pool');
+    for (const [x, z, s] of [[-3.95, -6.6, 1.5], [5.5, -6.7, 1.35], [-3.9, -13.2, 1.6], [1.4, -13.25, 1.3], [6.6, -13.9, 1.6]]) { plant(x, P.y, z, s, { pot: pick([0x5f6f68, 0x8c5a42]) }); } for (const [x, z, c] of [[-3.35, -13.3, 0xc09a48], [2.75, -13.05, 0xb06a78], [5.6, -7.4, 0xd8d0be], [5.05, -13.05, 0x7f6a96]]) pot(x, P.y, z, .85, c, false, 'pool');
+    // the big screen for a film from the jacuzzi: a cloth in a wooden frame between two posts. What is on it is in src/dream/hifi.js
+    { const { x, y, z, k } = SCREEN, w = 2.24 * k, h = 1.26 * k, p = kit(x, 0, z, 0), T = 0x6e563c, top = y + h / 2; p(new THREE.PlaneGeometry(w + .02, h + .02, 16, 10), [0, y, 0], 0xe9e4d6, { ...soft, tex: 'plain' }); p(new THREE.BoxGeometry(w + .1, h + .1, .02, 8, 5, 1), [0, y, -.022], 0x4a3a28, WOOD);
+      for (const s of [-1, 1]) { p(RB(w + .2, .09, .06, .012, 2), [0, y + s * (h / 2 + .055), .0], T, WOOD); p(RB(.09, h + .02, .06, .012, 2), [s * (w / 2 + .055), y, .0], T, WOOD); p(RB(.11, top + .22 - P.y, .11, .014, 2), [s * (w / 2 + .15), (top + .22 + P.y) / 2, -.04], T, WOOD); p(RB(.17, .05, .17, .014, 1), [s * (w / 2 + .15), top + .235, -.04], T, WOOD); p(RB(.26, .1, .3, .02, 1), [s * (w / 2 + .15), P.y + .05, -.04], 0x8d8474, SB); limb([V(x + s * (w / 2 + .15), y + .3, z - .08), V(x + s * (w / 2 + .15), P.y, z - .85)], .035, .035, T, WOOD, 3, 6); } }
   });
   // what floats: a ring and a ball
   const Y = POOL.y, tint = (a) => C(Math.floor(a / TAU * 8 + 16) % 2 ? 0xe6dfd0 : 0xb05a40); sways('ring', [.9, Y, -10.5], .3, { r: .7, much: .8, rooms: ['pool'] }, () => { b.add(new THREE.TorusGeometry(.4, .14, 14, 96).rotateX(PI / 2), (x, y, z) => tint(Math.atan2(x - .9, z + 10.5)), { at: [.9, Y + .06, -10.5] }); });
