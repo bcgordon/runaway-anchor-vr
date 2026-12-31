@@ -1,7 +1,7 @@
 import { HIDDEN } from './worlds/bubble.js';
 
 // The rooms, for two. You see and hear each other whenever you are in the same place, and that place is then the same for both of you: its lighting, its doors, how the bar is set out, which bottle is open.
-// Whoever was there first has it the way it is. After that, what one of you changes, changes for the other. Music is shared too, in src/duet.js, films, in src/matinee.js, and what you pick up, in src/round.js. What one of you plays in the den the other can watch, in src/onlooker.js. What is on your other screens stays your own, and none of it is sent.
+// Whoever was there first has it the way it is. After that, what one of you changes, changes for the other. Music is shared too, in src/duet.js, films, in src/matinee.js, and what you pick up, in src/round.js. What one of you plays in the den the other can watch, in src/onlooker.js. Your Mac goes on the bar's big screen for others only if you press Share there, in src/meeting.js. What is on your other screens stays your own, and none of it is sent.
 const SPOTS = { island: 'on the island', landing: 'in the lobby', bar: 'in the bar', pit: 'in the listening room', office: 'in the office', dive: 'outside, in the sea', ride: 'on the way', burrow: 'on the way' };
 export const where = (p) => SPOTS[p] || (['berth', 'well', 'rec'].includes(p) || HIDDEN.includes(p) ? 'somewhere hidden' : 'in another room'); // the hidden places are never given away by name
 export const moving = (p) => p === 'ride' || p === 'burrow', same = (a, b) => a === b || (HIDDEN.includes(a) && HIDDEN.includes(b)); // the room behind the clock and what it turns into are one place

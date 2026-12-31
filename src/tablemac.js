@@ -5,7 +5,7 @@ import { LONG } from './layout.js';
 
 // Working at the captain's table. Sit at any of its nine chairs and there is a small brass plate in the table in front of you. Press it and a screen comes up over the table with your Mac on it: the same Mac as on the office computer (src/computer.js).
 // Get up and the screen goes; sit down at the table again and it is back, until you hide it, disconnect it or leave the bar. The window onto your real keyboard (src/desk.js) opens in the table in front of you.
-// All of it is only on this side. A friend at the table sees you sitting there, and no plate, screen or window. None of it is baked, so nothing here needs a bake.
+// To show it to others, put it on the big screen (src/meeting.js). All of it here is only on this side. A friend at the table sees you sitting there, and no plate, screen or window. None of it is baked, so nothing here needs a bake.
 const WIDE = 1.2, TALL = 10 / 16, BIG = 1.25, FAR = .865, FOOT = .87, TOP = .75; // the picture, in metres, with a Mac's own proportions, and how much bigger Bigger is. FAR: from the middle of your seat to the screen. FOOT: how high up it starts, just over the candles. TOP: of the table
 const PLATE = { w: .2, d: .056, far: .45 }, KEYS = { far: .355, y: TOP + .047 }, UP = .45; // where the plate lies and where the window opens, in metres from the middle of your seat. UP: how long the screen takes to come up, in seconds
 const soft = (t) => t * t * (3 - 2 * t);
