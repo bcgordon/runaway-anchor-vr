@@ -21,7 +21,7 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
   // conn: as a guest, your connection to the host. callers: as a host, everyone who has reached you, let in or not. since: when this status began
   // via: as a guest, the friend you are ringing. welcome: the friend who may come straight in, as you were ringing each other at the same moment. bells: a line to every friend, who may ring at any time
   let via = null, welcome = '', listening = false; const bells = new Map(), people = new Map(), callers = new Map(), no = new Set();
-  let role = '', status = 'idle', code = '', line = null, conn = null, mine = 0, count = 0, talk = 0, tries = 0, knock = null, note = '', muted = false, mic = null, micNote = '', since = 0, clock = 0, music = null, musicTo = [], picture = null, pictureTo = [], news = false, direct = '', fading = 0; const been = new Set(); // been: who has come on this invitation, so that nobody is met twice
+  let role = '', status = 'idle', code = '', line = null, conn = null, mine = 0, count = 0, talk = 0, tries = 0, knock = null, note = '', muted = false, mic = null, micNote = '', since = 0, clock = 0, music = null, musicTo = [], picture = null, pictureTo = [], news = false, direct = '', fading = 0, passing = 0; const been = new Set(); // been: who has come on this invitation, so that nobody is met twice
  
   const here = () => [...people.values()].filter((p) => p.here), first = () => here()[0] || null, tidyTo = (to) => (Array.isArray(to) ? to : [to]);
   const M = {
@@ -56,6 +56,7 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
     tick(dt, near) {
       const all = here(), heard = new Set(all.filter(near)); for (const p of all) { const t = p.wire?.mouth; if (t) t.enabled = !muted && (heard.has(p) || (role === 'guest' && p.no === 0 && [...heard].some((q) => q.no && !live(q)))); } // the last: the host has to pass it on to somebody
       if (role === 'guest') for (const p of all) if (p.no) voiceOf(p);
+      if (role === 'host' && (passing += dt) > .3) { passing = 0; relay(performance.now()); }
       clock += dt; if (clock < .05 || status !== 'here') return; clock = 0; const now = JSON.stringify({ ...pose(), m: muted || !mic ? 1 : 0 }); for (const p of all) move(p, now);
       if (role === 'guest') { const have = all.filter((p) => p.no && live(p)).map((p) => p.no).join(); if (have !== direct) { direct = have; say(conn, { type: 'links', have: have ? have.split(',').map(Number) : [] }); } }
     },
@@ -93,7 +94,7 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
   // A host lets go of callers who never proved they have the code, and of friends who have been lost for a while.
   function beat() {
     const now = performance.now();
-    if (role === 'host') { for (const c of [...callers.values()]) if (!c.proven && now - c.at > 30000) lose(c); for (const p of [...people.values()]) if (!p.wire && now - p.at > 90000) gone(p, `${called(p)} left.`); if (role && people.size) relay(now); else if (role) alone(); return; }
+    if (role === 'host') { for (const c of [...callers.values()]) if (!c.proven && now - c.at > 30000) lose(c); for (const p of [...people.values()]) if (!p.wire && now - p.at > 90000) gone(p, `${called(p)} left.`); if (role && !people.size) alone(); return; }
     if (role !== 'guest') return; if (conn?.proven) { if (status === 'here') for (const p of here()) if (p.no) reachOut(p, now); return; }
     if (!conn) reach(); else if (conn.answered) { if (now - conn.at > 30000) lose(conn); } else if (now - conn.at > 10000) { drop(conn); conn = null; listen(); if (via) reach(); } else if (conn.hello) line?.send(conn.hello, conn.cid);
     if (status === 'knocking' && now - since > (via && conn?.answered ? 4000 : 15000) && !note.startsWith('Can’t reach')) { const t = conn?.answered ? 'Found them. Connecting the two of you…' : via ? (note.includes('isn’t in the app') ? note : 'No answer yet. This keeps ringing.') : 'No answer yet. Check the code, and that the invitation is still open.'; if (note !== t) { note = t; changed(); } }
@@ -135,14 +136,14 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
     return c;
   }
   function came(c, e) { // sound or a picture has come in: their voice, their music, the game they are playing, or, from the host, the voice of another guest
-    const all = c.pc.getTransceivers(), i = all.indexOf(e.transceiver), other = c.more[e.transceiver.mid]; if (Number.isInteger(other)) { const p = people.get(other); if (p) { p.passed = { track: e.track, receiver: e.receiver }; voiceOf(p); } return; }
+    const all = c.pc.getTransceivers(), i = all.indexOf(e.transceiver), other = c.more[e.transceiver.mid]; if (Number.isInteger(other)) { (c.passed ||= new Map()).set(other, { track: e.track, receiver: e.receiver }); const p = people.get(other); if (p) voiceOf(p); return; }
     if (i === 0) c.speech = { track: e.track, receiver: e.receiver }; else if (e.track.kind === 'video') c.film_ = { track: e.track, receiver: e.receiver }; else c.tune = { track: e.track, receiver: e.receiver }; if (c.p?.here) greetTracks(c.p);
   }
   function greetTracks(p) { // hands on what has come in on somebody's line, once each
     const c = p.wire; if (!c) return; if (c.tune && !c.tune.on) { c.tune.on = true; heardLine(p, c.tune.track, c.tune.receiver); } if (c.film_ && !c.film_.on) { c.film_.on = true; sight(p, c.film_.track, c.film_.receiver); } voiceOf(p);
   }
   function voiceOf(p) { // straight from them if that works, and otherwise by way of the host
-    const from = (p.no && role === 'guest' && !live(p) && p.passed) || p.wire?.speech || p.passed; if (!from || p.voice === from.track) return; p.voice = from.track; speaks(p, from.track, from.receiver);
+    const by = (role === 'guest' && p.no && conn?.passed?.get(p.no)) || null, from = (!live(p) && by) || p.wire?.speech || by; if (!from || p.voice === from.track) return; p.voice = from.track; speaks(p, from.track, from.receiver);
   }
   const live = (p) => !!p.wire && p.wire.moves.readyState === 'open' && performance.now() - (p.wire.heard || 0) < STALE; // two guests: whether the line straight between them works at this moment
   function lose(c) { // it broke, or never worked
@@ -182,21 +183,21 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
   }
 
   // ---- as a host, passing on what the guests can't tell each other directly
-  let busy = null; // one change to a connection at a time
-  function relay(now) { // whose voice goes to whom by way of this page: for two who don't hear each other directly, while they are in the same place
-    for (const q of here()) { if (!q.can.includes('crowd')) continue; const c = q.wire; c.extra ||= new Map(); for (const p of here()) {
+  // For two who don't hear each other directly, while they are in the same place. Called a few times a second
+  function relay(now) {
+    for (const q of here()) { if (!q.can.includes('crowd')) continue; const c = q.wire; c.extra ||= new Map(); const more = []; for (const p of here()) {
       if (p === q) continue; const need = !q.sees.has(p.no) && now - Math.max(p.since, q.since) > GIVEN && p.last && q.last && within(p.last.p, q.last.p), want = (need && p.wire?.speech?.track) || null, t = c.extra.get(p.no);
-      if (t) { if (t.sender.track !== want) t.sender.replaceTrack(want).catch(() => {}); } else if (want && c.pc.signalingState === 'stable' && !busy) { const x = c.pc.addTransceiver(want, { direction: 'sendonly' }); c.extra.set(p.no, x); busy = c; again(c).catch((e) => { console.warn(e); busy = null; }); }
-    } }
+      if (t) { if (t.sender.track !== want) t.sender.replaceTrack(want).catch(() => {}); } else if (want) more.push([p.no, want]);
+    } if (more.length && !c.busy && c.pc.signalingState === 'stable') { for (const [n, want] of more) c.extra.set(n, c.pc.addTransceiver(want, { direction: 'sendonly' })); c.busy = true; again(c).catch((e) => { console.warn(e); c.busy = false; }); } }
   }
-  async function again(c) { // another voice on a line that is already in use
-    const giveUp = setTimeout(() => { if (busy === c) busy = null; }, 8000); await c.pc.setLocalDescription(stereo(await c.pc.createOffer())); say(c, { type: 'offer', sdp: c.pc.localDescription.sdp, more: Object.fromEntries([...c.extra].map(([n, t]) => [t.mid, n])) }); c.done = () => { clearTimeout(giveUp); busy = null; for (const t of c.extra.values()) most(t, VOICE); };
+  async function again(c) { // more voices on a line that is already in use
+    c.done = () => { c.busy = false; for (const t of c.extra.values()) most(t, VOICE); }; await c.pc.setLocalDescription(stereo(await c.pc.createOffer())); say(c, { type: 'offer', sdp: c.pc.localDescription.sdp, more: Object.fromEntries([...c.extra].map(([n, t]) => [t.mid, n])) });
   }
 
   // ---- as a guest, a line straight to each of the others. The one with the lower number makes the offer
   const post = (p, m) => spread({ type: 'link', ...m }, p.no);
   function wired(p, cid) {
-    const pc = new RTCPeerConnection({ ...ICE, bundlePolicy: 'max-bundle' }), c = { cid, pc, p, more: {}, at: performance.now(), proven: true, moves: pc.createDataChannel('moves', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 }) }; if (p.wire) drop(p.wire); p.wire = c; p.voice = p.passed ? p.voice : null;
+    const pc = new RTCPeerConnection({ ...ICE, bundlePolicy: 'max-bundle' }), c = { cid, pc, p, more: {}, at: performance.now(), proven: true, moves: pc.createDataChannel('moves', { negotiated: true, id: 1, ordered: false, maxRetransmits: 0 }) }; if (p.wire) drop(p.wire); p.wire = c; 
     c.moves.onmessage = (e) => { if (c.dead || !p.here) return; try { const l = whereabouts(JSON.parse(e.data)); if (l) { c.heard = performance.now(); p.last = l; } } catch { /* another comes in a moment */ } };
     c.moves.addEventListener('open', () => { p.dials = 0; greetTracks(p); feed(p); changed(); }); const broke = () => { if (c.dead) return; if (p.wire === c) p.wire = null; drop(c); p.at = performance.now(); }; c.moves.addEventListener('close', broke); pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') broke(); }; pc.ontrack = (e) => came(c, e); return c;
   }

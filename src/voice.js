@@ -19,7 +19,7 @@ function enter() {
 function leave(mine) { if (--mine.many) return; if (hall === mine) hall = null; if (mine.el) mine.el.srcObject = null; mine.trip?.close(); mine.ctx.close().catch(() => {}); }
 
 export function voice(track, receiver) {
-  const el = Object.assign(new Audio(), { srcObject: new MediaStream([track]), autoplay: true }); quiet(el); let around = null;
+  const el = Object.assign(new Audio(), { srcObject: new MediaStream([track]), autoplay: true }); quiet(el); let around = null, was = 0, came = 0; // was, came: the last bit of their voice that arrived, and when
   function placeAround() {
     const h = enter(), { ctx } = h, from = ctx.createMediaStreamSource(new MediaStream([track])), pan = new PannerNode(ctx, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 1.2, rolloffFactor: .8 }), vol = ctx.createGain(), aloud = () => vol.connect(ctx.destination); from.connect(pan).connect(vol).connect(h.end); if (h.straight) aloud(); else h.aloud.add(aloud); around = { h, from, pan, vol, aloud };
   }
@@ -32,7 +32,7 @@ export function voice(track, receiver) {
       const placed = !!around?.h.ready, d = Math.hypot(where.x - ears.p.x, where.y - ears.p.y, where.z - ears.p.z); el.volume = placed || !on ? 0 : 1.2 / Math.max(1.2, 1.2 + .5 * (d - 1.2)); if (el.paused) quiet(el); if (!placed) return;
       const { h, pan, vol } = around, { ctx } = h, L = ctx.listener, t = ctx.currentTime + .03, set = (o, k, v) => o[k].linearRampToValueAtTime(v, t), first = h.at !== ctx.currentTime; h.at = ctx.currentTime; vol.gain.value = on ? 1 : 0; for (const [k, a] of [['X', 'x'], ['Y', 'y'], ['Z', 'z']]) { set(pan, `position${k}`, where[a]); if (first) { set(L, `position${k}`, ears.p[a]); set(L, `forward${k}`, ears.ahead[a]); set(L, `up${k}`, ears.up[a]); } } // your ears are the same for all of them
     },
-    get loud() { const l = receiver.getSynchronizationSources?.()[0]?.audioLevel || 0; return l < .004 ? 0 : Math.min(1, l * 5); }, // how loud they are talking right now, for the mouth
+    get loud() { const s = receiver.getSynchronizationSources?.()[0], l = s?.audioLevel || 0, now = performance.now(); if (s && s.rtpTimestamp !== was) { was = s.rtpTimestamp; came = now; } if (now - came > 400) return 0; return l < .004 ? 0 : Math.min(1, l * 5); }, // how loud they are talking right now, for the mouth
     get around() { return !!around?.h.ready; }, el, close() { leaveRoom(); el.srcObject = null; },
   };
 }
