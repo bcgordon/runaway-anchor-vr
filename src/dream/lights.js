@@ -19,6 +19,9 @@ export function lighting({ home, say, reflect }) {
   const plan = () => { for (const w of wires) on[w] = mood === 'night' || !!LAMPS[w].day || w === 'tub'; };
   function to(next) { mood = next === 'night' ? 'night' : 'morning'; kept.set(mood); plan(); redo(null, true); reflect(); say(mood === 'night' ? 'Night. The lamps are on.' : 'Morning.'); }
   function toggle(w, yes = !on[w]) { if (!(w in on) || on[w] === yes) return; on[w] = yes; redo([wires.indexOf(w) + 2]); say(w === 'tub' ? `The hot tub is ${yes ? 'on' : 'off'}.` : w === 'fire' ? `The fire is ${yes ? 'lit' : 'out'}.` : `${LAMPS[w].label}: ${yes ? 'on' : 'off'}.`); }
+  function agree(next, lamps) { // the way it is for the friends who are with you: all of it at once, and without keeping it for next time
+    const turned = next !== mood, other = wires.filter((w) => w in lamps && on[w] !== lamps[w]); mood = next; for (const w of other) on[w] = lamps[w]; if (turned) { redo(null, true); reflect(); } else if (other.length) redo(other.map((w) => wires.indexOf(w) + 2));
+  }
   const lamps = wires.filter((w) => w !== 'tub'), any = () => lamps.some((w) => on[w]);
   function all(yes = !any()) { for (const w of lamps) on[w] = yes; redo(wires.map((_, i) => i + 2)); say(yes ? 'Every lamp is on.' : 'Every lamp is off.'); }
 
@@ -32,5 +35,5 @@ export function lighting({ home, say, reflect }) {
   function show(l) { halo.visible = !!l; if (l) { halo.position.copy(l.at); halo.scale.setScalar(l.r * 3.4); } }
   function tick() { if (!todo.size) return; const l = list(); let n = 0; for (const p of todo) { relight(p, l); todo.delete(p); if ((n += p.m.geometry.attributes.tint.count) > PER_FRAME) break; } }
   mood = kept.get() === 'night' ? 'night' : 'morning'; plan();
-  return { on, wires, all, any, toggle, to, tick, pointed, show, halo, group, tone, start: () => redo(null, true), get mood() { return mood; }, get busy() { return todo.size > 0; }, get changes() { return since; }, set night(f) { night = f; }, go: (m) => night(m), switches: (rooms) => boards.filter((q) => q.rooms.some((r) => rooms.has(r))).map((q) => q.m) };
+  return { on, wires, all, any, toggle, to, agree, tick, pointed, show, halo, group, tone, start: () => redo(null, true), get mood() { return mood; }, get busy() { return todo.size > 0; }, get changes() { return since; }, set night(f) { night = f; }, go: (m) => night(m), switches: (rooms) => boards.filter((q) => q.rooms.some((r) => rooms.has(r))).map((q) => q.m) };
 }
