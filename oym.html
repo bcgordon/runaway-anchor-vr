@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The OYM Room</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A round listening room with walls of vinyl, a sunken couch and the sea outside, for up to twenty people at once. Everybody hears the same music. Runs in a browser, and in virtual reality on a WebXR headset.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23191312'/%3E%3Ccircle cx='16' cy='16' r='10.5' fill='none' stroke='%23443530'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23c8442b'/%3E%3Ccircle cx='16' cy='16' r='1.4' fill='%23f0d396'/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="view"></div>
+<div id="bar">
+  <p id="tip">Drag to look. Click the floor to go there, a seat to sit down, or a record to play it. Arrow keys walk. Press M for the music.</p>
+  <button id="meet-open" aria-expanded="false" aria-controls="meet" hidden>Listen together</button>
+  <button id="tunes" hidden>Music</button>
+  <button id="lights" hidden>Lights</button>
+  <button id="enter" hidden>Enter VR</button>
+  <span id="novr" hidden>VR needs a headset browser.</span>
+</div>
+<section id="meet" aria-labelledby="meet-title" hidden>
+  <button id="meet-shut" aria-label="Close this card">✕</button>
+  <h2 id="meet-title" aria-live="polite">Listen together</h2>
+  <p id="meet-say" aria-live="polite"></p>
+  <label id="meet-who">Your name <input id="meet-name" maxlength="24" autocomplete="nickname"></label>
+  <button id="meet-look" class="plain" aria-expanded="false" aria-controls="look">How you look</button>
+  <div id="look" hidden></div>
+  <button id="meet-invite">Start a party</button>
+  <form id="meet-form">
+    <label id="meet-type">Got a code? <input id="meet-code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+    <button id="meet-join">Knock</button>
+  </form>
+  <div id="meet-keep">
+    <p>For a big party, let a computer hold it. It stays on when somebody takes their headset off, and has the faster internet connection.</p>
+    <button id="meet-hold" class="plain">Hold a party on this computer</button>
+  </div>
+  <div id="meet-out" hidden>
+    <input id="meet-link" readonly aria-label="The link to send">
+    <button id="meet-copy">Copy the link</button>
+    <p>Code: <strong id="meet-big"></strong></p>
+  </div>
+  <label id="meet-open-door" hidden><input type="checkbox" id="meet-all"> Let everyone in without asking</label>
+  <p id="meet-micnote"></p>
+  <div id="meet-do">
+    <button id="meet-in" hidden>Let them in</button>
+    <button id="meet-no" class="plain" hidden>Not now</button>
+    <button id="meet-mic" hidden>Turn on my microphone</button>
+    <button id="meet-mute" hidden>Mute me</button>
+    <button id="meet-leave" class="plain" hidden>Never mind</button>
+  </div>
+</section>
+<div id="status" role="status"></div>
+<div id="loading"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#191312"/><circle cx="16" cy="16" r="12.5" fill="none" stroke="#443530" stroke-width=".5"/><circle cx="16" cy="16" r="9.5" fill="none" stroke="#443530" stroke-width=".5"/><circle cx="16" cy="16" r="6" fill="#c8442b"/><circle cx="16" cy="16" r="1.2" fill="#f0d396"/></svg><span>Opening the room…</span></div>
+<script type="module" src="./src/oym/main.js"></script>
+</body>
+</html>

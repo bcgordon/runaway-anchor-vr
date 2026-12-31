@@ -1,0 +1,15 @@
+/* The OYM Room: the island app's page, in the red and walnut of the listening room */
+body { background: #1c110b; }
+#loading { background: #24110d; }
+#loading svg { width: 150px; height: auto; }
+#bar, #meet, #look .mirror { background: #3a1a14; }
+#meet .plain, #look span { background: #24110d; }
+#look span { border-color: #8a5a48; }
+button { color: #24110d; }
+#meet h2 { font: 900 26px/1.25 Lato, sans-serif; }
+#meet #meet-open-door { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; }
+#meet #meet-open-door input { width: 26px; min-height: 26px; flex: none; accent-color: #f0d396; }
+#meet-keep { margin: 4px 0 14px; padding-top: 14px; border-top: 2px solid #8a5a48; }
+#meet-keep p { margin: 0 0 10px; font-size: 16px; }
+#meet-keep button { width: 100%; }
+#meet #look input:checked + span { border-color: #f0d396; }
