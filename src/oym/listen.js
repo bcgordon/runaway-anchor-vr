@@ -1,4 +1,4 @@
-import { art, plex, tapeUrl } from '../plex.js'; import { picture, square } from '../panel.js'; import { canvas } from '../paint.js'; import { TUNES } from '../house.js'; import { tape } from '../tape.js'; import { ticker } from './party.js';
+import { art, mark, of, plex, tapeUrl } from '../plex.js'; import { picture, square } from '../panel.js'; import { canvas } from '../paint.js'; import { TUNES } from '../house.js'; import { tape } from '../tape.js'; import { ticker } from './party.js';
 
 // One music for the whole room. Whoever pressed play last has it, and it plays everywhere in step.
 // What goes round is which song it is and how far along, with the names and a small picture of the sleeve. The song itself goes to whoever holds the party once, and from there to everybody, ahead of time and in pieces, so each plays it from their own side (src/tape.js) and nothing on the way can make it stutter. Only the one who put it on needs a Plex: its address, the sign-in and the library are never sent.
@@ -72,18 +72,19 @@ export function listen({ party: P, music, say }) {
 
   // ---- everybody: what we put on ourselves
   function now() {
-    const m = music.song, h = TUNES.indexOf(m), a = m.house ? 0 : id(`album ${m.parentRatingKey || m.ratingKey}`), after = music.after, x = after && !after.house && !m.house ? id(after.ratingKey) : 0; give.clear(); if (!m.house) give.set(id(m.ratingKey), m); if (x) give.set(x, after);
-    return { on: music.playing, t: Math.round(music.time * 100) / 100, d: num(music.el.duration, 1e5), i: music.number - 1, n: music.queue.length, s: id(m.house ? m.url : m.ratingKey), title: words(m.title), ...(h >= 0 ? { tune: h, ...(music.from && { made: music.from.n }) } : { by: words(m.originalTitle || m.grandparentTitle), album: words(m.parentTitle), a, ...(x && { x }) }) };
+    const m = music.song, h = TUNES.indexOf(m), a = m.house ? 0 : id(`album ${mark(m, m.parentRatingKey || m.ratingKey)}`), after = music.after, x = after && !after.house && !m.house ? id(mark(after)) : 0; give.clear(); if (!m.house) give.set(id(mark(m)), m); if (x) give.set(x, after);
+    return { on: music.playing, t: Math.round(music.time * 100) / 100, d: num(music.el.duration, 1e5), i: music.number - 1, n: music.queue.length, s: id(m.house ? m.url : mark(m)), title: words(m.title), ...(h >= 0 ? { tune: h, ...(music.from && { made: music.from.n }) } : { by: words(m.originalTitle || m.grandparentTitle), album: words(m.parentTitle), a, ...(x && { x }) }) };
   }
-  function sleeve(m, s) { const thumb = m.parentThumb || m.thumb || m.grandparentThumb; if (!s.a || told === s.a || !thumb || !plex.server) return; const i = picture(art(thumb, PIC, PIC), () => {}); if (!i) return; told = s.a; try { const [c, g] = canvas(PIC, PIC); square(g, i, 0, 0, PIC); const pic = c.toDataURL('image/jpeg', .8); if (pic.length < MOST) word({ type: 'sleeve', a: s.a, pic }); } catch { /* a picture it may not read: then only the name */ } }
+  function sleeve(m, s) { const thumb = m.parentThumb || m.thumb || m.grandparentThumb; if (!s.a || told === s.a || !thumb || !plex.server) return; const i = picture(art(thumb, PIC, PIC, of(m)), () => {}); if (!i) return; told = s.a; try { const [c, g] = canvas(PIC, PIC); square(g, i, 0, 0, PIC); const pic = c.toDataURL('image/jpeg', .8); if (pic.length < MOST) word({ type: 'sleeve', a: s.a, pic }); } catch { /* a picture it may not read: then only the name */ } }
   const word = (m) => { if (P.host) told2(m, 0); else P.send(0, m); };
   function done() { mine = false; sent = null; told = 0; give.clear(); } function left() { far.stop(); done(); turn = 0; pics.clear(); album = 0; for (const o of out.splice(0)) o.off = true; if (music.guest) music.theirs(null); }
+  const hold = () => { if (!P.host || desk) return; start(); stop?.(); stop = ticker(pump); }; // you hold a party. It may be open a while before `begun`, if the browser is still asking about the microphone, and music that was on already is told of from the first moment
   return {
-    far, get mine() { return mine; }, get desk() { return desk; }, ask(what) { word({ type: 'turn', do: what }); }, told(m, no) { if (P.host) told2(m, no); else heard(m); },
-    begun() { if (P.host) { start(); stop?.(); stop = ticker(pump); } }, over() { stop?.(); stop = null; desk = null; waiting.clear(); line = null; left(); }, // you hold a party, or are in one; and then not any more
+    far, get mine() { return mine; }, get desk() { return desk; }, ask(what) { word({ type: 'turn', do: what }); }, told(m, no) { hold(); if (P.host) told2(m, no); else heard(m); },
+    begun: hold, over() { stop?.(); stop = null; desk = null; waiting.clear(); line = null; left(); }, // you hold a party, or are in one; and then not any more
     tick() { // every frame
       const g = music.guest; if (g) far.play({ key: g.key, s: g.s, r: '', server: null, house: g.house, next: g.x, on: g.on, to: music.time, level: music.level, parcel, coming: () => P.status === 'here' && P.goods?.readyState === 'connecting' }); else far.stop();
-      if (!P.in || P.keeper) return; if (!P.host && line !== P.goods) { line = P.goods; if (line) line.onmessage = bit; } if (!mine) { if (music.guest || !music.playing) return; mine = true; turn++; sent = null; } // you pressed play
+      if (!P.in) return; hold(); if (P.keeper) return; if (!P.host && line !== P.goods) { line = P.goods; if (line) line.onmessage = bit; } if (!mine) { if (music.guest || !music.playing) return; mine = true; turn++; sent = null; } // you pressed play
       if (music.waiting) return; const at = performance.now(), m = music.song; if (!m) { if (sent) { const { at: _, ...tell } = sent; word({ type: 'tune', c: turn, ...tell, on: false }); } done(); return; } // signed out of Plex
       const s = { ...now(), at }; if (sent && same(sent, s)) { if (at > late) { late = at + 250; sleeve(m, s); } return; } sent = s; const { at: _, ...tell } = s; word({ type: 'tune', c: turn, ...tell });
     },

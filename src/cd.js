@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clock, picture, square } from './panel.js';
 import { canvas, texture } from './paint.js';
 import { door } from './sounds.js';
+import { mark } from './plex.js';
 
 // The den's CD player, and the myStereo screen beside it. The same player and the same Plex sign-in as the other rooms, but started here it plays from here.
 // The drawer stands open and waits. Press play and it takes the disc in, and only then does the music start. Between songs it opens and shuts again, and for another album it comes out with another disc, which wears that album's cover.
@@ -16,7 +17,7 @@ export function cdPlayer(place, music, { over, still }) { // over: src/main.js's
   const { tray } = place.def, drawer = place.pieces.cd, [lc, lg] = canvas(384, 384), face = texture(lc), disc = new THREE.Mesh(new THREE.CircleGeometry(.0595, 48).rotateX(-Math.PI / 2).rotateY(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: face, transparent: true })), spot = new THREE.Vector3(...tray.p); place.group.add(disc); drawer.userData.whole = true;
   let out = 1, up = 0, loads = 0, wearing = '', state = 'open', mood = null; // out: 1 is all the way open. up: how far the disc is lifted out. state: open, shut (on its way in), read, or '' once it is in
   function drawn() { const x = (1 - out) * tray.far; drawer.position.x = x; disc.position.set(tray.p[0] + x, tray.p[1] + up * LIFT, tray.p[2]); disc.visible = out > .02; disc.material.opacity = 1 - up; }
-  const discOf = (m) => (!m || m.house ? 'house' : String(m.parentRatingKey || m.ratingKey)) + (m?.guest && m.parentThumb ? ' seen' : ''); // seen: a friend's sleeve comes a little after its name
+  const discOf = (m) => (!m || m.house ? 'house' : String(mark(m, m.parentRatingKey || m.ratingKey))) + (m?.guest && m.parentThumb ? ' seen' : ''); // seen: a friend's sleeve comes a little after its name
   function label(m) { // the printed side of a disc
     const g = lg, key = discOf(m), c = 192, round = (r) => { g.beginPath(); g.arc(c, c, r, 0, 7); }, mine = !m || m.house; wearing = key;
     const print = (i) => {
