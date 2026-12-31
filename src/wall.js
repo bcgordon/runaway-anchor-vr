@@ -5,14 +5,14 @@ import { plex, onPlex, signIn, cancel, signOut, wake, art, plain, fits, fileUrl,
 import { library, mark, follows, name, under, done, code, spelled } from './library.js';
 import { FILM } from './house.js';
 
-// The wall in the bar: the drinks menu, or videos from the visitor's own Plex, the same ones myStereo plays.
+// The wall in the bar: the drinks menu, or videos from the visitor's own Plex, the same ones myStereo plays, or the visitor's own Mac (src/meeting.js).
 // `menu` is the big picture on the wall, `strip` the row of buttons under it, `film` the moving picture that sits just in front.
 // The screen in the den (src/roll.js) shows the same thing on its own three. There is one player, and `wear` says which of the two it is on.
 // A screen as wide as a film (place.wide, in the dream house) has the same on it, one long row of posters at a time. Its height is given in the drawing's own units, next to 2600 across.
 // While a film plays, its title and the buttons go dark by themselves, so that only the film is left. Move a pointer on the screen and they are back.
 const REST = 4000, OUT = 700, IN = 180, SWAY = .035; // how long they stay after the last thing you did, and how long they take to go and to come back, in ms; and how far a hand that is only resting may sway, in radians
 const NEXT = 10000; // how long the card with the next episode is up before it starts, in ms
-export function wall(place, { say, quietMusic, ask, along, cinema }) { // cinema: turns the bar's lights down for a film, and up again after, for whoever sits in front of the screen. The dial is behind the bar. ask, along: for a film a friend has put on (src/matinee.js). It is shown here like any other, but it runs on their side
+export function wall(place, { say, quietMusic, ask, along, cinema, desk = () => null }) { // desk: your Mac on it (src/meeting.js), only on the wall in the bar. cinema: turns the bar's lights down for a film, and up again after, for whoever sits in front of the screen. The dial is behind the bar. ask, along: for a film a friend has put on (src/matinee.js). It is shown here like any other, but it runs on their side
   let { menu, strip, film } = place, left = 'menu'; const home = { menu, strip, film, close: place.close, closes: place.closes }, drinks = { map: menu.material.map, rows: menu.userData.rows }, { wide = 0 } = place, ui = panel(2600, wide ? Math.round(wide) : 1800, .75), keys = panel(2600, 191, .8), el = document.createElement('video');
   el.crossOrigin = 'anonymous'; el.playsInline = true; el.preload = 'auto'; const moving = new THREE.VideoTexture(el); moving.colorSpace = THREE.SRGBColorSpace; film.visible = false; let at = home; // at: the one of the two it is on. left: what the wall in the bar was showing when you went
   let on = 'menu', now = null, hls = null, session = '', pieces = false, resume = 0, told = 0, trouble = '', near = 1, muted = false; // now: the film being shown
@@ -67,17 +67,20 @@ export function wall(place, { say, quietMusic, ask, along, cinema }) { // cinema
 
   // ---- drawing
   function drawKeys() {
-    const dims = !!cinema && !at.close && on === 'videos'; keys.clear(now ? '#000' : INK.deep); if (at.close) keys.button(at.closes || 'Roll it up', 30, 22, 400, 147, at.close, { size: 70 }); else keys.button('Menu', 30, 22, dims ? 260 : 400, 147, () => turnTo('menu'), { on: on === 'menu', size: 76 }); keys.button('Videos', dims ? 310 : 460, 22, dims ? 290 : 400, 147, () => { if (now) stop(); turnTo('videos'); }, { on: on === 'videos', size: 76 });
+    const dims = !!cinema && !at.close && on !== 'menu', d = at === home && !now && desk()?.ready ? desk() : null, back = d?.other; keys.clear(now ? '#000' : INK.deep); if (at.close) keys.button(at.closes || 'Roll it up', 30, 22, 400, 147, at.close, { size: 70 }); else keys.button('Menu', 30, 22, dims ? 260 : 400, 147, () => turnTo('menu'), { on: on === 'menu', size: 76 }); keys.button('Videos', dims ? 310 : 460, 22, dims ? 290 : 400, 147, () => { if (now) stop(); turnTo('videos'); }, { on: on === 'videos', size: 76 });
     if (now) { keys.button('', 1000, 22, 200, 147, toggle, { icon: el.paused ? 'play' : 'pause' }); keys.button('Back 10', 1225, 22, 290, 147, () => skip(-10), { size: 62 }); keys.button('Ahead 30', 1540, 22, 310, 147, () => skip(30), { size: 62 }); if (after) keys.button('Next', 1875, 22, 170, 147, advance, { size: 56 });
       keys.button(muted ? 'Sound off' : 'Sound on', after ? 2065 : 1875, 22, after ? 290 : 330, 147, () => sound(muted), { size: after ? 56 : 62, on: !muted }); keys.text(up ? (up.left ? `in ${up.left}` : '') : clock(el.currentTime), 2560, 118, { size: after ? 56 : 68, align: 'right' }); }
-    else if (along?.()) keys.button('Watch along', 1000, 22, 520, 147, along(), { on: true, size: 76 });
-    else keys.text(on === 'menu' ? 'Point at a drink to order it' : plex.status === 'in' ? plex.server.name : '', 2560, 118, { size: 60, weight: 400, align: 'right', color: INK.soft, max: 1500 });
+    else if (on === 'mac') { keys.button('My Mac', 990, 22, 300, 147, d.press, { on: d.view === 'mine', size: 66 }); d.keys(keys, 1310); }
+    else { // what else there is to turn to, one after another
+      let x = dims ? 990 : 890; const add = (label, wide, go, o) => { keys.button(label, x, 22, wide, 147, go, { size: 66, ...o }); x += wide + 20; }; if (along?.()) add('Watch along', 440, along(), { on: true }); if (back) add(back.label, 620, back.go, { on: true }); if (d) add('My Mac', 300, d.press); if (!back) keys.text(on === 'menu' ? 'Point at a drink to order it' : plex.status === 'in' ? plex.server.name : '', 2560, 118, { size: 60, weight: 400, align: 'right', color: INK.soft, max: 2530 - x });
+    }
     if (dims) keys.button(cinema.on ? 'Lights up' : 'Lights down', 620, 22, 350, 147, () => { stir(); cinema.press(); }, { size: 54 });
     keys.done();
   }
   function draw() {
     if (now) wording(); tellIt(); drawKeys(); if (on === 'menu') { menu.material.map = drinks.map; menu.userData.kind = 'menu'; menu.userData.rows = drinks.rows; film.visible = false; return; }
     if (menu.material.map !== ui.map) { menu.material.map = ui.map; menu.material.needsUpdate = true; } menu.userData.kind = 'panel'; menu.userData.rows = ui.rows; film.visible = !!now && !up && !trouble && at.out !== false; const { W, H } = ui;
+    if (on === 'mac') { film.visible = false; desk().draw(ui); return; }
     if (up) { ui.clear('#000'); fitted(drawNext); ui.done(); return; }
     if (now) {
       const door = broke && now.guest && !now.house && plex.status !== 'in'; ui.clear('#000'); if (door) fitted(drawJoin); else ui.zone(0, 0, W, H, toggle, { plain: true }); if (trouble && !door) ui.lines(trouble, W / 2, H * .5, 2200, { size: 90, align: 'center' }); // the film is in the middle, with the title over it and the buttons under it
@@ -131,15 +134,16 @@ export function wall(place, { say, quietMusic, ask, along, cinema }) { // cinema
     ui.button('Sign in to Plex', 90, 480, 1180, 300, signIn, { size: 120, on: true }); ui.button('Play the sample', 1330, 480, 1180, 300, () => play(FILM), { size: 120 });
     ui.lines(plex.note || 'You get a short code to type on your phone. The sign-in stays on this device.', 90, 900, 1160, { size: 64, color: plex.note ? INK.gold : INK.soft }); ui.lines('A short film of the elevator ride down, to show the screen working without Plex.', 1330, 900, 1160, { size: 64, color: INK.soft });
   }
-  function turnTo(what) { if (on === what) return; on = what; if (what === 'menu') { if (now) stop(false); say('The menu.'); } else { say('Videos.'); begin(); return; } draw(); }
+  const quit = () => { if (on === 'mac') { desk().leave(); on = 'menu'; } }; // your Mac goes from the big screen, and nobody else sees it any more
+  function turnTo(what, still = false) { if (on === what) return; quit(); on = what; if (what === 'mac') { if (now) stop(false); desk().enter(); } else if (what === 'menu') { if (now) stop(false); if (!still) say('The menu.'); } else { say('Videos.'); begin(); return; } draw(); }
   const begin = () => { wake(); if (plex.status === 'in' && !lib.tabs.length) lib.open(); draw(); };
   function wear(to = home) { // to: the three in the den (`out` says whether that screen is down), or nothing for the wall here in the bar. A film goes with you, and waits until you press play
-    if (to === at) return; if (now && !el.paused) el.pause(); hold(); if (at === home) { left = on; menu.material.map = drinks.map; menu.userData.kind = 'menu'; menu.userData.rows = drinks.rows; } film.visible = false; bare = false; dusk = 0; shade().visible = false; if (overs.has(at)) over().visible = false; spots.length = 0;
+    if (to === at) return; quit(); if (now && !el.paused) el.pause(); hold(); if (at === home) { left = on; menu.material.map = drinks.map; menu.userData.kind = 'menu'; menu.userData.rows = drinks.rows; } film.visible = false; bare = false; dusk = 0; shade().visible = false; if (overs.has(at)) over().visible = false; spots.length = 0;
     at = to; ({ menu, strip, film } = to); on = to === home ? left : 'videos'; dress(); draw();
   }
 
   function follow(m) { // a friend's film, or nothing once it is over or you have gone
-    if (m) { if (!now?.guest) was = on; on = 'videos'; play(m); } else if (now?.guest) { stop(false); on = at === home ? was : 'videos'; if (on === 'videos') begin(); else draw(); }
+    if (m) { quit(); if (!now?.guest) was = on; on = 'videos'; play(m); } else if (now?.guest) { stop(false); on = at === home ? was : 'videos'; if (on === 'videos') begin(); else draw(); }
   }
   const cue = (what) => { if (!now || now.guest) return; if (what === 'play' && el.paused) toggle(); if (what === 'pause' && !el.paused) toggle(); if (what === 'back') skip(-10); if (what === 'ahead') skip(30); }; // they pressed a button on what is playing from here
 
@@ -148,8 +152,8 @@ export function wall(place, { say, quietMusic, ask, along, cinema }) { // cinema
     el, turnTo, play, wear, begin, follow, cue, go, stop: () => stop(), redraw: drawKeys, refresh: draw, get blocked() { return !!trouble; }, get film() { return film; }, get showing() { return now; }, get list() { return lib.list; }, get tabs() { return lib.tabs; }, get next() { return up && after; }, choose: lib.choose, get on() { return on; }, get muted() { return muted; }, get bare() { return bare && dusk === 1; },
     hush() { hold(); if (now && !muted) { muted = true; drawKeys(); tellIt(); } },
     // for the bartender's screen
-    toggle, skip, advance, sound, put(m) { if (on !== 'videos') { on = 'videos'; begin(); } play(m); }, get after() { return after; }, get trouble() { return trouble; }, onChange(f) { heard = f; }, // the music was turned on, so the picture carries on without sound
-    away() { if (now && !el.paused) el.pause(); hold(); },
+    toggle, skip, advance, sound, put(m) { if (on !== 'videos') { quit(); on = 'videos'; begin(); } play(m); }, get after() { return after; }, get trouble() { return trouble; }, onChange(f) { heard = f; }, // the music was turned on, so the picture carries on without sound
+    away() { if (now && !el.paused) el.pause(); hold(); if (on === 'mac') turnTo('menu', true); },
     point(list) { // where the pointers are, every frame. One that comes onto the screen, or moves on it, brings the buttons back; a hand that only rests there doesn't
       const t = performance.now(); list.forEach((f, i) => { const s = spots[i], o = f?.h.object; if (o !== menu && o !== strip) { if (s && t - s.t > 1500) spots[i] = null; return; } const p = f.h.point; if (!s || s.p.distanceTo(p) > f.h.distance * SWAY) { stir(); spots[i] = { p: p.clone(), t }; } else { s.p.lerp(p, Math.min(1, (t - s.t) / 3000)); s.t = t; } });
     },
