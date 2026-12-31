@@ -1,0 +1,14 @@
+{
+  "name": "runaway-anchor-introductions",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Introduces two browsers to each other for the Runaway Anchor VR rooms",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}
