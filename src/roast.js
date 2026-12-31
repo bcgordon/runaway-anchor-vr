@@ -66,7 +66,7 @@ export function roast(place, me, torches, bucket) {
   return { sticks, heat, tin, fire, LONG,
     flames: () => sticks.filter((s) => s.burning && s.out).map((s) => s.tip(V())), // what can light a rocket
     find: (id) => sticks.find((s) => s.t.id === id),
-    tick(dt, { mouth, theirs }) { // mouth: where yours is, and theirs, a friend's, if they are here
+    tick(dt, { mouth, theirs }) { // mouth: where yours is, and theirs, those of the friends who are here
       for (const s of sticks) {
         if (!s.out) continue; s.drift(dt); s.tip(tipAt); const torch = s.kind === 'torch', yours = s.mine || (s.t.loose ? s.propped : !s.t.theirs && s.t.far === null), h = heat(tipAt);
         if (s.was) s.speed += (Math.min(9, tipAt.distanceTo(s.was) / Math.max(dt, .004)) - s.speed) * Math.min(1, dt * 12); s.was = (s.was || V()).copy(tipAt); if (!s.t.loose) s.propped = false;
@@ -76,7 +76,7 @@ export function roast(place, me, torches, bucket) {
         if (s.burning) {
           const near = s.mine && tipAt.distanceTo(mouth) < BLOW, sand = (s.mine || !s.t.loose) && doused(tipAt); s.calm = near || (s.mine && s.speed > SHAKE) ? s.calm + dt : Math.max(0, s.calm - dt); // it takes a good shake, or half a second of blowing
           if (sand || ((s.calm > .45 || (torch ? s.lit > TORCH : s.k >= CHAR)) && h < IN)) { s.set({ burning: false }); s.calm = s.warm = 0; s.tell(true); me.pulse(s.t, .4, 60); if (torch && s.mine) me.say('It’s out.'); }
-        } else if (!torch && s.mine && !s.eaten && s.k > .02) { if (tipAt.distanceTo(mouth) < EAT || (theirs && tipAt.distanceTo(theirs) < EAT + .04)) eat(s); }
+        } else if (!torch && s.mine && !s.eaten && s.k > .02) { if (tipAt.distanceTo(mouth) < EAT || theirs.some((q) => tipAt.distanceTo(q) < EAT + .04)) eat(s); }
         else if (!torch && s.mine && s.eaten && tipAt.distanceTo(tin) < .13) { s.set({ k: 0, eaten: false }); s.tell(true); me.pulse(s.t, .3, 40); }
         s.tell();
       }

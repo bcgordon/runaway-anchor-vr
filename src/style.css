@@ -41,7 +41,9 @@ button:focus-visible, canvas:focus-visible { outline: 3px solid #fff; outline-of
 #look input:focus-visible + span { outline: 3px solid #fff; outline-offset: 4px; }
 #look .pair { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 #meet-invite { width: 100%; margin-bottom: 20px; }
-#meet-mates { margin-bottom: 20px; }
+#meet-mates, #meet-folk { margin-bottom: 20px; }
+#meet-folk div { display: flex; gap: 10px; margin-top: 10px; align-items: center; }
+#meet-folk span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #meet-mates div { display: flex; gap: 10px; margin-top: 10px; }
 #meet-mates div button:first-child { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 #meet-link { margin-bottom: 10px; }

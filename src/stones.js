@@ -39,7 +39,7 @@ export function stones(place, me) {
     v.multiplyScalar(HELP).clampLength(0, FASTEST); if (Math.hypot(v.x, v.z) > 3 && v.y < 3) v.y *= .4; things.loosen(s.t); start(s, s.t.g.position, v, true); return true;
   }
   const near = (p) => me.near(p);
-  function start(s, p, v, own) { const f = (n) => Math.round(n * 1e3) / 1e3; s.going = { p: V(...p.toArray().map(f)), v: V(...v.toArray().map(f)), n: 0, left: 0, sunk: 0, own }; if (own) me.send({ do: 'throw', id: s.t.id, at: s.going.p.toArray(), v: s.going.v.toArray() }); }
+  function start(s, p, v, own, who) { const f = (n) => Math.round(n * 1e3) / 1e3; s.going = { p: V(...p.toArray().map(f)), v: V(...v.toArray().map(f)), n: 0, left: 0, sunk: 0, own, who }; if (own) me.send({ do: 'throw', id: s.t.id, at: s.going.p.toArray(), v: s.going.v.toArray() }); }
   function step(s) { // a small step at a time, always the same size
     const f = s.going, { p, v } = f; if (f.over) { f.over += EVERY; if (f.sunk) p.y -= EVERY * .7; if (f.over > (f.sunk ? 1.1 : 2)) { things.goHome(s.t, true); return false; } return true; }
     v.y -= G * EVERY; p.addScaledVector(v, EVERY); const g = under(p.x, p.z, p.y);
@@ -49,7 +49,7 @@ export function stones(place, me) {
       else { f.over = 1e-3; f.sunk = 1; ring(p.x, p.z, .9); plop(near(p)); count(f); }
     } return true;
   }
-  function count(f) { if (f.own && f.n > mine()) best.set(String(f.n)); chalk(f.n, f.own ? 'That throw:' : `${me.friend()}:`); it.last = f.n; if (f.own) me.say(f.n ? `${f.n} ${f.n === 1 ? 'skip' : 'skips'}.` : 'Plop. Lower and flatter.'); }
+  function count(f) { if (f.own && f.n > mine()) best.set(String(f.n)); chalk(f.n, f.own ? 'That throw:' : `${f.who}:`); it.last = f.n; if (f.own) me.say(f.n ? `${f.n} ${f.n === 1 ? 'skip' : 'skips'}.` : 'Plop. Lower and flatter.'); }
 
   const it = { all, rings, last: null, best: mine, start, find: (id) => all.find((s) => s.t.id === id),
     tick(dt, time) {
@@ -57,7 +57,7 @@ export function stones(place, me) {
       for (const s of all) { if (s.t.far === null && things.held(s.t)) { const p = s.t.g.getWorldPosition(V()); s.was.push({ p, t: time }); while (s.was.length > 2 && time - s.was[0].t > .09) s.was.shift(); } else if (!s.t.loose) s.was = []; if (!s.going) continue; any = true; s.time = (s.time || 0) + dt; while (s.time >= EVERY && s.going) { s.time -= EVERY; if (!step(s)) break; } if (s.going) { s.t.g.position.copy(s.going.p); if (!s.going.over) s.t.g.rotation.set(0, s.t.g.rotation.y + dt * 22, 0); } }
       if (any) rings.until = time + 2; rings.visible = time < (rings.until || 0);
     },
-    heard(m) { const s = it.find(m.id); if (!s) return; things.loosen(s.t); s.t.g.position.fromArray(m.at); start(s, s.t.g.position, V(...m.v), false); },
+    heard(m, who) { const s = it.find(m.id); if (!s) return; things.loosen(s.t); s.t.g.position.fromArray(m.at); start(s, s.t.g.position, V(...m.v), false, who); },
     leave() { for (const s of all) if (s.t.loose) things.goHome(s.t, true); },
   };
   return it;
