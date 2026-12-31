@@ -47,8 +47,8 @@ export function party({ changed, came, went, dressed, ring: bell, entered, told,
 
   // ---- finding each other
   function listen() {
-    line?.close(); const here = line = ring(code, role, { heard: (m, reply) => { if (line === here) (role === 'host' ? knocked(m, reply) : answered(m)); }, state(s) {
-      if (line !== here) return; const lostIt = 'Can’t reach the service that introduces people. Trying again…'; if (s === 'off' && status !== 'here') { if (note !== lostIt) { note = lostIt; changed(); } } else if (s === 'on' && note === lostIt) { note = ''; changed(); }
+    line?.close(); const here = line = ring(code, role, { heard: (m, reply) => { if (line === here) (role === 'host' ? knocked(m, reply) : answered(m)); }, state(s, why) {
+      if (line !== here) return; const lostIt = `The service that introduces people ${why === 'full' ? 'is full just now' : 'can’t be reached'}. Trying again…`; if (s === 'off' && status !== 'here') { if (note !== lostIt) { note = lostIt; changed(); } } else if (s === 'on' && /^The service/.test(note)) { note = ''; changed(); }
       if (s === 'taken') { if (performance.now() - since < 70000 && kept.get().code === code && !inside.size) { setTimeout(() => { if (line === here && role === 'host') listen(); }, 5000); return; } end('This party is already open in another window.'); return; } // after a refresh, the service takes a moment to see that the old page has gone
       if (s === 'on' && role === 'guest' && !conn) reach(); if (s === 'away' && status === 'knocking' && !conn?.proven) { note = 'Nobody is holding a party with that code right now. This keeps knocking.'; changed(); }
     } });
@@ -57,7 +57,7 @@ export function party({ changed, came, went, dressed, ring: bell, entered, told,
     const now = performance.now(); if (role === 'host') { keep(); for (const l of [...links.values()]) if (!l.proven ? now - l.at > 30000 : now - l.heard > (l.no ? ASLEEP : 90000)) lose(l); return; }
     if (conn?.proven) { if (now - conn.heard > SILENT) lose(conn); return; } if (status === 'lost' && now - since > 120000) { end('Lost the party. You can knock again with the code.'); return; }
     if (!conn) reach(); else if (conn.answered) { if (now - conn.at > 30000) lose(conn); } else if (now - conn.at > 10000) { drop(conn); conn = null; listen(); } else if (conn.hello) line?.send(conn.hello, conn.cid);
-    if (status === 'knocking' && now - since > 15000 && !/^(Can’t|Nobody)/.test(note)) { const t = conn?.answered ? 'Found the party. Connecting…' : 'No answer yet. Check the code, and that the party is still open.'; if (note !== t) { note = t; changed(); } }
+    if (status === 'knocking' && now - since > 15000 && !/^(The service|Nobody)/.test(note)) { const t = conn?.answered ? 'Found the party. Connecting…' : 'No answer yet. Check the code, and that the party is still open.'; if (note !== t) { note = t; changed(); } }
   }
   // A connection, the same at both ends: one line for words, one for movements and voices, where what is lost is lost, and one for songs, which has to wait for the others.
   function connect(cid) {
