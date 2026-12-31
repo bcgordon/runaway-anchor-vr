@@ -37,8 +37,14 @@ export async function pair(look) {
   return { hands, pads, mat, dispose() { for (const m of pads) { m.removeFromParent(); m.geometry.dispose(); } for (const g of hands) { g.removeFromParent(); for (const m of g.children) m.geometry.dispose(); } mat.dispose(); } };
 }
 
-export async function person(look, env) {
-  const { kit, get, paints } = await open(look);
+// Every shape a look is made of, by name, and its paint: for a crowd, where each person is put into one shape (src/oym/crowd.js). `shift` is how far the mouth and the eyelids move.
+export async function pieces(look) {
+  const { kit, get, paints } = await open(look); return Object.entries(kit).filter(([k]) => k !== 'window' && !k.includes(' pad ')).map(([name, d]) => ({ name, geo: shape(get, d, paints), shift: d.move ? bytes(get(Uint8Array, d.move), d.n, 2) : null }));
+}
+
+// bare: only how they move, without the shapes
+export async function person(look, env, { bare = false } = {}) {
+  const { kit, get, paints } = bare ? { kit: {} } : await open(look);
   const group = new THREE.Group(), head = new THREE.Group(), chest = new THREE.Group(), hands = [new THREE.Group(), new THREE.Group()], move = { value: new THREE.Vector2() }, mats = [], own = []; group.name = `person ${look}`; group.add(head, chest, ...hands);
   const made = {}; for (const k of Object.keys(kit)) {
     if (k === 'window' || k.includes(' pad ')) continue; const [part, a, b] = k.split(' '), brass = (b || a) === 'brass', side = { right: 0, left: 1 }[part], { move: shift } = kit[k], g = shape(get, kit[k], paints); own.push(g); if (brass) g.computeVertexNormals();
@@ -67,5 +73,5 @@ export async function person(look, env) {
     mouth += (Math.min(1, loud) - mouth) * Math.min(1, dt * (loud > mouth ? 28 : 12)); blink -= dt; if (blink < -.16) blink = 2 + Math.random() * 4; move.value.set(mouth, asleep ? 1 : blink < 0 ? Math.sin(-blink / .16 * Math.PI) : 0);
     if (tone) { color.lerp(tone, fresh ? 1 : Math.min(1, dt * 3)); for (const x of mats) x.color.copy(color); } fresh = false;
   }
-  return { group, head, chest, hands, move, follow, env(e) { if (e) for (const x of mats) if (x.envMap) x.envMap = e; }, get mouth() { return mouth; }, dispose() { group.removeFromParent(); own.forEach((g) => g.dispose()); mats.forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); }); dark.material.dispose(); } };
+  return { group, head, chest, hands, move, dark, color, follow, env(e) { if (e) for (const x of mats) if (x.envMap) x.envMap = e; }, get mouth() { return mouth; }, dispose() { group.removeFromParent(); own.forEach((g) => g.dispose()); mats.forEach((x) => { if (x.map) x.map.dispose(); x.dispose(); }); dark.material.dispose(); } };
 }

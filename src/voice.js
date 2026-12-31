@@ -2,7 +2,7 @@
 // On a screen they are played the ordinary way, and only get quieter with distance: that is what lets the browser take them back out of a laptop's microphone, so nobody hears themselves.
 // In a headset they are placed around you. Browsers built on Chrome forget to cancel sound that has been placed like that, so it takes a short trip through a connection from this page to itself, after which it counts as an ordinary call again. All the voices make that trip together (`hall`), however many there are.
 const quiet = (el) => el.play().catch(() => {});
-async function roundTrip(stream) {
+export async function roundTrip(stream) {
   const a = new RTCPeerConnection(), b = new RTCPeerConnection(), out = new Promise((ok) => { b.ontrack = (e) => ok(new MediaStream([e.track])); }); a.onicecandidate = (e) => { if (e.candidate) b.addIceCandidate(e.candidate).catch(() => {}); }; b.onicecandidate = (e) => { if (e.candidate) a.addIceCandidate(e.candidate).catch(() => {}); };
   a.addTrack(stream.getAudioTracks()[0], stream); await a.setLocalDescription(); await b.setRemoteDescription(a.localDescription); const answer = await b.createAnswer(); answer.sdp = answer.sdp.replace(/(a=fmtp:\d+ .*useinbandfec=1)/g, '$1;stereo=1;sprop-stereo=1;maxaveragebitrate=96000'); await b.setLocalDescription(answer); await a.setRemoteDescription(answer);
   return { stream: await out, close() { a.close(); b.close(); } };
