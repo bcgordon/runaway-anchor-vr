@@ -29,7 +29,7 @@ const SKIN = once(() => { const l = table(); return { n: l.length, a: l.map((s) 
 export const TEX = { art: sheet, top_oym: once(() => playerTop('oym')) };
 export function fetchPictures() { sheet(); stack(); cutouts(); return (pictures = Promise.all(loaded)); }
 export const heavy = () => [sheet(), stack(), cutouts()];
-export const SHINE = { brass: .4, enamel: .1, gloss: .14, glass: .22, chrome: .3 };
+export const SHINE = { brass: .4, enamel: .1, gloss: .14, ebony: .045, glass: .22, chrome: .3 };
 const TWO = ['leaf', 'skin2', 'card'], SKINS = ['skin', 'skin2', 'leaf']; // seen from both sides
 const tile = (data, n, f) => { const t = new THREE.DataTexture(data, n, n, f); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; };
 const rough = (n, seed) => { let s = seed; const a = Float32Array.from({ length: n * n }, () => (s = (s * 16807) % 2147483647) / 2147483647); return (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, f = u * u * (3 - 2 * u), g = v * v * (3 - 2 * v), at = (p, q) => a[((q % n) + n) % n * n + ((p % n) + n) % n], A = at(i, j), B = at(i + 1, j), C = at(i, j + 1), D = at(i + 1, j + 1); return [A + (B - A) * f + (C - A) * g + (A - B - C + D) * f * g, 6 * u * (1 - u) * (B - A + (A - B - C + D) * g), 6 * v * (1 - v) * (C - A + (A - B - C + D) * f)]; }; };
