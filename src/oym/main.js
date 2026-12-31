@@ -3,6 +3,7 @@ import '@fontsource/lato/latin-400.css'; import '@fontsource/lato/latin-700.css'
 import '../style.css'; import './oym.css'; import oymUrl from '../oym.png?inline';
 import { buildPlace, openLight } from '../place.js'; import { clocks } from '../clocks.js'; import { music as makeMusic } from '../music.js'; import { records as makeRecords } from '../records.js';
 import { myHands } from '../hands.js'; import { signs, isFist, POSES } from '../signs.js'; import { looks, lookCard } from '../picker.js'; import { speedometer } from '../speed.js'; import { wakeSound, press as click, bell, clink } from '../sounds.js';
+import { split, byDistance, FAR } from '../lean.js';
 import { party, ticker } from './party.js'; import { listen } from './listen.js'; import { voices, canHear } from './voices.js'; import { crowd } from './crowd.js'; import { stand, doorstep, card } from './stand.js'; import { board, label } from './board.js';
 
 // The OYM Room: the listening room by itself, for up to twenty people at once. The room is src/places/oym.js, and how twenty people fit in it is told in README.md, "The OYM Room".
@@ -116,7 +117,7 @@ function frame(t) {
   if (renderer.xr.isPresenting) { settle(); renderer.xr.updateCamera(camera); if (fresh && camera.position.y > .3) { fresh = false; if (seat) sit(seat); } sticks(); stay(dt); eyes(); if (t0 > toned) { toned = t0 + 200; tone = room.tone(b.copy(head).setY(head.y - .35)); }
     for (const h of hands) { lull(h); signOf(h, held === h.c); aim(h); if (h.sign && h.sign !== 'point') h.line.visible = h.dot.visible = false; mine.pose(h, { how: shape(h), shown: !!h.src, full: false, tone }, dt); } show(hands.map((h) => (h.sign && h.sign !== 'point' ? null : h.found))); const to = hands.find((h) => h.arc)?.arc.to; if (to) { mark.visible = true; mark.position.copy(to); } }
   else { const k = (q) => (keys.has(q) ? 1 : 0); if (k('tl') - k('tr')) turn((k('tl') - k('tr')) * 1.6 * dt); if (!busy) walk(dt, k('r') - k('l'), k('f') - k('b')); camera.position.set(0, camera.position.y + (eye - camera.position.y) * Math.min(1, dt * 7), 0); camera.rotation.copy(TURN.set(pitch, 0, 0)); settle(); if (mouse && !drag) { ray.setFromCamera(mouse, camera); const f = find(ray); show([f]); el.style.cursor = f?.kind && !['blocked', 'wall'].includes(f.kind) ? 'pointer' : 'grab'; } else show([]); }
-  if (!calm.matches) for (const f of room.tick) f(t / 1000, camera); room.clocks.tell(); discs.tick(t, dt, eyes()); company(dt); renderer.render(scene, camera); speed.tick(performance.now() - t0);
+  if (!calm.matches) for (const f of room.tick) f(t / 1000, camera); room.clocks.tell(); discs.tick(t, dt, eyes()); company(dt); byDistance(room.cut, eyes()); renderer.render(scene, camera); speed.tick(performance.now() - t0);
 }
 // With nobody looking at this page the headset or the browser draws nothing, but a party that is held here has to go on: the music, and who hands it on
 let background = null; document.addEventListener('visibilitychange', () => { background?.(); background = null; if (document.hidden) background = ticker(() => { if (P.in) { P.tick(.02); tunes?.tick(); } }); });
@@ -132,7 +133,7 @@ renderer.domElement.addEventListener('webglcontextlost', () => { speed.trouble('
 function page() { document.body.classList.toggle('keeping', P.keeper); if (P.status === 'idle' && tunes?.on) tunes.over(); if (P.status !== 'idle') tunes.on = true; else if (tunes) tunes.on = false; $('tunes').hidden = !ready || P.keeper; }
 async function open() {
   const image = async (src) => { const i = new Image(); i.src = src; await i.decode(); return i; }, [oym] = await Promise.all([image(oymUrl), openLight('oym'), ...['400 40px Lato', '700 40px Lato', '900 40px Lato', '900 40px Lato'].map((f, i) => document.fonts.load(f, i === 3 ? 'ō' : undefined).catch(() => {}))]);
-  room = buildPlace('oym', { oym }); scene.add(room.group); lay(room); room.clocks = clocks(room); podium = stand(room, P, yours); wall = board(room, P); scene.updateMatrixWorld(true); room.shine(renderer, scene); room.clocks.polish();
+  room = buildPlace('oym', { oym }); scene.add(room.group); lay(room); room.clocks = clocks(room); podium = stand(room, P, yours); wall = board(room, P); room.cut = split(room.group, [], { cells: { ...FAR, 'sea bed': [.08, 1] } }); scene.updateMatrixWorld(true); room.shine(renderer, scene); room.clocks.polish();
   music = makeMusic(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()), { say, hushVideo() {}, ask: (what) => tunes.ask(what) }); music.move('pit'); discs = makeRecords(room, { music, say, calm }); tunes = listen({ party: P, music, say }); mine.wear(P.look).catch((e) => console.warn(e));
   goTo(...room.spots.start, 0); lookCard(yours, $('look')); meet = card(P, { begin: loud }); $('meet-open').hidden = !window.RTCPeerConnection; if (!canHear()) say('This browser can’t play the voices of the others. Chrome, Edge or the headset’s own browser can.');
   renderer.setAnimationLoop((t) => { try { frame(t); } catch (e) { speed.trouble(e); try { renderer.render(scene, camera); } catch { /* the next one, then */ } } }); ready = true; page();
