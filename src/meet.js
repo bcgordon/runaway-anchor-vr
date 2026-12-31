@@ -11,6 +11,7 @@ const CAN = ['music', 'film', 'thing', 'song', 'game', 'camp', 'mates', 'crowd',
 const STALE = 2500, DIAL = 15000, REDIAL = 4000, TRIES = 4, GIVEN = 6000; // in ms. STALE: without a movement for this long, a direct line counts as down. DIAL: how long two guests try to reach each other, and REDIAL and TRIES how soon again, and how often. GIVEN: how long they get before the host passes their voices on
 const stereo = ({ type, sdp }) => ({ type, sdp: sdp.replace(/(a=fmtp:\d+ .*useinbandfec=1)/g, `$1;stereo=1;sprop-stereo=1;maxaveragebitrate=${MUSIC}`) }); // a call is in mono unless you ask
 const random = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, '0')).join('');
+const OUT = 'The service that introduces you', cut = (why) => `${OUT} ${why === 'full' ? 'is full just now' : 'can’t be reached'}. Trying again…`; // what it says while there is no line to it
 
 // status: idle, open (an invitation is out), rung (a friend is at the bell, with no invitation out), knocking (as a guest), joining, here (somebody is), lost (it keeps trying)
 // changed: something to show. joined, left: somebody has come, or gone. speaks: where their voice comes in now. met: you have only just met, which coming back after losing touch, or after a refresh, is not. pose: called for where you are.
@@ -70,7 +71,7 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
   // The bells. There is a line for each friend, open for as long as the page is
   function answerable() {
     const all = listening && window.RTCPeerConnection ? mates() : []; for (const [k, b] of bells) if (!all.some((m) => m.key === k) && via?.key !== k) { b.close(); bells.delete(k); }
-    for (const m of all) if (!bells.has(m.key)) bells.set(m.key, link(m.key, m.side, { pair: LINE, heard: (d) => rung(m, d), state(s) { if (via?.key !== m.key || status !== 'knocking' || conn?.answered) return; if (s === 'on') beat(); const t = { off: 'Can’t reach the service that introduces the two of you. Trying again…', away: `${m.name || 'Your friend'} isn’t in the app right now. This keeps ringing until they are.` }[s]; if (t && note !== t) { note = t; changed(); } } }));
+    for (const m of all) if (!bells.has(m.key)) bells.set(m.key, link(m.key, m.side, { pair: LINE, heard: (d) => rung(m, d), state(s, why) { if (via?.key !== m.key || status !== 'knocking' || conn?.answered) return; if (s === 'on') beat(); const t = { on: note.startsWith(OUT) ? `Ringing ${m.name || 'your friend'}…` : '', off: cut(why), away: `${m.name || 'Your friend'} isn’t in the app right now. This keeps ringing until they are.` }[s]; if (t && note !== t) { note = t; changed(); } } }));
   }
   const bell = (key) => { const b = bells.get(key); return b && { send: b.send, prove: b.prove, close() {} }; }; // a visit that ends doesn't take the bell with it
   function rung(m, d) {
@@ -88,7 +89,7 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
   const speak = (c) => { const t = mic?.getAudioTracks()[0]; if (!c || c.dead || !c.voice || !t || c.mouthOf === t) return; c.mouth?.stop(); c.mouthOf = t; c.mouth = t.clone(); c.mouth.enabled = false; c.voice.sender.replaceTrack(c.mouth).catch(() => {}); };
   function listen() { // join the line where introductions are made
     if (via) { line = bell(via.key); return; }
-    line?.close(); const now = line = link(code, role, { pair: PAIR, heard: (m) => { if (line === now) introduced(m); }, state(s) { if (line !== now) return; if (s === 'off') { if (status === 'open' || status === 'knocking') note = 'Can’t reach the service that introduces the two of you. Trying again…'; } else if (s === 'on' && note.startsWith('Can’t reach')) note = ''; if (s === 'taken') { if (people.size) { line.close(); line = null; code = ''; settle(); return; } end('This invitation is already open in another window.'); return; } if (s === 'on') beat(); changed(); } });
+    line?.close(); const now = line = link(code, role, { pair: PAIR, heard: (m) => { if (line === now) introduced(m); }, state(s, why) { if (line !== now) return; if (s === 'off') { if (status === 'open' || status === 'knocking') note = cut(why); } else if (s === 'on' && note.startsWith(OUT)) note = status === 'knocking' ? 'Knocking…' : ''; if (s === 'taken') { if (people.size) { line.close(); line = null; code = ''; settle(); return; } end('This invitation is already open in another window.'); return; } if (s === 'on') beat(); changed(); } });
   }
   // Every few seconds. A guest who isn't connected yet asks again, and after ten seconds of silence starts over: someone else may have tried the same invitation and taken this guest's place on the line.
   // A host lets go of callers who never proved they have the code, and of friends who have been lost for a while.
@@ -97,7 +98,7 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
     if (role === 'host') { for (const c of [...callers.values()]) if (!c.proven && now - c.at > 30000) lose(c); for (const p of [...people.values()]) if (!p.wire && now - p.at > 90000) gone(p, `${called(p)} left.`); if (role && !people.size) alone(); return; }
     if (role !== 'guest') return; if (conn?.proven) { if (status === 'here') for (const p of here()) if (p.no) reachOut(p, now); return; }
     if (!conn) reach(); else if (conn.answered) { if (now - conn.at > 30000) lose(conn); } else if (now - conn.at > 10000) { drop(conn); conn = null; listen(); if (via) reach(); } else if (conn.hello) line?.send(conn.hello, conn.cid);
-    if (status === 'knocking' && now - since > (via && conn?.answered ? 4000 : 15000) && !note.startsWith('Can’t reach')) { const t = conn?.answered ? 'Found them. Connecting the two of you…' : via ? (note.includes('isn’t in the app') ? note : 'No answer yet. This keeps ringing.') : 'No answer yet. Check the code, and that the invitation is still open.'; if (note !== t) { note = t; changed(); } }
+    if (status === 'knocking' && now - since > (via && conn?.answered ? 4000 : 15000) && !note.startsWith(OUT)) { const t = conn?.answered ? 'Found them. Connecting the two of you…' : via ? (note.includes('isn’t in the app') ? note : 'No answer yet. This keeps ringing.') : 'No answer yet. Check the code, and that the invitation is still open.'; if (note !== t) { note = t; changed(); } }
   }
   const place = (a) => (Array.isArray(a) && a.length >= 7 && a.length <= 8 && a.every((n) => Number.isFinite(n) && Math.abs(n) < 5000) ? a : null); // what comes from someone else's computer is checked before it is used
   const whereabouts = (m) => { const h = place(m?.h); return h && { p: String(m.p), h, r: place(m.r), l: place(m.l), f: Number.isFinite(m.f) ? m.f : 0, b: Number.isFinite(m.b) ? m.b : null, c: Array.isArray(m.c) && m.c.length === 3 && m.c.every((v) => Number.isFinite(v) && Math.abs(v) < 500) ? m.c : null, m: !!m.m, at: performance.now() }; };
