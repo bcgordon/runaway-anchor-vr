@@ -12,6 +12,7 @@
     "crew": "node scripts/crew.mjs",
     "check": "node scripts/check.mjs",
     "dreamcheck": "node scripts/dreamcheck.mjs",
+    "oymcheck": "node scripts/oymcheck.mjs",
     "cartridge": "node scripts/cartridge.mjs",
     "photos": "node scripts/photos.mjs"
   },

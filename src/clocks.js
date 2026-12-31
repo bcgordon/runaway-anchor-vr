@@ -12,6 +12,7 @@ const HANG = {
   landing: { kind: 'ship', p: [1.5, 1.75, 3.86], ry: Math.PI, r: .165, off: .065 }, // beside the elevator, across from the plaque
   bar: { kind: 'pub', p: [4.2, 2.52, -3.935], ry: 0, r: .15, off: .065 }, // over the office door, under its lamp
   pit: { kind: 'sunburst', p: [Math.sin(.262) * 3.995, 2.08, -Math.cos(.262) * 3.995], ry: -.262, r: .15, off: .04 }, // beside the club's sign
+  oym: { kind: 'sunburst', p: [Math.sin(.255) * 4.895, 2.3, -Math.cos(.255) * 4.895], ry: -.255, r: .15, off: .04 },
   office: { kind: 'ship', ...onRib(-1, 1.42), r: .15, off: .065, bare: true }, // in the Music Room, across from its lighting dial. The office itself has the grandfather clock
   berth: { kind: 'ship', p: [-.7, 1.34, 1.69], ry: Math.PI, r: .11, off: .06, shut: true }, // by the way out, across from the lighting dial. shut: gone while you look in from the next room, like the wall it hangs on
   ...Object.fromEntries(['shell', 'patio', 'lodge', 'garden', 'tower'].map((k) => [k, { kind: 'ship', p: [-.735, 1.42, 2.735], ry: Math.PI, r: .15, off: .065, shut: k === 'shell' }])), // the hidden room and what it turns into: across the door from the lighting dial
