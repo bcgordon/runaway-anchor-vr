@@ -1,6 +1,6 @@
 // The six people you can meet, and the parts of a look of your own. Our own designs. Each is built here from plain flat shapes; scripts/crew/soft.js rounds them off, and the hair and beards are in scripts/crew/hair.js. Centimetres, facing +z, with the middle of the head at the origin.
 // Used by scripts/crew.mjs, which works out their light and packs them into src/crew.bin.
-import * as THREE from 'three'; import { TOPS } from '../../src/looks.js'; import { SEATS } from '../../src/gamepad.js'; import { V, col, later, tone, both, flipX, hull, quad, grid, limb, lathe, geo, frontier, Figure } from './low.js'; import { round, grow } from './soft.js'; import { around, HAIR as DO, BEARD as GROWN } from './hair.js'; import { ball, rope, join } from './forms.js';
+import * as THREE from 'three'; import { TOPS, WIDE } from '../../src/looks.js'; import { SEATS } from '../../src/gamepad.js'; import { V, col, later, tone, both, flipX, hull, quad, grid, limb, lathe, geo, frontier, Figure } from './low.js'; import { round, grow } from './soft.js'; import { around, HAIR as DO, BEARD as GROWN } from './hair.js'; import { ball, rope, join } from './forms.js';
 const T = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z), E = (x, y, z) => new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, z, 'YXZ')), S = (k) => new THREE.Matrix4().makeScale(k, k, k), mul = (...m) => m.reduce((a, b) => a.clone().multiply(b));
 // ---- head: rows from the crown down, columns from the middle of the face round to in front of the ear; the back is filled in
 const ROWS = [
@@ -71,13 +71,17 @@ const HANDS = { // the four fingers, the thumb, and where the bones of the palm 
 }, made = {};
 const skinOf = (how) => (made[how] ||= (() => { // one smooth form: bones, melted together. Fingers melt into the palm but not into each other
   const { fingers, thumb, bent } = HANDS[how](), a = (l) => l.map((p) => (p.isVector3 ? p.toArray() : p)), [root, thick] = THUMB, w = (p) => (bent ? V(...p).applyMatrix4(BENT).toArray() : p);
-  const palm = join(1.3, ...KNUCKLES.map((x, i) => rope([[x, 2.9 + [0, .4, .4, .1][i], 0], [(bent ? [-3.2, -2.1, -.6, 1.1] : [-2.1, -.8, .7, 1.9])[i], (bent ? [-2.2, -3.2, -3.4, -3] : [-3.3, -3.5, -3.5, -3.2])[i], 0]], [1.06, 1.22])), ball([2.1, -1.5, .55], [1.7, 2.5, 1.25]), ball([-2.4, -1.7, .4], [1.35, 2.3, 1.1]), ...[-.75, .75].map((x) => rope([w([x, -3.4, -.1]), w([x, -9, -.3])], [2.05, 1.95])));
+  const palm = join(1.3, ...KNUCKLES.map((x, i) => rope([[x, 2.9 + [0, .4, .4, .1][i], 0], [(bent ? [-3.2, -2.1, -.6, 1.1] : [-2.1, -.8, .7, 1.9])[i], (bent ? [-2.2, -3.2, -3.4, -3] : [-3.3, -3.5, -3.5, -3.2])[i], 0]], [1.06, 1.22])), ball([2.1, -1.5, .55], [1.7, 2.5, 1.25]), ball([-2.4, -1.7, .4], [1.35, 2.3, 1.1]), ...[-.75, .75].map((x) => rope([w([x, -3.4, -.1]), w([x, -7.6, -.2])], [2.05, 1.95])));
   const each = [...fingers.map((l) => rope(a(l), FINGER, 14)), rope([root, ...a(thumb)], thick, 14)], f = (x, y, z) => { const p = palm(x, y, z); let d = p; for (const g of each) { const q = g(x, y, z); d = Math.min(d, join(.9, () => p, () => q)()); } return d; };
-  const G = new Figure(); grow(G, [{ f, lo: [-7.5, -11.5, -4], hi: [10.2, 11.5, 12.5] }], 0xffffff, { size: .3 }); return G.t;
+  const G = new Figure(); grow(G, [{ f, lo: [-7.5, -10.5, -4], hi: [10.2, 11.5, 12.5] }], 0xffffff, { size: .3 }); return G.t;
 })());
-export function hand(F, { side, how, skin, cuff, trim, stripe }) { const pad = how === 'pad'; // pad: already in its place on the controller, so that its light falls from above there
-  const f = (t) => (side < 0 ? flipX(t) : t), M = pad && S1(100).multiply(SEATS[side < 0 ? 1 : 0]).multiply(S1(.01)), C = pad && M.clone().multiply(S1(side, 1)).multiply(BENT).multiply(S1(side, 1)), c = col(skin), over = (p) => V(-p.x, p.y, p.z);
-  F.put(skinOf(how).map((t) => ({ q: side < 0 ? [t.q[0], t.q[2], t.q[1]].map(over) : t.q, n: side < 0 ? [t.n[0], t.n[2], t.n[1]].map(over) : t.n, c: t.c.map(() => [c.r, c.g, c.b, 0]), slot: c.slot })), { M, gloss: .08 }); F.add(f(lathe([[-6.4, 2.2, 2], [-6.2, 4.1, 3.5], [-8.6, 4.4, 3.8], [-8.7, 3.9, 3.3], [-11.5, 4.1, 3.5], [-14.4, 4.4, 3.8], [-15.2, 2.6, 2.2], [-15.3, .01, .01]], 8, .39, -.3)), (t) => (t[0] < 3 ? trim ?? cuff : stripe && t[0] === 4 ? stripe : cuff), pad ? { M: C } : {});
+export function hand(F, { side, how, skin }) { const pad = how === 'pad'; // pad: already in its place on the controller, so that its light falls from above there
+  const M = pad && S1(100).multiply(SEATS[side < 0 ? 1 : 0]).multiply(S1(.01)), c = col(skin), over = (p) => V(-p.x, p.y, p.z);
+  F.put(skinOf(how).map((t) => ({ q: side < 0 ? [t.q[0], t.q[2], t.q[1]].map(over) : t.q, n: side < 0 ? [t.n[0], t.n[2], t.n[1]].map(over) : t.n, c: t.c.map(() => [c.r, c.g, c.b, 0]), slot: c.slot })), { M, gloss: .08 });
+}
+// A sleeve, as far as the middle of the upper arm, hanging down from where it turns in the shoulder. `w`: how wide this person is
+export function arm(F, { cuff, trim, stripe }, w = 1) {
+  F.add(lathe([[5.6, .01, .01], [4.6, 3.6, 3.6], [2, 5.5, 5.6], [-2, 6, 6.1], [-6, 5.8, 5.9], [-8.6, 5.65, 5.7], [-12, 5.5, 5.5], [-12.1, 5.9, 5.9], [-14.6, 5.8, 5.8], [-15.3, 4.6, 4.6], [-15.4, .01, .01]], 12, .26), (t) => (t[0] > 5 ? trim ?? cuff : stripe && t[0] === 4 ? stripe : cuff), { M: S1(w) });
 }
 const body = (F, P, c, o) => { const n = F.t.length; F.add(both(grid(P)), c, o); let at, seen = 0; return (x, y) => { if (F.t.length !== seen) { seen = F.t.length; at = frontier(F.t.slice(n)); } return at(x, y); }; };
 const DIM = [[-15, 5.4, 5.2, -2.6], [-20.8, 16.4, 6.6, -2.2], [-25, 20, 7.8, -1.6], [-32, 20.4, 9.8, -.8], [-41, 17.8, 11, 0], [-50, 16, 10.2, 0], [-58, 15.4, 9.6, 0], [-63.5, 12.6, 7.6, 0], [-66, 11, 7, 0]], dim = (y) => { const i = DIM.findIndex((q) => q[0] <= y), a = DIM[i - 1], b = DIM[i], t = (y - a[0]) / (b[0] - a[0]); return a.map((q, k) => q + (b[k] - q) * t); };
@@ -192,4 +196,4 @@ export const TOP = {
     lapels(F, at, q([[6.2, -17.8], [8.6, -19], [6.8, -24], [1.6, -33.4], [.3, -33.4], [.3, -31.6], [5, -22]]), tone(green, 1.25), .45); F.add(patch(q([[-1.5, -33], [1.5, -33], [1.5, -61], [-1.5, -61]]), at, .3, .7), tone(green, 1.18)); for (const y of [-36.4, -42.4, -48.4, -54.4]) button(F, at, 0, y, steel, {}, .75);
     for (const s of [-1, 1]) { F.add(patch(q([[s * 6, -34], [s * 12, -33], [s * 12, -35.4], [s * 9, -37], [s * 6, -36.2]]), at, .3, .8), tone(green, 1.2)); button(F, at, s * 9 * k, -35.6, steel, {}, .65); } } },
 };
-export const BUILD = { f: [.84, .92], m: [1.02, 1.02] }; // how wide and how deep the chest is
+export const BUILD = { f: [WIDE.f, .92], m: [WIDE.m, 1.02] }; // how wide and how deep the chest is

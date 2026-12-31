@@ -4,10 +4,10 @@ import { settle } from './lean.js';
 import { heap } from './cheer.js';
 import { hand } from './clocks.js';
 
-// The wristwatch on your left arm, in a headset: a diver's watch, worn over the sleeve, showing your own time. Poke it with a finger of your other hand and the chart of the place opens over it (src/chart.js); poke it again and that folds up.
-// Its own measures: the middle of the dial is at 0, twelve o'clock is up, and you look at it from +z. ON puts it on the back of the left forearm, in the hand's own shape (scripts/crew/people.js): the fingers are to the right of the dial.
-const R = .0215, SLEEVE = { y: -.106, x: .0425, z: .0365, mid: -.003 }, V = (...a) => new THREE.Vector3(...a), TAU = Math.PI * 2;
-const ON = new THREE.Matrix4().makeBasis(V(0, 1, 0), V(1, 0, 0), V(0, 0, -1)).setPosition(0, SLEEVE.y, SLEEVE.mid - SLEEVE.z - .0085);
+// The wristwatch on your left arm, in a headset: a diver's watch, on your bare wrist, showing your own time. Poke it with a finger of your other hand and the chart of the place opens over it (src/chart.js); poke it again and that folds up.
+// Its own measures: the middle of the dial is at 0, twelve o'clock is up, and you look at it from +z. ON puts it on the back of the left wrist, in the hand's own shape (scripts/crew/people.js): the fingers are to the right of the dial.
+const R = .0215, WRIST = { y: -.066, x: .0272, z: .0214, mid: -.0018 }, V = (...a) => new THREE.Vector3(...a), TAU = Math.PI * 2;
+const ON = new THREE.Matrix4().makeBasis(V(0, 1, 0), V(1, 0, 0), V(0, 0, -1)).setPosition(0, WRIST.y, WRIST.mid - WRIST.z - .0085);
 const STEEL = 0xb9c3c6, BRASS = 0xe2ad48, STRAP = 0x6d3a22, CREAM = 0xfbf1d6, CORAL = 0xe4573a;
 // When you are looking at it: how near it is, in metres; how squarely it faces your eyes, and how straight you look at it, both as cosines. Hands that brush past each other while you look elsewhere are no poke.
 const READ = { near: .08, far: .75, face: .2, gaze: .6 };
@@ -24,7 +24,7 @@ function dial() {
 export function wristwatch() {
   const g = new THREE.Group(), own = [], base = [], h = heap(), at = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z), drum = (r0, r1, z0, z1, c) => h.add(new THREE.CylinderGeometry(r1, r0, z1 - z0, 36, 1, true).rotateX(Math.PI / 2), c, at(0, 0, (z0 + z1) / 2)), flat = (r0, r1, z, c) => h.add(new THREE.RingGeometry(r0, r1, 36), c, at(0, 0, z));
   const add = (m, k = 0) => { own.push(m); base.push(k); g.add(m); return m; }; // k: how much of its own light it keeps in the dark
-  { const w = .0095, band = new THREE.LatheGeometry([[1, -w], [1.06, -w], [1.06, w], [1, w]].map(([r, y]) => new THREE.Vector2(r, y)), 28).scale(SLEEVE.x, 1, SLEEVE.z), into = ON.clone().invert().multiply(at(0, SLEEVE.y, SLEEVE.mid)); h.add(band, STRAP, into); } // all the way round the arm
+  { const w = .0095, band = new THREE.LatheGeometry([[1, -w], [1.06, -w], [1.06, w], [1, w]].map(([r, y]) => new THREE.Vector2(r, y)), 28).scale(WRIST.x, 1, WRIST.z), into = ON.clone().invert().multiply(at(0, WRIST.y, WRIST.mid)); h.add(band, STRAP, into); } // all the way round the wrist
   drum(R + .003, R + .0035, -.009, -.002, STEEL); flat(R - .001, R + .0035, -.002, STEEL); drum(R + .0042, R + .0034, -.0045, -.0012, BRASS); flat(R + .0002, R + .0034, -.0012, 0x0d2a38); // the case, and the ring round the dial, with a mark every five minutes
   for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, m = new THREE.Matrix4().makeRotationZ(-a).setPosition(Math.sin(a) * (R + .0018), Math.cos(a) * (R + .0018), -.001); h.add(new THREE.PlaneGeometry(i ? .0008 : .0024, .0022), BRASS, m); }
   h.add(new THREE.CylinderGeometry(.0026, .0026, .0045, 12).rotateZ(Math.PI / 2), BRASS, at(R + .0062, 0, -.0052)); // the crown

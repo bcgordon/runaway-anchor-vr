@@ -2,7 +2,7 @@
 import * as THREE from 'three'; import { MeshBVH } from 'three-mesh-bvh'; import { MeshoptSimplifier as MS, MeshoptEncoder as ME } from 'meshoptimizer'; import { SLOT, col, frontier } from './low.js'; import { mesh, normal } from './forms.js';
 const V = (...a) => new THREE.Vector3(...a), step = THREE.MathUtils.smoothstep, { min, max, abs, hypot } = Math;
 // The most triangles each kind of thing may have. A whole person is about twelve thousand.
-const MOST = { face: 2200, hair: 3400, beard: 1000, glasses: 900, ears: 240, top: 3200, hand: 1000, helmet: 2600, brass: 1200 };
+const MOST = { face: 2200, hair: 3400, beard: 1000, glasses: 900, ears: 240, top: 3200, hand: 860, arm: 300, helmet: 2600, brass: 1200 };
 
 // A color here is [red, green, blue, w]. w is how far skin has turned into lip, or hair into gray, so that a color chosen later can still fade from one to the other.
 const FADE = { [SLOT.lip]: [SLOT.skin, 1], [SLOT.blush]: [SLOT.skin, .49] }, shade = (t) => { if (t.c4) return t.c4; const [s, w] = FADE[t.C.slot] || [t.C.slot || 0, 0]; t.to = s; return (t.c4 = [t.C.r, t.C.g, t.C.b, w]); }, slot = (t) => (shade(t), t.to);
