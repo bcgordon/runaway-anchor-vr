@@ -3,11 +3,11 @@ const PI = Math.PI, UP = 3, LOW = -2.95, seat = (x, y, z, face, look = -.08, flo
 export const NAMES = { home: 'Home', jungle: 'The jungle pool', spring: 'The spring', falls: 'Behind the waterfall', brook: 'The willow brook', canal: 'The canal town', attic: 'The porch above the clouds' };
 export const START = { home: [.3, 2.85, .12], jungle: [0, -1.1, 0], spring: [0, -1.1, 0], falls: [0, -1.1, 0], brook: [0, -1.1, 0], canal: [0, -1.1, 0], attic: [0, -1.25, 0] };
 export const SEATS = {
-  home: [/* round the big screen: three on the couch, the amber chair, the one under the lamp, the round cushion */ ...[-.4, .25, .9].map((x) => seat(x, .47, .5, PI - (x - .3) * .22, .12)), seat(-1.75, .52, 1.85, ry(.82), .12), seat(-3.72, .52, .85, ry(.92), .06), seat(1.78, .39, 2.2, PI - .66, .14),
-    /* the table for two */ ...[-.3, -.3 + PI].map((a) => seat(3.55 + Math.sin(a) * .78, .49, 1.78 + Math.cos(a) * .78, ry(a + PI))),
-    /* the office */ seat(-2.85, .51, 5.74, PI),
-    /* upstairs: the bed, the window, the chair by the lamp */ seat(-2.67, 3.62, .74, PI, -.04, UP), seat(3.66, 3.505, 3.8, PI / 2, -.08, UP), seat(3.93, 3.52, 2.07, ry(-.62), -.08, UP),
-    /* the basement: the couch, by the fire, the chess table */ ...[-1.35, -.6, .15].map((x) => seat(x, LOW + .47, .42, PI, -.02, LOW)), seat(-3.05, LOW + .52, 1.75, ry(PI + 1.05), -.12, LOW), ...[.35, .35 + PI].map((a) => seat(1.55 + Math.sin(a) * .78, LOW + .49, 1.3 + Math.cos(a) * .78, ry(a + PI), -.16, LOW)),
+  home: [/* round the big screen: three on the couch, the amber chair, the one under the lamp, the round cushion */ ...[-.33, .25, .83].map((x) => seat(x, .54, .5, PI - (x - .3) * .22, .1)), seat(-1.75, .46, 1.85, ry(.82), .12), seat(-3.66, .46, .85, ry(.92), .06), seat(1.78, .39, 2.2, PI - .66, .14),
+    /* the table for two */ ...[-.3, -.3 + PI].map((a) => seat(3.55 + Math.sin(a) * .8, .47, 1.78 + Math.cos(a) * .8, ry(a + PI))),
+    /* the office */ seat(-2.85, .47, 5.68, PI, -.02),
+    /* upstairs: the bed, the window, the chair by the lamp */ seat(-2.67, 3.62, .74, PI, -.04, UP), seat(3.66, 3.505, 3.8, PI / 2, -.08, UP), seat(3.95, 3.46, 2.02, ry(-.62), -.08, UP),
+    /* the basement: the couch, by the fire, the chess table */ ...[-1.15, -.6, -.05].map((x) => seat(x, LOW + .55, .32, PI, -.02, LOW)), seat(-3.05, LOW + .52, 1.75, ry(PI + 1.05), -.12, LOW), ...[.35, .35 + PI].map((a) => seat(1.55 + Math.sin(a) * .8, LOW + .47, 1.3 + Math.cos(a) * .8, ry(a + PI), -.16, LOW)),
     /* outside */ seat(.1, .4, 5.5, PI + .16), seat(1.5, .4, 5.5, PI - .16), seat(-6.7, .2, 10.7, ry(.5)),
     /* out at the back: the porch, the long chairs in the sun, and the jacuzzi, up to your chest */ seat(.35, .4, -4.75, .14), seat(1.7, .4, -4.75, -.14), ...[-2.35, -.55].map((x) => seat(x, .09, -12.72, PI, -.08, -.33)), ...[.1, 1.25, 2.4, 3.9].map((a) => seat(4.2 + Math.sin(a) * .72, -.4, -9.7 + Math.cos(a) * .72, a, -.06, -.33))],
   jungle: [seat(2.75, .73, -3.2, .3)], spring: [seat(-.45, .29, -3.35, .5), seat(1.15, .27, -3.45, -.5)], brook: [seat(-.62, .22, -3.7, .35), seat(.75, .22, -3.75, -.35), seat(2.75, .66, -2.25, -.09)],
