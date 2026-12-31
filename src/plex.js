@@ -77,7 +77,7 @@ let simple = false; export async function askPieces(m, session, make = piecesUrl
 export const stopPieces = (session, m, more) => quiet('/video/:/transcode/universal/stop', { session, ...more }, of(m)), stayPieces = (session, m) => quiet('/video/:/transcode/universal/ping', { session }, of(m)); // stay: somebody is still watching, even while it is paused
 // A smaller copy of a film, to pass on to a friend (src/matinee.js). Like the one for the piano it has a name of its own, so that it doesn't stop the one you are watching.
 const friend = () => ({ 'X-Plex-Client-Identifier': `${kept.id}-friend` });
-export const askShared = (m, session) => askPieces(m, session, (m, s, more) => piecesUrl(m, s, { maxVideoBitrate: 4000, videoResolution: '1280x720', ...friend(), ...more })), stopShared = (session) => stopPieces(session, null, friend());
+export const askShared = (m, session, rate = 4000) => askPieces(m, session, (m, s, more) => piecesUrl(m, s, { maxVideoBitrate: rate, videoResolution: '1280x720', ...friend(), ...more })), stopShared = (session) => stopPieces(session, null, friend());
 // Keeps your place, so a film can be picked up again here, in myStereo or in Plex.
 export const report = (m, state, time, length, session) => quiet('/:/timeline', { ratingKey: m.ratingKey, key: `/library/metadata/${m.ratingKey}`, state, time: Math.round(time * 1000), duration: Math.round((length || 0) * 1000) || m.duration, 'X-Plex-Session-Identifier': session });
 export const seen = (m) => quiet('/:/scrobble', { key: m.ratingKey, identifier: 'com.plexapp.plugins.library' });

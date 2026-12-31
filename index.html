@@ -55,10 +55,11 @@ var icon = {}; icon.visit = new Promise(function (ok) {
     <label id="meet-type">Got a code? <input id="meet-code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
     <button id="meet-join">Knock</button>
   </form>
+  <div id="meet-folk" hidden></div>
   <div id="meet-out" hidden>
     <input id="meet-link" readonly aria-label="The link to send">
     <button id="meet-copy">Copy the link</button>
-    <p>Code: <strong id="meet-big"></strong></p>
+    <p>Code: <strong id="meet-big"></strong> <span id="meet-room"></span></p>
   </div>
   <p id="meet-micnote"></p>
   <div id="meet-do">

@@ -2,12 +2,13 @@
 // at: where to point, and how far round it still counts: [x, y, z, r]. day: also lit in the morning, because no window reaches there. rooms: where you can see it from (seen, in doors.js).
 const UP = 3, LOW = -2.95, PI = Math.PI;
 export const LAMPS = {
-  living: { label: 'The lamp by the armchair', at: [[-4.25, 1.5, 1.75, .3]], rooms: ['main'] },
+  living: { label: 'The lamp by the armchairs', at: [[-4.3, 1.5, .8, .3]], rooms: ['main'] },
   table: { label: 'The lamp over the table', at: [[3.55, 1.84, 1.78, .32]], rooms: ['main'] },
   kitchen: { label: 'The kitchen lamp', at: [[3.62, 2.08, -1.55, .28]], rooms: ['main'] },
   desk: { label: 'The desk lamp', at: [[-2.21, 1.11, 6.62, .22]], rooms: ['main'] },
   office: { label: 'The office lamp', at: [[-2.85, 2.08, 5.3, .28]], rooms: ['main'] },
-  piano: { label: 'The lamp on the piano', at: [[-2.17, 1.29, -1.1, .22]], rooms: ['main'] },
+  piano: { label: 'The lamp on the piano', at: [[-1.75, 1.29, 2.12, .22]], rooms: ['main'] },
+  books: { label: 'The lamps over the bookshelves', at: [[-1.95, 1.56, -1.4, .2], [-3.02, 2.38, -1.4, .2]], rooms: ['main'] },
   stairs: { label: 'The lamp on the stairs', at: [[-.95, -.88, -2.88, .22]], rooms: ['shaft', 'low'], day: true },
   hall: { label: 'The hall lamps', at: [[-2.55, UP + 2.12, -1.02, .26], [-3.42, UP + 1.78, -.2, .2]], rooms: ['hall'], day: true },
   bedleft: { label: 'The lamp by the bed', at: [[-4.21, UP + .82, .28, .22]], rooms: ['bed'] },
@@ -34,7 +35,8 @@ export const PLATES = [
 ];
 export const PLATE = { house: [.36, .27], pool: [.36, .36] };
 export const MAC = { x: -2.85, y: 1.115, z: 6.64, w: .74, h: .505 }; // the screen on the office desk
-export const PIANO = { x: -2.2, z: -1.1 }; // where the keys begin, near enough. The tail is at x + 1.15
+export const PIANO = { x: -1.75, z: 2.15 }; // where the keys begin, near enough. The tail is at z - 1.15, and you play with your back to the office
+export const CHAIRS = [{ x: -3.78, z: -.02, a: PI / 2 - .52 }, { x: -3.78, z: 1.62, a: PI / 2 + .52 }]; // the armchairs by the window. a: which way they face
 export const SCREEN = { x: 3.9, y: 1.46, z: -13.34, k: 1.6 }; // the big screen out at the back, seen from the jacuzzi. k: so many times the size of the one indoors (TV in src/dream/hifi.js)
 export const SUN = [-.8, .52, .14], MOON = [.32, .82, -.47];
 // How much of each sort of light there is by morning and by night. All of it is worked out once at full strength (scripts/bake.mjs) and mixed when the house is packed (scripts/dream.mjs), so this can be changed without working it out again. self: what glows and isn't a lamp. fill: a little everywhere
