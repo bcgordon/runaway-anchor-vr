@@ -21,7 +21,8 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
   // conn: as a guest, your connection to the host. callers: as a host, everyone who has reached you, let in or not. since: when this status began
   // via: as a guest, the friend you are ringing. welcome: the friend who may come straight in, as you were ringing each other at the same moment. bells: a line to every friend, who may ring at any time
   let via = null, welcome = '', listening = false; const bells = new Map(), people = new Map(), callers = new Map(), no = new Set();
-  let role = '', status = 'idle', code = '', line = null, conn = null, mine = 0, count = 0, talk = 0, tries = 0, knock = null, note = '', muted = false, mic = null, micNote = '', since = 0, clock = 0, music = null, musicTo = [], picture = null, pictureTo = [], news = false, direct = '', fading = 0;
+  let role = '', status = 'idle', code = '', line = null, conn = null, mine = 0, count = 0, talk = 0, tries = 0, knock = null, note = '', muted = false, mic = null, micNote = '', since = 0, clock = 0, music = null, musicTo = [], picture = null, pictureTo = [], news = false, direct = '', fading = 0; const been = new Set(); // been: who has come on this invitation, so that nobody is met twice
+ 
   const here = () => [...people.values()].filter((p) => p.here), first = () => here()[0] || null, tidyTo = (to) => (Array.isArray(to) ? to : [to]);
   const M = {
     get role() { return role; }, get no() { return role === 'guest' ? mine : 0; }, get look() { return own() || look(M.no); }, get status() { return status === 'rung' && !knock ? 'idle' : status; }, get code() { return code; }, get knock() { return knock; }, get note() { return note; }, get micNote() { return micNote; }, get muted() { return muted; }, get mic() { return !!mic; }, get name() { return myName.get(); },
@@ -59,7 +60,7 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
       if (role === 'guest') { const have = all.filter((p) => p.no && live(p)).map((p) => p.no).join(); if (have !== direct) { direct = have; say(conn, { type: 'links', have: have ? have.split(',').map(Number) : [] }); } }
     },
   };
-  const set = (s) => { status = s; changed(); }, begin = (r) => { role = r; via = null; welcome = ''; muted = false; knock = null; no.clear(); news = false; tries = 0; mine = count = 0; direct = ''; since = performance.now(); };
+  const set = (s) => { status = s; changed(); }, begin = (r) => { role = r; via = null; welcome = ''; muted = false; knock = null; no.clear(); been.clear(); news = false; tries = 0; mine = count = 0; direct = ''; since = performance.now(); };
   const hint = (s) => { note = s; clearTimeout(fading); fading = setTimeout(() => { if (note === s && status === 'here') { note = ''; changed(); } }, 9000); }; // something to know while there are still others here
   const settle = () => { const all = [...people.values()]; set(here().length ? 'here' : all.some((p) => p.wire) ? 'joining' : all.length ? 'lost' : code ? 'open' : 'rung'); }; // as a host
   const crowded = (c) => !M.seats || (people.size > 0 && (!c.can.includes('crowd') || [...people.values()].some((p) => !p.can.includes('crowd'))));
@@ -231,7 +232,7 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
         c.id = m.id; c.name = clean(m.name) || c.from?.name || ''; c.look = known(m.look) || ''; c.can = Array.isArray(m.can) ? m.can.filter((s) => typeof s === 'string').slice(0, 30) : []; const had = [...people.values()].find((q) => q.id === c.id); if (had) { await call(c, had); return; } // someone you already let in, back after losing touch
         if (no.has(c.id)) { refuse(c, 'no'); return; } if (crowded(c)) { refuse(c, 'full'); return; } say(c, { type: 'wait', name: M.name }); for (const o of [...callers.values()]) if (o !== c && o.id === c.id) { drop(o); if (o === knock) knock = null; } if (c.from && c.from.key === welcome) { welcome = ''; knock = c; M.letIn(); return; } if (!knock) { if (status !== 'here') note = ''; next(); changed(); }
       }
-      if (m.type === 'answer' && p && c.pc.signalingState === 'have-local-offer') { await c.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); if (c.dead) return; if (p.here) { c.done?.(); return; } if (arrive(p)) met(p, here().length === 1); }
+      if (m.type === 'answer' && p && c.pc.signalingState === 'have-local-offer') { await c.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); if (c.dead) return; if (p.here) { c.done?.(); return; } if (arrive(p) && !been.has(p.id)) { been.add(p.id); met(p, here().length === 1); } }
       if (m.type === 'bye') { if (p) gone(p, `${called(p)} left.`); else { drop(c); if (c === knock) { knock = null; next(); if (!alone(`${knocker(c)} rang, but has gone again.`)) changed(); } } } return;
     }
     if (c !== conn) return; if (m.type === 'folk') { if (status === 'here') folk(m.all); return; } if (m.type === 'bye') { end(status === 'here' ? `${called(p)} left.` : 'The invitation was closed.'); return; }
