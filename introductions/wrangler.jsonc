@@ -2,7 +2,8 @@
   "name": "runaway-anchor-introductions",
   "main": "src/index.js",
   "compatibility_date": "2026-12-01",
-  "workers_dev": true,
+  "workers_dev": true, // the address the apps use. A deploy switches it off without this
+  "preview_urls": false,
   "durable_objects": { "bindings": [{ "name": "HALL", "class_name": "Hall" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Hall"] }],
   "observability": { "enabled": false }

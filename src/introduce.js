@@ -1,6 +1,6 @@
 // The lines to the services that introduce people to each other. There are two: our own (introductions/) and PeerJS, a free public one. Both speak PeerJS's language: you come in under a name, and can leave an offer or an answer for another name.
 // Everybody keeps a line to each of them, because the other one may only be able to reach the second. So it takes both being out of order before nobody can meet.
-const OURS = ''; // once it is online: wss://…/peerjs
+const OURS = 'wss://runaway-anchor-introductions.bc13256-64e.workers.dev/peerjs'; // introductions/ says how it is put online
 export const HOSTS = (import.meta.env.VITE_LINK || `${OURS},wss://0.peerjs.com/peerjs`).split(',').filter(Boolean);
 const SILENCE = 1500, PATIENCE = 12000; // in ms: how long after a line opens no word counts as a yes, and how long one may take to open before it counts as out of order (it gets five times that before it is tried again)
 // id, token: the name to come in under, and what goes with it. heard(message): an offer or an answer has come. state: called with 'on', 'off' (none of them can be reached; it keeps trying. With 'full' after it if one has as many visitors as it takes), 'taken' (someone else has this name) or 'away' (there is nobody under the name you sent something to)
