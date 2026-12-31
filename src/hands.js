@@ -5,7 +5,7 @@ import { gamepad } from './gamepad.js'; import { wristwatch } from './watch.js';
 // Your own two hands, in a headset: the same ones a friend sees on you. They sit where the controllers are, or your bare hands, and close around what you pick up.
 const V = (...a) => new THREE.Vector3(...a), UP = V(0, 1, 0);
 const CURL = V(0, .012, .058); // the middle of the closed fingers, in the hand's own shape. HOLD in scripts/crew/people.js curls round it, 42 mm out, along x
-const LAX = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), .44); // an empty hand on a controller, bent back a little at the wrist, so the sleeve comes from your side and not from above
+const LAX = new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), .44); // an empty hand on a controller, bent back a little at the wrist, so that it comes from your side and not from above
 const EASY = Math.PI / 4; // a controller points forward with your fist leaning this far ahead. Leaning ahead, a glass stays upright that far. Leaning back, as when you drink, it goes with you
 // How a thing sits in each hand, right then left: it stands up along the thumb. A cup's handle is out past the fingertips; an otter looks at you, and so does the label of a bottle, held by its neck.
 const basis = (x, y) => new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, V().crossVectors(x, y)));
