@@ -3,7 +3,7 @@ import { armAt, swing, REST } from './players.js';
 import { canvas, texture } from './paint.js';
 import { heap } from './cheer.js';
 import { panel, picture, square } from './panel.js';
-import { plex, onPlex, get, page, art, hasArt } from './plex.js';
+import { plex, onPlex, onLibrary, library as musicLibrary, page, art, hasArt, of, mark } from './plex.js';
 import { TUNES } from './house.js';
 
 // The records in the listening room: take a sleeve off the wall or out of a crate, and it goes on the turntable and plays.
@@ -18,7 +18,7 @@ export function records(place, { music, say, calm }) {
   let hang = null, shuffled = false, changing = false, sheets = 0; // hang: what is on the wall, in order, once it isn't the made-up ones as they came. changing: the wall is being shuffled
 
   // ---- what each sleeve is. n: which made-up sleeve. album: one of the visitor's own.
-  const tune = (n) => TUNES[n % TUNES.length], id = (it) => (it.album ? it.album.ratingKey : `made-${it.n}`), same = (a, b) => a && b && id(a) === id(b);
+  const tune = (n) => TUNES[n % TUNES.length], id = (it) => (it.album ? mark(it.album) : `made-${it.n}`), same = (a, b) => a && b && id(a) === id(b);
   const words = (it) => (it.album ? [it.album.title, it.album.parentTitle || it.album.grandparentTitle || ''] : [tune(it.n).title, 'House tune']);
   function fit(g, s, x, y, max) { let q = s; while (q && g.measureText(q).width > max) q = q.slice(0, -1); g.fillText(q === s ? s : `${q.trimEnd()}…`, x, y); }
   function cover(it) { // a square picture of the front; its own Plex art is painted in when it arrives
@@ -26,7 +26,7 @@ export function records(place, { music, say, calm }) {
     const [cv, g] = canvas(512, 512); c = texture(cv); covers.set(k, c); if (covers.size > 40) { const [old, t] = covers.entries().next().value; covers.delete(old); t.dispose(); }
     if (!it.album) { g.drawImage(made.image, it.n % 8 * 256, Math.floor(it.n / 8) % 8 * 256, 256, 256, 0, 0, 512, 512); return c; }
     g.fillStyle = '#1f4550'; g.fillRect(0, 0, 512, 512); g.fillStyle = '#f2ebd9'; g.font = '900 48px Lato'; const [a, b] = words(it); fit(g, a, 40, 230, 430); g.font = '400 38px Lato'; fit(g, b, 40, 290, 430);
-    const paint = () => { const i = url && picture(url, paint); if (i) { square(g, i, 0, 0, 512); c.needsUpdate = true; } }, thumb = it.album.thumb || it.album.parentThumb, url = hasArt(thumb) ? art(thumb, 512, 512) : null; paint(); return c;
+    const paint = () => { const i = url && picture(url, paint); if (i) { square(g, i, 0, 0, 512); c.needsUpdate = true; } }, thumb = it.album.thumb || it.album.parentThumb, url = hasArt(thumb) ? art(thumb, 512, 512, of(it.album)) : null; paint(); return c;
   }
   const card = new THREE.BoxGeometry(S, S, .006), face = new THREE.PlaneGeometry(S, S);
   function sleeve(it) { const g = new THREE.Group(), edge = put(card, { color: 0xd8ccb4 }, null, g), front = put(face, { map: cover(it) }, [0, 0, .0035], g), back = put(face, { map: cover(it) }, [0, 0, -.0035], g); back.rotation.y = Math.PI; g.userData = { front, back }; for (const m of [front, back]) { m.lamplit = true; place.tint(m); } edge.material.color.copy(front.material.color).multiply(new THREE.Color(0xd8ccb4)); group.add(g); return g; }
@@ -48,19 +48,20 @@ export function records(place, { music, say, calm }) {
     for (const s of [-1, 1]) { const m = hit(new THREE.PlaneGeometry(.2, .13), 'flip', { crate, d: s }); m.position.set(...c.plate); m.quaternion.setFromEuler(new THREE.Euler(0, c.ry, 0)); m.translateX(s * .1); m.translateZ(.006); } return crate; });
 
   // ---- whose records these are
-  const load = async (from, n) => { const mine = asked, r = await load.page(from, n); if (mine !== asked) return; total = r.total; library ||= []; r.items.forEach((a, i) => { library[from + i] = a; }); };
+  const load = async (from, n) => { const p = load.page, r = await p(from, n); if (p !== load.page || !library) return; total = r.total; r.items.forEach((a, i) => { library[from + i] = a; }); };
   const want = new Set(), more = (j) => { const from = Math.floor(j / 40) * 40; if (want.has(from)) return; want.add(from); load(from, 40).then(() => crates.forEach((c) => c.moving || c.draw())).catch(() => want.delete(from)); };
-  async function mine() {
-    asked++; want.clear(); const run = asked; try { const lib = ((await get('/library/sections')).Directory || []).find((d) => d.type === 'artist'); if (!lib) return; const albums = (sort) => page(`/library/sections/${lib.key}/all`, { type: 9, sort }); load.page = albums('viewCount:desc'); load.any = albums('random'); await load(0, 64); if (run !== asked) return; if (!total) { library = null; return; } } catch { return; } // the made-up ones stay up
-    settle(); hangUp(most()); shuffled = false; board(); covers.clear(); restock(); if (place.group.visible) say('Your own records are on the wall. Pick one to play it.');
+  async function mine(picked) { // picked: the library that was chosen on a music screen just now. Until its records are here, the ones before stay up
+    const run = ++asked; let lib, first, albums; try { lib = await musicLibrary(); albums = (sort) => page(`/library/sections/${lib.key}/all`, { type: 9, sort }, lib.server); first = lib && await albums('viewCount:desc')(0, 64); } catch { /* the made-up ones, then */ }
+    if (run !== asked) return; if (!first?.total) { if (library) bare(); return; } load.page = albums('viewCount:desc'); load.any = albums('random'); want.clear(); library = first.items; total = first.total;
+    settle(); hangUp(most()); shuffled = false; board(); covers.clear(); restock(); if (place.group.visible) say(picked ? `The records on the wall are from ${lib.title}, on ${lib.server.name}.` : 'Your own records are on the wall. Pick one to play it.');
   }
   const most = () => library.slice(0, 64).map((album) => ({ album })), restock = () => crates.forEach((c) => { c.at = 0; c.draw(); }); // most: the most played go on the wall
   // Every cover on the wall is on one picture, eight by eight. The last four are in the crates. full: when all the covers have come
   function sheet(list) {
     const own = ++sheets, n = Math.min(def.slots.length, list.length), [cv, g] = canvas(2048, 2048), map = texture(cv), todo = []; g.fillStyle = '#17343c'; g.fillRect(0, 0, 2048, 2048);
     for (let i = 0; i < 64; i++) { if (i >= n && i < def.slots.length) continue; const { album: a, n: k } = list[i % list.length], x = i % 8 * 256, y = Math.floor(i / 8) * 256; if (!a) { g.drawImage(made.image, k % 8 * 256, Math.floor(k / 8) * 256, 256, 256, x, y, 256, 256); continue; }
-      g.fillStyle = '#1f4550'; g.fillRect(x + 6, y + 6, 244, 244); g.fillStyle = '#f2ebd9'; g.font = '900 26px Lato'; fit(g, a.title, x + 20, y + 120, 215); g.font = '400 22px Lato'; fit(g, a.parentTitle || '', x + 20, y + 156, 215); if (a.thumb) todo.push([a.thumb, x, y]); }
-    let left = todo.length, soon = 0; const full = new Promise((ok) => { const one = () => { if (own !== sheets || !todo.length) return; const [thumb, x, y] = todo.shift(), im = new Image(), next = () => { if (!--left) ok(); one(); }; im.crossOrigin = 'anonymous'; im.onerror = next; im.onload = () => { if (own !== sheets) return; square(g, im, x, y, 256); clearTimeout(soon); soon = setTimeout(() => { map.needsUpdate = true; }, 300); next(); }; im.src = art(thumb, 256, 256); }; if (!left) ok(); for (let i = 0; i < 6; i++) one(); });
+      g.fillStyle = '#1f4550'; g.fillRect(x + 6, y + 6, 244, 244); g.fillStyle = '#f2ebd9'; g.font = '900 26px Lato'; fit(g, a.title, x + 20, y + 120, 215); g.font = '400 22px Lato'; fit(g, a.parentTitle || '', x + 20, y + 156, 215); if (a.thumb) todo.push([a.thumb, x, y, of(a)]); }
+    let left = todo.length, soon = 0; const full = new Promise((ok) => { const one = () => { if (own !== sheets || !todo.length) return; const [thumb, x, y, server] = todo.shift(), im = new Image(), next = () => { if (!--left) ok(); one(); }; im.crossOrigin = 'anonymous'; im.onerror = next; im.onload = () => { if (own !== sheets) return; square(g, im, x, y, 256); clearTimeout(soon); soon = setTimeout(() => { map.needsUpdate = true; }, 300); next(); }; im.src = art(thumb, 256, 256, server); }; if (!left) ok(); for (let i = 0; i < 6; i++) one(); });
     return { list, map, full };
   }
   function hangUp(list, { map } = sheet(list)) { hang = list; const m = place.sleeves.material, old = m.map; m.map = map; if (old !== made) old.dispose(); }
@@ -71,7 +72,7 @@ export function records(place, { music, say, calm }) {
   const narrow = (wide) => { for (const { x, z, across, own, late } of sides) { const k = wide(late); for (const [i, d] of own) { corners.setX(i, x + across[0] * d * k); corners.setZ(i, z + across[1] * d * k); } } corners.needsUpdate = true; };
   const turn = (ms, wide) => new Promise((ok) => { over(ms, (t) => narrow((late) => wide(Math.max(0, Math.min(1, t * 1.6 - late * .6)))), ok); });
   async function shuffle(how = 'any') { // how: 'any' order, or the 'most' played, as it was
-    if (changing || busy || carrying) return; changing = true; unhover(); board(); const run = asked, gone = () => run !== asked;
+    if (changing || busy || carrying) return; changing = true; unhover(); board(); const run = asked, from = load.page, gone = () => run !== asked || from !== load.page;
     try {
       const own = !!library, list = !own ? mix(Array.from({ length: 64 }, (_, n) => ({ n }))) : how === 'most' ? most() : mix((await load.any(0, 64)).items.map((album) => ({ album }))); if (gone()) return; if (!list.length) throw new Error('no albums');
       const next = sheet(list); await Promise.race([next.full, new Promise((ok) => setTimeout(ok, 4000))]); if (gone()) { next.map.dispose(); return; } // so that they turn over with their covers on
@@ -86,7 +87,8 @@ export function records(place, { music, say, calm }) {
     if (changing) key('Shuffling…', 150, 320); else if (own) { key('Shuffle', 150, 152, shuffled, () => shuffle()); key('Most played', 322, 152, !shuffled, () => shuffled && shuffle('most')); } else key('Shuffle', 150, 320, true, () => shuffle()); ui.done();
   }
   const settle = () => { if (current) { if (current.spot?.gap) current.spot.gap.visible = false; scrap(current.sleeve); current = null; } }; // whatever was playing goes back
-  let was = 'out'; onPlex(() => { if (plex.status === was) return; const before = was; was = plex.status; if (was === 'in') mine(); else if (before === 'in') { asked++; sheets++; library = null; total = 0; hang = null; shuffled = false; const m = place.sleeves.material; if (m.map !== made) { m.map.dispose(); m.map = made; } settle(); covers.clear(); restock(); board(); } });
+  function bare() { sheets++; library = null; total = 0; hang = null; shuffled = false; load.page = null; const m = place.sleeves.material; if (m.map !== made) { m.map.dispose(); m.map = made; } settle(); covers.clear(); restock(); board(); } // the made-up ones, as they came
+  let was = 'out'; onPlex(() => { if (plex.status === was) return; const before = was; was = plex.status; if (was === 'in') mine(); else if (before === 'in') { asked++; bare(); } }); onLibrary(mine);
 
   // ---- on the turntable. The sleeve stands behind it while the record plays.
   const { disc, label, sheen } = place.turning, plate = label.material.map, down = disc.position.y, stand = { p: V(def.stand), q: new THREE.Quaternion(), k: 1 }, blank = plate;
