@@ -20,7 +20,7 @@ const apart = (M, near, T) => (M.all.length === 1 ? (away(M, near).length ? `The
 const ago = (at) => { const d = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / ADAY); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 14 ? `${d} days ago` : new Date(at).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }); }; // when a friend was last here
 // Friends with no name, or the same one, are told apart by when they were here
 const names = (all) => all.map((m) => (m.name && all.filter((q) => q.name === m.name).length === 1 ? m.name : `${m.name || 'A friend'}, ${ago(m.at)}`));
-const KEYS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'], CODE = '23456789ABCDEFGHJKMNPQRSTVWXYZ', NAME = 24; // CODE: what a code is made of. The other keys stay where they are and do nothing, so that the rest are where you look for them
+const KEYS = ['1234567890', 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'], CODE = '23456789ABCDEFGHJKMNPQRSTVWXYZ', NAME = 24, SIX = 6; // SIX: how many friends are shown at once. CODE: what a code is made of. The other keys stay where they are and do nothing, so that the rest are where you look for them
 
 // The post: weathered wood with a rope round it, a brass edge round the screen, and a ship's bell that swings when somebody is at the door.
 // It is made as you arrive and is not in the baked light, so moving it takes no bake. It takes the light of the spot where it stands.
@@ -39,7 +39,7 @@ function post(place) {
 // fit: puts up something else than the post to show it on, and gives the same back. texts: what it says
 export function stand(place, M, L, { near, joinThem, still = () => false, fit = post, texts: T = ISLAND }) {
   const { g, swing, high, tip, w, h } = { ...SPOT, ...fit(place) }, ui = panel(W, H), mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: ui.map })); mesh.position.set(0, high, 0); mesh.rotation.x = tip; mesh.translateZ(.002); mesh.userData = { kind: 'panel', rows: ui.rows, size: [w, h] }; g.add(mesh); place.hits?.push(mesh);
-  let mode = '', typed = '', big = true, rung = 1e9, after = null; L.onChange(() => { if (mode === 'looks') draw(); }); // mode: what you are busy with, before anybody is here: looks, code, name or forget. after: what you were about to do when you were asked for your name
+  let mode = '', typed = '', big = true, rung = 1e9, after = null, page = 0; L.onChange(() => { if (mode === 'looks') draw(); }); // mode: what you are busy with, before anybody is here: looks, code, name or forget. after: what you were about to do when you were asked for your name
   const go = (to, then = null) => { mode = to; after = then; typed = to === 'name' ? M.name : ''; big = !typed || typed.endsWith(' '); if (to === 'looks') L.snap(); draw(); };
   const named = (then) => { if (M.name) then(); else go('name', then); }, done = () => { const then = after; go(''); if (M.name) then?.(); }; // nobody comes, or has somebody over, without a name. It is asked for once, and remembered
   const knock = async () => { if (!whole(typed, LONG)) return; const c = typed; go(''); await M.join(c); };
@@ -51,12 +51,12 @@ export function stand(place, M, L, { near, joinThem, still = () => false, fit = 
     KEYS.forEach((r, i) => { const y = 322 + i * 126, key = (label, c, n, f, o = {}) => ui.button(label, 40 + c * 104, y, n * 104 - 10, 114, f, { size: label.length > 1 ? 40 : 60, ...o }); [...r].forEach((c, j) => { if (code && !CODE.includes(c)) { ui.text(c, 40 + j * 104 + 47, y + 78, { size: 60, align: 'center', color: INK.lift }); return; } key(!code && !big ? c.toLowerCase() : c, j, 1, () => type(c)); }); if (i === 2) key('Del', 9, 1, back); if (i === 3) { if (code) key('Knock', 7, 3, whole(typed, LONG) ? knock : null, { size: 56, on: whole(typed, LONG) }); else { key('Aa', 7, 1, () => { big = !big; draw(); }, { on: big, size: 50 }); key('Space', 8, 2, () => type(' ')); } } });
   }
   function drawIdle(title, small, { note }) {
-    const all = M.mates, called = names(all), off = mode === 'forget', y0 = 592; title(all.length ? (off ? 'Forget a friend' : 'Ring a friend') : 'Have a friend over', all.length ? 104 : 140);
+    const everyone = M.mates, pages = Math.max(1, Math.ceil(everyone.length / SIX)), from = (page %= pages) * SIX, all = everyone.slice(from, from + SIX), called = names(everyone).slice(from, from + SIX), off = mode === 'forget', y0 = 592, more = () => { page++; draw(); }; title(all.length ? (off ? 'Forget a friend' : 'Ring a friend') : 'Have a friend over', all.length ? 104 : 140);
     if (all.length) { small(off ? 'They can’t ring you until you meet with a code again.' : note || `If they are ${T.app}, they hear a bell and can let you in.`, 172, { size: 40, color: note && !off ? INK.gold : INK.soft }); all.forEach((m, i) => { const wide = all.length === 1, x = wide ? W / 2 - 330 : i % 2 ? W / 2 + 10 : 40, y = 268 + (i >> 1) * 104 + (all.length < 3 ? 60 : 0); ui.button(called[i], x, y, wide ? 660 : W / 2 - 50, 92, () => { if (off) { M.forget(m.key); go(M.mates.length ? 'forget' : ''); } else named(() => M.ring(m.key)); }, { size: 50, on: !off }); }); }
     else { const y = small(T.come, 240); small(note || 'Once you have met, you can ring each other without a code.', y + 26, note ? { color: INK.gold } : {}); }
-    if (off) { ui.button('Done', W / 2 - 225, y0 + 60, 450, 110, () => go(''), { size: 50, on: true }); return; }
+    if (off) { if (pages > 1) ui.button('More friends', 40, y0 + 60, 510, 110, more, { size: 50 }); ui.button('Done', pages > 1 ? 570 : W / 2 - 225, y0 + 60, pages > 1 ? 510 : 450, 110, () => go(''), { size: 50, on: true }); return; }
     ui.button('Invite a friend', 40, y0, 510, 108, () => named(() => M.invite()), { size: 52, on: !all.length }); ui.button('I have a code', 570, y0, 510, 108, () => named(() => go('code')), { size: 52 });
-    const row = [['How I look', () => go('looks')], [M.name ? `I’m ${M.name}` : 'Enter your name', () => go('name')], ...(all.length ? [['Forget…', () => go('forget')]] : [])], n = row.length, wide = (1040 - 20 * (n - 1)) / n; row.forEach(([label, f], i) => ui.button(label, 40 + i * (wide + 20), y0 + 124, wide, 92, f, { size: 42 }));
+    const row = [['How I look', () => go('looks')], [M.name ? `I’m ${M.name}` : 'Enter your name', () => go('name')], ...(all.length ? [['Forget…', () => go('forget')]] : []), ...(pages > 1 ? [['More friends', more]] : [])], n = row.length, wide = (1040 - 20 * (n - 1)) / n; row.forEach(([label, f], i) => ui.button(label, 40 + i * (wide + 20), y0 + 124, wide, 92, f, { size: 42 }));
   }
   // Who is here, one line for each if there are more of them, with a way to go to those who are somewhere else
   function drawHere(title, small, two) {
