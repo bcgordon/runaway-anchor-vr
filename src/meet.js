@@ -1,4 +1,4 @@
-import { known } from './looks.js'; import { link, newCode, tidy, whole, memory, gathered, ICE } from './link.js'; import { LINE, KEY, mates, mate, keep, forget, fresh, print, prints, among, which } from './mates.js';
+import { known } from './looks.js'; import { link, newCode, tidy, whole, memory, gathered, ICE } from './link.js'; import { LINE, KEY, mates, shown, mate, keep, drop as strike, forget, fresh, print, prints, among, which } from './mates.js';
 
 // Having friends over, up to four of them. One of you makes an invitation: a code, made fresh each time and never kept. The others knock with it, and each gets in only if you say so.
 // Friends who have been here before need no code (src/mates.js). One rings, the other hears the bell wherever they are, and it goes on from there in just the same way: whoever is rung is the host, and has to say yes.
@@ -6,7 +6,8 @@ import { known } from './looks.js'; import { link, newCode, tidy, whole, memory,
 // Words go by way of the host, who passes them on, so that everybody hears them in the same order. Voices, movements and films go straight between each two of you (WebRTC, always encrypted). The host introduces the guests to each other for that, so src/link.js and the service behind it are only needed to get in.
 // Two guests who can't reach each other directly, as some internet connections won't let them, see and hear each other by way of the host as well. Nothing is recorded, and nothing is contacted until one of you asks, or there is a friend who could ring.
 export const LONG = 10, MOST = 5, PAIR = { salt: 'the runaway anchor lobby', sides: ['host', 'guest'] }, clean = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, 24); // MOST: how many people at once, with the host
-const myName = memory('runaway-anchor-name'), CALL = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+const myName = memory('runaway-anchor-name'); for (const s of ['meadows-name', 'brew-house-name', 'village-name']) if (!myName.get()) myName.set(clean(memory(s).get())); // what you said you are called in one of the other places will do here too
+const CALL = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
 const ALL = ['music', 'film', 'thing', 'song', 'game', 'camp', 'mates', 'crowd', 'desk'], SHARED = new Set(['camp', 'room', 'ride', 'tune', 'turn', 'sleeve', 'roll', 'film', 'cue', 'piece', 'drop', 'thing', 'song', 'plex', 'game', 'ajar', 'desk']), VOICE = 40000, MUSIC = 160000, SIGHT = 2500000, LITTLE = 700000; // ALL: what this copy of the page knows how to share, for a friend who has an older one. Somebody without 'crowd' can only be here as the one guest. The last four in bits a second; SIGHT is shared out over everybody who watches, down to LITTLE
 const STALE = 2500, DIAL = 15000, REDIAL = 4000, TRIES = 4, GIVEN = 6000; // in ms. STALE: without a movement for this long, a direct line counts as down. DIAL: how long two guests try to reach each other, and REDIAL and TRIES how soon again, and how often. GIVEN: how long they get before the host passes their voices on
 const stereo = ({ type, sdp }) => ({ type, sdp: sdp.replace(/(a=fmtp:\d+ .*useinbandfec=1)/g, `$1;stereo=1;sprop-stereo=1;maxaveragebitrate=${MUSIC}`) }); // a call is in mono unless you ask
@@ -38,7 +39,7 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
     sound(t, to = []) { music = t; musicTo = to; for (const p of people.values()) feed(p); }, // the music you have on, for those who can only have it live
     show(t, to = []) { picture = t; pictureTo = to; for (const p of people.values()) feed(p); }, // the picture of a game you are playing (src/onlooker.js), for those who are looking on
     rename(s) { myName.set(clean(s)); },
-    get mates() { return mates(); }, get ringing() { return via; }, attend() { listening = true; answerable(); }, // attend: from now on friends can ring
+    get mates() { return shown(); }, get ringing() { return via; }, attend() { listening = true; answerable(); }, // attend: from now on friends can ring
     async ring(key) { const m = mate(key); if (!free() || !m) return false; begin('guest'); via = m; note = `Ringing ${m.name || 'your friend'}…`; set('knocking'); listen(); talk = setInterval(beat, 3000); beat(); await M.askAgain(); return true; },
     forget(key) { forget(key); answerable(); changed(); },
     async invite() { // also while somebody is here who rang, as there is no code for the others yet
@@ -179,8 +180,8 @@ export function meet({ told, changed, ring, joined, speaks, met, line: heardLine
   const knocker = (c) => c.name || c.from?.name || 'Your friend';
   // So that next time one press will do. The guest asks whether the two have met before, and the host answers with the print that says so, or with a new secret for the two of them.
   async function acquaint(c, m, p) {
-    if (role === 'host') { if (c.told) return; c.told = true; const had = c.from && mate(c.from.key) || await among(c.pc, m.marks); if (c.dead) return; const key = had?.key || fresh(); keep({ key, side: had?.side || LINE.sides[0], name: p.name }); say(c, had && Array.isArray(m.marks) ? { type: 'mate', mark: await print(c.pc, key) } : { type: 'mate', key }); }
-    else { const had = typeof m.mark === 'string' ? await which(c.pc, m.mark) : null; if (c !== conn) return; if (had) keep({ ...had, name: p.name }); else if (whole(String(m.key), KEY) && !mate(m.key)) keep({ key: m.key, side: LINE.sides[1], name: p.name }); else return; }
+    if (role === 'host') { if (c.told) return; c.told = true; const seen = await among(c.pc, m.marks), had = c.from && mate(c.from.key) || seen[0], spare = seen.filter((q) => q.key !== had.key); if (c.dead) return; const key = had?.key || fresh(); keep({ key, side: had?.side || LINE.sides[0], name: p.name }); for (const q of spare) strike(q.key); say(c, had && Array.isArray(m.marks) ? { type: 'mate', mark: await print(c.pc, key), spare: await Promise.all(spare.map((q) => print(c.pc, q.key))) } : { type: 'mate', key }); }
+    else { const had = typeof m.mark === 'string' ? await which(c.pc, m.mark) : null; if (c !== conn) return; if (had) { for (const q of Array.isArray(m.spare) ? m.spare.slice(0, 12) : []) { const two = await which(c.pc, q); if (two && two.key !== had.key) strike(two.key); } keep({ ...had, name: p.name }); } else if (whole(String(m.key), KEY) && !mate(m.key)) keep({ key: m.key, side: LINE.sides[1], name: p.name }); else return; }
     answerable(); changed();
   }
 
